@@ -514,6 +514,7 @@ MF_NENT = len(mfxdsp.ENTRIES)
 # per slot, ML4 = their label set (mode - 2, mfxdsp.PX_NAMES), MLM = the MODE apply saw last (a MODE change on the tab
 # loads that mode's RATE / DEPTH / P4-P6), MPPX = P4-P6 of the slot being applied
 MPX, ML4, MLM, MPPX = RAM_BASE + 0xDA0, RAM_BASE + 0xDA9, RAM_BASE + 0xDAC, RAM_BASE + 0xDAF   # 9, 3, 3, 3 bytes
+MCHN, MRC = RAM_BASE + 0xDB4, RAM_BASE + 0xDB7           # v2.01 mfxdsp.chain(): 3 results, insert codes of slots 2 / 3
 assert MSHAD + 6 * MF_NENT <= MVAL and MVAL + len(mfxdsp.VIDS) <= MPX and MPPX + 3 <= RAM_BASE + 0x1000, 'MFX lane RAM'
 # LAB BUTTONS (v1.95): the OS key groups eat most keys before the screen sees them; while BUTTONS is shown every
 # group is masked (0x427906 = FFFF), so each key comes to our screen as event 9. BTMASK = the mask before, BTON = set.
@@ -541,7 +542,7 @@ VVAL = RAM_BASE + 0xC00                         # a coefficient per VOICE word (
 VUI = RAM_BASE + 0xDC0                          #  mfx_load rewrites it); VUI = the UI bytes (vocdsp.UI_KEYS order)
 VLOADED, MPREV, VN, VKR, VKAR = (RAM_BASE + 0xDFA + i for i in range(5))
 VQ = RAM_BASE + 0xE00                           # (word) band q
-assert VVAL + VVSIZE <= MPX and MPPX + 3 <= VUI and VUI + len(vocdsp.UI_KEYS) <= VLOADED   # (also over MVAL:
+assert VVAL + VVSIZE <= MPX and MPPX + 3 <= MCHN and MRC + 2 <= VUI and VUI + len(vocdsp.UI_KEYS) <= VLOADED   # (also over MVAL:
 VB_, VF_ = RAM_BASE + 0xE02, RAM_BASE + 0xE03   # MFX scratch, rebuilt by every mfx_apply); band routine args
 INIT_MFX += [(VUI + i, r_[3]) for i, r_ in enumerate(vocdsp.UI_ROWS)] + [(VLOADED, 0), (MPREV, 0)]
 def VX(k): return VUI + vocdsp.UI_KEYS.index(k)
@@ -3441,7 +3442,7 @@ def build():
     a.label('mfx_off')
     set_byte(MPREV, 0)
     a.bclr_abs(1, KGATE)
-    for k in (1, 2): a.mov_w_imm(0, 1); a.mov_w_imm(k, 8); a.mov_w_imm(7, 0); a.jsr(MIXER_PARAM)   # slots 2/3 out
+    for k in (1, 2, 4, 5, 7, 8): a.mov_w_imm(0, 1); a.mov_w_imm(k, 8); a.mov_w_imm(7, 0); a.jsr(MIXER_PARAM)   # slots 2/3 out
     a.mov_b_from_abs(MSAVEIDX, 'r0l'); a.mov_b_to_abs('r0l', MIXER_LOC_IDX)      # the stock FX LOCATION back
     a.mov_b_from_abs(MSAVEFLG, 'r0l'); a.mov_b_to_abs('r0l', MIXER_LOC_FLAGS); a.jsr(FX_LOC_APPLY)
     a.mov_b_from_abs(VLOADED, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('mff_nv')    # v2.0: VOICE was in
@@ -3472,8 +3473,34 @@ def build():
     a.mov_b_from_abs(MSLOT, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_imm('mf_c2i', 1); a.add_l_rr(0, 1)
     a.mov_b_ld(1, 'r0l'); a.mov_b_to_abs('r0l', MIXER_LOC_IDX)                    # slot 1: the stock way
     a.bset_abs(7, MIXER_LOC_FLAGS); a.jsr(FX_LOC_APPLY)
+    # v2.01 mfxdsp.chain(): slots at the same place run in series inside our program
+    for i in range(3): set_byte(MCHN + i, 0)
+    for k in (1, 2): a.mov_b_from_abs(MSLOT + k, 'r0l'); a.mov_b_to_abs('r0l', MRC + k - 1)
+    a.mov_b_from_abs(MSLOT, 'r1h')
+    a.mov_b_from_abs(MSLOT + 1, 'r0l'); a.beq('mfr_c2'); a.cmp_b_rr('r0l', 'r1h'); a.bne('mfr_c2')
+    set_byte(MCHN, 1); set_byte(MCHN + 2, 1); set_byte(MRC, 0)
+    a.label('mfr_c2')
+    a.mov_b_from_abs(MSLOT + 2, 'r1l'); a.beq16('mfr_cx')
+    a.mov_b_from_abs(MSLOT, 'r1h'); a.cmp_b_rr('r1l', 'r1h'); a.bne('mfr_c3')
+    set_byte(MCHN + 1, 1); set_byte(MCHN + 2, 2); set_byte(MRC + 1, 0)
+    a.label('mfr_c3')
+    a.mov_b_from_abs(MSLOT + 1, 'r1h'); a.cmp_b_rr('r1l', 'r1h'); a.bne('mfr_cx')
+    set_byte(MCHN + 1, 2)
+    a.label('mfr_cx')
+    a.mov_b_from_abs(MLOADED, 'r0l'); a.beq16('mfr_nw')                          # (VOICE: its slots 2 / 3 pass through)
+    for var_, val_, nm_ in mfxdsp.CHAIN_WORDS:
+        on_ = uniq('mfr')
+        a.mov_w_imm(mfxdsp.coef_value(MFX_PROG, MFX_PARAMS, nm_, 64), 8)
+        a.mov_b_from_abs(MCHN + var_, 'r0l'); a.cmp_b_imm(val_, 'r0l'); a.beq(on_)
+        a.mov_w_imm(mfxdsp.coef_value(MFX_PROG, MFX_PARAMS, nm_, 0), 8)
+        a.label(on_); a.mov_w_imm(0x1000 | (MFX_PARAMS[nm_][1] << 2), 0); a.jsr('own_coef')
+    a.label('mfr_nw')
     for k in (1, 2):
-        a.mov_b_from_abs(MSLOT + k, 'r1l'); a.mov_b_imm(0, 'r1h'); a.mov_w_imm(k, 8); a.mov_w_imm(7, 0); a.jsr(MIXER_PARAM)
+        a.mov_b_from_abs(MRC + k - 1, 'r1l'); a.mov_b_imm(0, 'r1h'); a.mov_w_imm(k, 8); a.mov_w_imm(7, 0); a.jsr(MIXER_PARAM)
+        for i in (3 + k, 6 + k):                                # send / return level: Roland's table (0x160B04) has 100 for
+            z_ = uniq('mfr')                                    #  slot 1 but 0 for slots 2 / 3, which kept them silent
+            a.mov_w_imm(0, 1); a.mov_b_from_abs(MRC + k - 1, 'r0l'); a.beq(z_); a.mov_w_imm(100, 1)
+            a.label(z_); a.mov_w_imm(i, 8); a.mov_w_imm(7, 0); a.jsr(MIXER_PARAM)
     a.label('mfr_x'); a.rts()
     a.label('mfx_levels')                                       # every slot -> its program words
     a.bsr16('mfx_msync')                                        # (v1.99: a knob may have changed a MOD MODE)
@@ -3498,6 +3525,12 @@ def build():
         a.mov_b_from_abs(MAPS, 'r0l'); a.mov_b_rr('r0l', 'r1l'); a.add_b_rr('r0l', 'r0l'); a.add_b_rr('r1l', 'r0l')
         a.extu_w(0); a.extu_l(0); a.mov_l_imm(base, 1); a.add_l_rr(0, 1)
     a.label('mfx_type')                                         # TYPE changed: its default params, delay RAM split
+    a.mov_b_from_abs(MAPS, 'r0l'); a.beq16('mft_at')            # v2.01: an effect picked on a slot that sits nowhere
+    mf_slotp(MTYPE, 1); a.mov_b_ld(1, 'r0l'); a.beq('mft_at')   #  (AT = OFF, the power-on state) goes after slot 1
+    mf_slotp(MSLOT, 1); a.mov_b_ld(1, 'r0l'); a.bne('mft_at')
+    a.mov_b_from_abs(MSLOT, 'r0l'); a.bne('mft_a1'); a.mov_b_imm(12, 'r0l')      # (slot 1 OFF too: MASTER)
+    a.label('mft_a1'); a.mov_b_st('r0l', 1); a.bsr16('mfx_route')
+    a.label('mft_at')
     a.push_l(2); a.push_l(3)
     mf_slotp(MTYPE, 1); a.mov_b_ld(1, 'r2l')                                       # r2l = type
     a.mov_b_from_abs(MAPS, 'r0l'); a.mov_b_rr('r0l', 'r1l'); a.add_b_rr('r0l', 'r0l'); a.add_b_rr('r1l', 'r0l')
@@ -4805,6 +4838,11 @@ def main(raw, outdir):
     assert not any(img[o:o + len(tab)]), 'VOICE table flash not empty'
     assert VOX_BASE == 0x1B9200 and VOX_BASE + len(tab) <= 0x1B9B00 < 0x1C0000, 'VOICE table: 0x1B9200-0x1B9AFF (ledger)'
     img[o:o + len(tab)] = tab
+
+    for w_, (old_, new_) in mfxdsp.DSP0_RET.items():            # v2.01: FX slot 2 / 3 returns (see mfxdsp)
+        o = 0x51FE2 + 3 * w_; E_ = mfxdsp.esp
+        assert bytes(img[o:o + 3]) == E_.dsp_to_rom(E_.encode(0x24, old_, 1, 64)).to_bytes(3, 'big'), 'DSP0 word %03X' % w_
+        img[o:o + 3] = E_.dsp_to_rom(E_.encode(0x24, new_, 1, 64)).to_bytes(3, 'big')
 
     def patch_screen(idx, want_handler, new_handler, params=None, page=None):
         e = SCREEN_TABLE - 0x100000 + 22 * idx

@@ -166,7 +166,7 @@ def build(nhb=NHB):
     q.mac(E(0x14, SL, SH6, 64), 'B', P('orl')); q.mac(E(0x10, SR, SH6, 64), 'B', P('orr'))
     q.mac(E(0x10, D, SH6, 64), 'B', P('omr'))
     q.put(E(0x58, IO_OL, SH7, 0), reads='A'); q.put(E(0x5C, IO_OR, SH7, 0), reads='B')
-    for il, ir, ol, orr in ((0xD1, 0xD3, 0x64, 0x6C), (0xD5, 0xD7, 0x66, 0x6E)):    # MFX slots 2 / 3 pass through
+    for il, ir, ol, orr in ((0xD1, 0xD3, 0xD8, 0xDA), (0xD5, 0xD7, 0xDC, 0xDE)):    # MFX slots 2 / 3 pass through
         q.mac(E(0x24, il, 1, 64)); q.mac(E(0x24, ir, 3, 64), 'B')                  #  (DSP0 may still insert them)
         q.put(E(0x38, ol, SH7, 0), reads='A'); q.put(E(0x3C, orr, SH7, 0), reads='B')
     T = q.finish()

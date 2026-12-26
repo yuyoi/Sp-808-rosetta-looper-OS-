@@ -260,6 +260,18 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
     - **Patch:** those 3 jsr sites -> stub at **flash 0x1BF000** (free in 1.05 / EX / Rosetta; tag "CF beta"): `@0x401014 == 0` -> `r0 = 1; rts`, else `jmp` to the real vector (so a Zip behaves exactly as before). Stock builds bump the version (1050 -> 1051, EX 1001 -> 1002; EX running-version immediate at 0x12CCAE).
     - Other vectors with no type check (0x400390 / 0x400394 -> 0x115C / 0x11C2, 0x4003B0 -> 0x1C14) are plain ATA task-file commands, fine on CF. The 0x4005BC / C4 / D4 vectors are update / flash routines, not disk.
     - **Writes:** ROM 0x1940 issues 0x30, waits for DRQ, then 0x1EC0 starts DTC record word@ROM 0x458 (= 0xFFF974; CRA 0x0202, CRB 0x40 = 256 bytes) via DTCE 0xFFFF32 bit 7 + timer bit 0xFFFFC0 bit 2. It returns at once; the end ISR (vector 44 -> 0xE26) runs the second half, and the IDE IRQ (0xB44) runs the next sector. The OS waits in 0x106142 for `@0x401000 == 0`. The emulator models the burst with a delay (`DTC_DELAY`), because the code moves its buffer pointer while the burst runs.
+    - **Drive init and mount fallbacks (2026-12-26, emulator only):** `cf_patch.py` also wraps the 4 init calls (odd power-mode
+      answers, `tools/test_cf_init.py`) and the mount call (stub 0x1BF100). The disk check (1.05 0x10570C, EX 0x105420) mounts once
+      without retries, and any failed read ends as state 1 = "not formatted", so the screen offers FORMAT on a good card; 1-3 failed
+      reads lose partitions silently, and the OS works on the FIRST partition that mounts, so it then records to the wrong one
+      (3 failed reads = the LAST of 4). Now sector 0 is read until it is good (10 tries), the mount is repeated (up to 4 times) while
+      fewer partitions came up than the table lists, and a card that only errors is "no disk". ERROR 80xx = the OS's own "not
+      formatted" (empty card: FORMAT is still offered). Trigger: tester reports 2026-12-26, SD adapter SD35VC0 with v1.99: records and
+      plays, asks to format after a power cycle, and the songs sit on the last of four partitions (photo). Failed first reads give
+      exactly that in the emulator; that the adapter does this is NOT confirmed.
+    - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
+      so ~2 GB is the most the OS uses; a cold start mounts them all.
+    - **Adapters reported by testers:** Addonics + a black generic look-alike and SD35VC0 (SD) work; CF-IDE40 V.E0 did not.
     - **Still open / for testers:** real cards on the StarTech 35BAYCF2IDE (card = master, 5 V), PIO timing, formatting a CF in the unit (not modelled: clone an SP-808 image onto the card first), and Zip 250 sizes on the EX.
     - **Power-mode risk (boot ROM ATA init, 0x1076-0x10BE):** after E1 IDLE IMMEDIATE (0x115C, up to 15 tries) it sends E5 CHECK POWER MODE (0x10F6) up to 16 times and needs the sector count to read **0xFF**. Anything else (ATA-8 cards may say 0x80 = idle, 0x00 = standby) -> 0x2054: present 0, error 0001, "no disk" (`work/dbg_cf_variants.py`). Testers' cards "launched", so theirs say FF. Fix if a card hits it: wrap the OS's 4 `jsr 0x400380` sites (1.05 0x105766 / 0x10616E / 0x1268D8 / 0x1276FC), and on ATA + not present redo SRST, signature 0x1FA4, IDENTIFY 0x15F4, 0x1348, 0x12D2 without the FF check. IDENTIFY word 0 (0x848A / 0x045A / 0x0040) and a working GET MEDIA STATUS make no difference.
   - **Correction:** the vector map below (0x4003A0 -> 0x1228 ...) came from reading `BOOTRAM.BIN` without its 8-byte header. The real one: 0x400380 -> 0xF30 init, 0x40038C -> 0x10F6, 0x4003A4 -> 0x15F4 IDENTIFY, 0x4003A8 -> 0x16E8 read, 0x4003AC -> 0x1940 write, 0x4003B4 -> 0x1C8C media status, 0x4003BC -> 0x279E, 0x4005A0 -> 0x29C8.
@@ -1065,6 +1077,14 @@ An insert = the tap goes out on GRAM, the return is stored back into the same IR
 | 0 | g[70]/g[74] (DSP1 reads g[71]/g[75]) | g[73]/g[77] (DSP1 writes g[72]/g[76]) | every Roland FX + KEYS |
 | 1 | g[D0]/g[D2] (read g[D1]/g[D3]) | g[65]/g[6D] (write g[64]/g[6C]) | **nothing** |
 | 2 | g[D4]/g[D6] (read g[D5]/g[D7]) | g[67]/g[6F] (write g[66]/g[6E]) | **nothing** |
+
+**Group 7 has levels too (2026-12-26): idx 3 / 4 / 5 = send level, idx 6 / 7 / 8 = return level of slot 0 / 1 / 2** (level
+table 0x1607D0, 100 = unity). Roland's power-on table 0x160B04 is `1 0 0 | 100 0 0 | 100 0 0`, so slots 1 / 2 are muted both ways
+until someone sets them. That was the "MFX slot 2 makes no difference" report. v2.01: `mfx_route` sets 100 / 100 with the insert
+point, 0 when off. DSP0 runs its inserts in parallel (all taps are read before the first return is stored), so two slots at the
+same point overwrite each other: v2.01 chains those inside our DSP1 program (`mfxdsp.chain`), leaving through the first slot's
+return. Precaution, not proven necessary: returns of slots 1 / 2 moved from g[65..6F] (never written by Roland, possibly hardware
+inputs) to g[D9..DF]. Test: `tools/test_chain.py` (Roland's DSP0 mixer + our DSP1 program side by side, 12 placements).
 No Roland DSP1 program touches slots 1/2 (they only use g[71]/g[75] in, g[72]/g[76]/g[78] out). A DSP1 program of our
 own can run **three effects at three different mix points at once** (e.g. input FX + loop FX + master FX), each slot
 placed with MIXER_PARAM(7, slot, code). Avoid g[68] (DSP0 reads g[69] as an input at word 0x16).

@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_v10, ui_gfx, mfxdsp as M
 bm = test_v10.bm
 INS = {0: (0x71, 0x75), 1: (0xD1, 0xD3), 2: (0xD5, 0xD7)}
-OUTS = {0: (0x73, 0x77), 1: (0x65, 0x6D), 2: (0x67, 0x6F)}
+OUTS = {0: (0x73, 0x77), 1: (0xD9, 0xDB), 2: (0xDD, 0xDF)}
 A = 0x200000
 
 
@@ -19,7 +19,8 @@ def main(image_path, out):
     e.stubs[bm.FX_LOAD_PATCH] = lambda e: None
     e.wb(0x426D98, 2); e.wb(bm.MIXER_LOC_IDX, 14); e.wb(bm.MIXER_LOC_FLAGS, 0); e.ww(bm.FX_PATCH_BUF, 7)
     for v_, val_ in ((bm.KSTEP, 1), (bm.KTHRU, 1), (bm.KMXS, 16), (bm.KSUS, 16), (bm.MSLOT, 12), (bm.MLVL, 64),
-                     (bm.MLVL + 1, 64), (bm.MLVL + 2, 64)): e.wb(v_, val_)
+                     (bm.MLVL + 1, 64), (bm.MLVL + 2, 64),
+                     (bm.MSLOT + 1, 11), (bm.MSLOT + 2, 10)): e.wb(v_, val_)      # three places: no chain
     for i in range(6): e.wb(bm.MCLAST + i, 0xFF)
     e.wb(bm.PAGE, bm.P_HOME); sim.call('menu', 0); sim.run(5)
     for _ in range([t for t, _ in bm.TILES].index('mfx')): sim.key(bm.K_RIGHT)
@@ -159,7 +160,8 @@ def main(image_path, out):
     # ---- KEYS takes DSP1: every group cleared; back: everything again ----
     sim.key(bm.K_EXIT); sim.key(bm.K_EXIT); sim.run(5)          # tab -> tab list -> home (v1.99b)
     e.wb(bm.CUR, [t for t, _ in bm.TILES].index('keys')); sim.key(bm.K_ENTER); sim.run(30)
-    left = [(k, n) for k in range(3) for n in ('ew', 'er0', 'er1', 'es0', 'es1') if eram(k, n)]
+    def own(k, n): return (bm.DSP_PROG[bm.MFX_PARAMS['m%d_%s' % (k, n)][1]] >> 23) & 0x1F     # KEYS may use the same word itself
+    left = [(k, n) for k in range(3) for n in ('ew', 'er0', 'er1', 'es0', 'es1') if eram(k, n) != own(k, n)]
     print('KEYS       MLOADED', e.rb(bm.MLOADED), 'MFX groups still set:', left, '(expect [])')
     if left: fails.append('groups left')
     sim.key(bm.K_EXIT); sim.run(30)

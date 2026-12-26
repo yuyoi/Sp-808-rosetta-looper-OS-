@@ -19,6 +19,13 @@ after a few seconds of retries, although it reads and writes fine. The init call
 first; if it gave up on an ATA drive that did answer, IDENTIFY alone decides. Such a card is remembered (FLAG), so later
 disk checks skip the retries. Cards that pass Roland's init, a Zip and "no drive" keep Roland's path and result.
 
+Third problem, the mount: the disk check reads the partition table once, and any failed read ends in the same result as an
+empty card, "not formatted", so the screen offers FORMAT on a good card (or a partition goes missing). The mount call goes
+through `mount` in a second stub: on ATA, read sector 0 until it comes back without an error and with its 55 AA mark
+(TRIES times, with a pause), then mount, and mount again (REMOUNT times) while fewer partitions came up than the table lists:
+the OS works on the FIRST partition that mounts, so a lost one also means recording to the wrong place (tester photo 2026-12-26:
+four partitions, the songs on the last). If the card still answers with errors: "no disk", never "format".
+
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
 import os, re, struct, sys
@@ -34,6 +41,10 @@ IRQ_OFF, IRQ_ON, POWER_MODE, IDENTIFY = 0x400384, 0x400388, 0x40038C, 0x4003A4
 BUSY, PRESENT, ERROR, MEDIA, STATUS = 0x401000, 0x401001, 0x40101E, 0x401078, 0x40107A
 FLAG, MAGIC = 0x401020, 0xCF5A         # IDENTIFY word 0 of a Zip; the ATA code never touches it
 SITES = {**ZIP_ONLY, INIT: 4}
+STUB2, READ, DELAY, BUF = 0x1BF100, 0x4003A8, 0x4002C8, 0x5E0000        # ROM sector read, delay; the mount's own buffer
+TRIES, PAUSE, REMOUNT = 10, 800, 4
+MOUNT = re.compile(re.escape(bytes.fromhex('5e400380')) + b'(?:.{12})?' + re.escape(bytes.fromhex('6b200040101e460c')) +
+                   b'(' + re.escape(b'\x5c\x00') + b'..|' + re.escape(b'\x5e\x10') + b'..)', re.S)      # init, error?, mount
 TAG = b'CF beta'
 
 
@@ -83,19 +94,73 @@ def stub():
     return a.assemble(), a.labels
 
 
+def mount_stub(mount, entries):
+    a = Asm(STUB2)
+    a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.beq('ata'); a.jmp(mount)      # Zip: Roland's way
+    a.label('ata')
+    a.push_l(2); a.mov_b_imm(TRIES, 'r2l')
+    a.label('try')
+    a.push_l(2); a.mov_l_imm(BUF, 0); a.push_l(0)
+    a.mov_l_imm(0, 0); a.mov_b_imm(1, 'r1l'); a.jsr(READ); a.adds4(7)
+    a.mov_w_imm(2000, 2)                                         # wait like the OS does (0x106142), but shorter
+    a.label('w'); a.mov_b_from_abs(BUSY, 'r0l'); a.beq('done')
+    a.push_l(2); a.mov_w_imm(5, 0); a.jsr(DELAY); a.pop_l(2)
+    a.dec_w1(2); a.bne('w')
+    a.pop_l(2); a.bra('leave')                                   # hangs: the OS's own timeout deals with it
+    a.label('done'); a.pop_l(2)
+    a.mov_w_from_abs(ERROR, 0); a.bne('again')
+    a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_b_from_abs(BUF + 511, 'r0h'); a.add_b_rr('r0h', 'r0l')
+    a.cmp_b_imm(0xFF, 'r0l'); a.beq('leave')                     # 55 + AA, in either byte order
+    a.label('again')
+    a.push_l(2); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY); a.pop_l(2)
+    a.dec_b('r2l'); a.bne('try')
+    a.mov_w_from_abs(ERROR, 0); a.beq('leave')                   # readable but empty: a new card, FORMAT is right
+    a.pop_l(2); a.mov_w_imm(0, 0); a.rts()                       # 0 partitions, no disk
+    a.label('leave')                                             # BUF = the partition table: how many should come up?
+    a.mov_b_imm(0, 'r2h')
+    for i in range(4):
+        a.mov_w_from_abs(BUF + 0x1CA + 16 * i, 0); a.mov_w_from_abs(BUF + 0x1CC + 16 * i, 1); a.or_w_rr(1, 0)
+        a.beq('p%d' % i); a.inc_b('r2h'); a.label('p%d' % i)
+    a.mov_b_imm(REMOUNT, 'r2l')
+    a.label('mnt')
+    a.push_l(2); a.jsr(mount); a.pop_l(2)
+    a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.beq('less')      # F0 = not one mounted
+    a.cmp_b_rr('r2h', 'r0l'); a.bcc('ok')                        # count >= listed
+    a.label('less')
+    a.dec_b('r2l'); a.beq('last')
+    a.push_l(2); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY); a.pop_l(2)
+    a.bra('mnt')
+    a.label('last')                                              # nothing mounted and the reads still fail: no disk,
+    a.cmp_b_imm(0xF0, 'r0h'); a.bne('ok')                        # not "format"
+    a.mov_w_from_abs(ERROR, 1); a.beq('ok')
+    a.btst_imm(7, 'r1h'); a.bne('ok')                            # 80xx = the OS's own "not formatted": FORMAT is right
+    a.mov_w_imm(0, 0)
+    a.label('ok'); a.pop_l(2); a.rts()                           # r0l = the count, as Roland's
+    return a.assemble()
+
+
 def patch(img):
     img = bytearray(img)
+    mounts = list(MOUNT.finditer(img[:0xC0000]))
     found = sites(img)
     if all(not s for s in found.values()) and img[STUB - FLASH:STUB - FLASH + 4] != bytes(4):
         raise ValueError('already CF patched')
     for v, n in SITES.items():
         if len(found[v]) != n:
             raise ValueError('expected %d calls to %06X, found %s: unknown OS' % (n, v, [hex(s) for s in found[v]]))
+    if len(mounts) != 1: raise ValueError('expected 1 mount call, found %d: unknown OS' % len(mounts))
+    s, c = mounts[0].start(1), mounts[0].group(1)                 # bsr (1.05) or jsr (EX)
+    mount = FLASH + s + 4 + struct.unpack('>h', c[2:])[0] if c[0] == 0x5C else int.from_bytes(c[1:], 'big')
     code, labels = stub()
-    o = STUB - FLASH
-    if any(img[o:o + len(code) + 16]):
-        raise ValueError('stub area %06X is not free in this image' % STUB)
-    img[o:o + len(code)] = code
+    e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
+    if not e: raise ValueError("unknown mount code")
+    code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"))
+    for at, c, room in ((STUB, code, 0x100), (STUB2, code2, 0x200)):
+        o = at - FLASH
+        if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
+        if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))
+        img[o:o + len(c)] = c
+    img[s:s + 4] = b'\x5e' + STUB2.to_bytes(3, 'big')
     for v, ss in found.items():
         for s in ss:
             img[s - FLASH + 1:s - FLASH + 4] = labels['z%X' % v].to_bytes(3, 'big')

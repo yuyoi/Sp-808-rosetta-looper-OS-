@@ -45,7 +45,7 @@ def main(image_path, out):
         sim.run(10)
     def play(sig, n, skip=0, slot=0):
         INS = {0: (0x71, 0x75), 1: (0xD1, 0xD3), 2: (0xD5, 0xD7)}
-        OUTS = {0: (0x73, 0x77), 1: (0x65, 0x6D), 2: (0x67, 0x6F)}
+        OUTS = {0: (0x73, 0x77), 1: (0xD9, 0xDB), 2: (0xDD, 0xDF)}
         res = []
         for i in range(n):
             l, r = sig(i)

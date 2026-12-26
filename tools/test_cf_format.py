@@ -1,0 +1,80 @@
+"""CF / SD adapters: Roland's own FORMAT DISK on an empty card in the emulator, then a cold start (fresh RAM, same card):
+does the OS disk check accept the card, or offer to format it? The 2026-12-26 report: SD adapter SD35VC0, Rosetta 1.99,
+records and plays, after a power cycle "asks to format disk".
+State byte: 0 = no disk, 1 = not formatted (the screen offers FORMAT), 2 = OK.
+usage: python -I tools/test_cf_format.py os_image.bin [...]"""
+import concurrent.futures as cf, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ide_model, test_cf
+CHECK, STATE = 0x10570C, 0x40F937
+
+
+class Sparse:
+    """a card of any size: only written sectors take memory"""
+    def __init__(self, sectors): self.n, self.d = sectors, {}
+    def __len__(self): return self.n * 512
+    def __getitem__(self, s): return b''.join(self.d.get(i, bytes(512)) for i in range(s.start // 512, s.stop // 512))
+    def __setitem__(self, s, v):
+        for k in range(len(v) // 512): self.d[s.start // 512 + k] = bytes(v[512 * k:512 * k + 512])
+
+
+class Card(ide_model.CFCard):
+    """bad_first = the first n sector reads after power-on fail: 'abort' (ERR bit) or 'zeros' (reads as empty)"""
+    def __init__(self, img, bad_first=0, how='abort'):
+        self.bad, self.how = bad_first, how
+        super().__init__(img, ide_model.PROFILES['generic-2gb'])
+        self.cyls = min(16383, self.sectors // (16 * 63))
+    def command(self, c):
+        big = self.how == 'big'                                          # 'big': only reads of many sectors fail
+        if c == 0x20 and self.bad and (not big or self.nsec() > 1):
+            self.bad -= 1
+            if self.how in ('abort', 'big'): self.log.append((c, self.lba(), self.nsec())); self.abort(); return
+            super().command(c); self.buf = bytes(len(self.buf)); return
+        super().command(c)
+
+
+def boot(image, card):
+    i = image.index(bytes.fromhex('79050bb8'), 0x5000, 0x7000)           # 0x106152 (1.05): the OS polls the drive 3000 times with
+    image = image[:i] + bytes.fromhex('79057fff') + image[i + 4:]        # a delay between; delays cost no emulated time
+    e, _ = test_cf.make(image, bytes(512), 'generic-2gb', swap=True); e.card = card; return e
+
+
+def check(e):
+    try: e.call(CHECK, limit=30_000_000); return e.rb(STATE), e.rw(0x40101E)
+    except RuntimeError as x: return 'STOPPED %s' % x, e.rw(0x40101E)
+
+
+def fmt(a):                                                             # Roland's format on an empty card
+    path, gb = a
+    image = open(path, 'rb').read(); img = Sparse(int(gb * 1e9) // 512)
+    e = boot(image, Card(img)); first = check(e)
+    e.s8(8, 0); e.er[0] &= 0xFFFF00FF                                  # r0l = drive 0, r0h = 0 (as 0x1482C8)
+    e.call(0x105BA8, limit=60_000_000); f = e.g16(0); e.call(test_cf.IDLE, limit=5_000_000)
+    return img, 'blank %s  format %s  warm %s' % (first, f, check(e))
+
+
+def cold(a):
+    path, img, bad, how = a
+    image = open(path, 'rb').read(); ex = image[0x0E:0x10] in (b'\x03\xe9', b'\x03\xea')
+    global CHECK, STATE
+    CHECK, STATE = (0x105420, 0x40FA8B) if ex else (0x10570C, 0x40F937)
+    e = boot(image, Card(img, bad, how)); r = check(e); n = e.rb(STATE - 1)
+    def current():                                                     # the partition the OS works on, 1-4
+        i = e.rb(0x40FA8C if ex else 0x40F938); return (e.rb((0x40F57A if ex else 0x40F426) + 36 * i) >> 4) + 1 if i < 4 else None
+    cur = current(); return r, n, cur, check(e), current()
+
+
+BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'))
+
+
+if __name__ == '__main__':                                             # first image = the OS that formats (1.05 / Rosetta)
+    with cf.ProcessPoolExecutor(8) as ex:
+        sizes = (0.1, 0.5, 2, 4, 8, 32)
+        cards = dict(zip(sizes, ex.map(fmt, [(sys.argv[1], gb) for gb in sizes])))
+        for gb, (img, txt) in cards.items(): print('%5.1f GB: %s' % (gb, txt), flush=True)
+        jobs = [(p, gb, bad, how) for p in sys.argv[1:] for gb, bad, how in
+                [(gb, 0, '') for gb in sizes] + [(2, b, h) for b, h in BAD[1:]] + [('empty', 0, '')]]
+        cards['empty'] = (Sparse(4_000_000), '')
+        for (p, gb, bad, how), (r, n, cur, again, cur2) in zip(jobs, ex.map(cold, [(p, cards[gb][0], b, h) for p, gb, b, h in jobs])):
+            print('%-22s %5s GB, first %2d reads %-5s: COLD state %s, partitions %d, works on %s | again %s, on %s' % (
+                os.path.basename(p), gb, bad, how, r, n, cur, again, cur2), flush=True)

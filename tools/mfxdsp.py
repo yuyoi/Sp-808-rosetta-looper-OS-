@@ -4,7 +4,7 @@ their coefficients (v1.97; v1.91-1.96 had a plain LEVEL block per slot).
 
 Slot I/O (DSP0 writes / reads GRAM, DSP1 sees it one sample later at address + 1, writes one below what DSP0 reads):
   slot 0: Roland's 58-word base program reads g[71]/g[75] into i[12]/i[18] and sends i[13]/i[19] back (g[72]/g[76])
-  slot 1: in g[D1]/g[D3]  -> out g[64]/g[6C]   (DSP0 reads g[65]/g[6D])
+  slot 1: in g[D1]/g[D3]  -> out g[D8]/g[DA]   (DSP0 reads g[D9]/g[DB]: build_v10 patches DSP0_RET)
   slot 2: in g[D5]/g[D7]  -> out g[66]/g[6E]   (DSP0 reads g[67]/g[6F])
 
 Blocks (per slot s, channels l / r; every coefficient is a host-written field, see coefs() for the values):
@@ -33,7 +33,15 @@ import esp
 E = esp.encode
 SH7, SH6, SH5, SH3 = 0, 1, 2, 3
 G0, END = 0x3C, 0x2F1                                  # ours: 0x3C .. 0x2F0 (the OS puts JMP 0xF1 at 0x2F2)
-SLOT_IO = [None, (0xD1, 0xD3, 0x64, 0x6C), (0xD5, 0xD7, 0x66, 0x6E)]   # GRAM in L, in R, out L, out R (slots 1, 2)
+SLOT_IO = [None, (0xD1, 0xD3, 0xD8, 0xDA), (0xD5, 0xD7, 0xDC, 0xDE)]   # GRAM in L, in R, out L, out R (slots 1, 2)
+# (Slots 1 / 2 were silent up to v2.00 because their send / return LEVELS, mixer group 7 index 4 / 5 / 7 / 8, are 0 at
+# power-on; mfx_route sets them now. The move below is a precaution on top.)
+# v2.01: Roland's DSP0 reads the returns of slots 1 / 2 from g[65] / g[6D] / g[67] / g[6F]. No Roland program writes
+# those, and they sit among DSP0's hardware inputs (g[09]..g[69]): most likely serial inputs for an external FX board
+# that the SP-808 lacks. So the returns move to g[D8]-g[DF], which nothing else uses: DSP0 word -> (old, new) address
+DSP0_RET = {0x253: (0x65, 0xD9), 0x255: (0x6D, 0xDB), 0x257: (0x67, 0xDD), 0x259: (0x6F, 0xDF)}
+INS = {0: (0x71, 0x75), 1: (0xD1, 0xD3), 2: (0xD5, 0xD7)}                # per slot: what DSP0 sends, as DSP1 reads it
+OUTS = {0: (0x73, 0x77), 1: (0xD9, 0xDB), 2: (0xDD, 0xDF)}              #  what DSP1 returns, as DSP0 reads it
 NSLOTS = 3
 FS = 44100
 TYPES = ['OFF', 'FILTER', 'DRIVE', 'DELAY', 'MOD']
@@ -52,6 +60,7 @@ FC, FD, FE, FF = 0xFC, 0xFD, 0xFE, 0xFF                # where eramrd lands (i[F
 XL, XR, LPL, BPL, HPL, LPR, BPR, HPR, FL, FR = 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
 D1L, D1R, TL, TR, PK, QK, DL, DR, PM, TRI, JUNK, YL, YR, V, RD = 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48
 RD2, XS, U, UU = 50, 52, 54, 56                        # R read (chorus), R filter input (phaser cascade), LFO u / u^2
+OUL, OUR = 58, 60                                      # v2.01: the slot's output (chain)
 def ib(s): return 0x20 + 0x40 * s                     # slot s: i[0x20..0x5F], [0x60..0x9F], [0xA0..0xDF]
 
 
@@ -229,10 +238,15 @@ def build():
             q.mac(E(0x04, 0x12, SH6, 64), 'A', P('xil')); q.mac(E(0x00, 0x18, SH6, 0), 'A', P('xir'))   # (PHASER: L+R)
             q.mac(E(0x14, 0x18, SH6, 64), 'B')
         else:
-            il, ir, _, _ = SLOT_IO[s]
-            q.mac(E(0x24, il, 1, 64), 'A', P('xil')); q.mac(E(0x20, ir, 1, 0), 'A', P('xir'))   # GRAM: shift bit 0 = >>6
-            q.mac(E(0x24, ir, 3, 64), 'B')                                      #  bit 1 = B
-        q.put(E(0x58, x(XL), SH7, 0), reads='A'); q.put(E(0x5C, x(XR), SH7, 0), reads='B')
+            il, ir, _, _ = SLOT_IO[s]                                           # v2.01 chain(): the slot's own send or
+            q.mac(E(0x24, il, 1, 64), 'A', P('c0l')); q.mac(E(0x24, ir, 3, 64), 'B', P('c0r'))   # an earlier slot's
+            for j in range(s):                                                  #  output (GRAM: shift bit 0 = >>6,
+                q.mac(E(0x00, ib(j) + OUL, SH6, 0), 'A', P('c%dl' % (j + 1)))   #  bit 1 = B)
+                q.mac(E(0x10, ib(j) + OUR, SH6, 0), 'B', P('c%dr' % (j + 1)))
+            q.put(E(0x58, x(XL), SH7, 0), reads='A'); q.put(E(0x5C, x(XR), SH7, 0), reads='B')
+            q.mac(E(0x04, x(XL), SH6, 64), 'A', P('xil')); q.mac(E(0x00, x(XR), SH6, 0), 'A', P('xir'))
+            q.put(E(0x58, x(XL), SH7, 0), reads='A')
+        if s == 0: q.put(E(0x58, x(XL), SH7, 0), reads='A'); q.put(E(0x5C, x(XR), SH7, 0), reads='B')
         # ---- SVF frequency: mc2 = fbase + span * u^2 (u = the MOD LFO of the last sample, 0..1; FILTER: span 0) ----
         q.mac(E(0x04, 4, SH6, 0), 'A', P('fbh'))                               # f * 2^23 = fh * 2^16 + fl * 2^9
         q.mac(E(0x00, 3, SH7, 0), 'A', P('fbl'))
@@ -337,13 +351,35 @@ def build():
         # ---- out: y * dry + read * wet (the slot level folded in) ----
         q.mac(E(0x04, x(YL), SH6, 64), 'A', P('odl')); q.mac(E(0x00, x(RD), SH6, 0), 'A', P('owl'))
         q.mac(E(0x14, x(YR), SH6, 64), 'B', P('odr')); q.mac(E(0x10, x(RD2), SH6, 0), 'B', P('owr'))
-        if s == 0:
-            q.put(E(0x58, 0x13, SH7, 0), reads='A'); q.put(E(0x5C, 0x19, SH7, 0), reads='B')
-        else:
+        q.put(E(0x58, x(OUL), SH7, 0), reads='A'); q.put(E(0x5C, x(OUR), SH7, 0), reads='B')
+        if s:
             _, _, ol, orr = SLOT_IO[s]
             q.put(E(0x38, ol, SH7, 0), reads='A'); q.put(E(0x3C, orr, SH7, 0), reads='B')
+    for j in range(NSLOTS):                                                     # slot 0's return = the chain's last slot
+        q.mac(E(0x00 if j else 0x04, ib(j) + OUL, SH6, 0 if j else 64), 'A', 'mf%dl' % j)
+        q.mac(E(0x10 if j else 0x14, ib(j) + OUR, SH6, 0 if j else 64), 'B', 'mf%dr' % j)
+    q.put(E(0x58, 0x13, SH7, 0), reads='A'); q.put(E(0x5C, 0x19, SH7, 0), reads='B')
     q.finish()
     return prog, params
+
+
+def chain(at):
+    """insert codes of the 3 slots -> (source of slot 1, of slot 2, slot feeding the slot 0 return, codes for DSP0).
+    Source 0 = its own send, 1 + j = slot j's output. DSP0 runs its inserts in parallel and the last store wins, so slots
+    at the same place are chained here, in slot order; those at slot 0's place leave through slot 0's return, the path
+    every Roland effect uses, and are not inserted in DSP0 at all."""
+    a0, a1, a2 = at
+    s1 = s2 = f = 0
+    if a1 and a1 == a0: s1 = f = 1; a1 = 0
+    if a2 and a2 == a0: s2, f = 1, 2
+    if a2 and a2 == at[1]: s2 = 2
+    if a2 == a0: a2 = 0
+    return s1, s2, f, (a0, a1, a2)
+
+
+# (which of chain()'s first three results, the value that switches the word on, param name): 64 = on, 0 = off
+CHAIN_WORDS = [(k - 1, j, 'm%d_c%d%s' % (k, j, c)) for k in (1, 2) for j in range(k + 1) for c in 'lr'] + \
+              [(2, j, 'mf%d%s' % (j, c)) for j in range(NSLOTS) for c in 'lr']
 
 
 # ---------------------------------------------------------------- host side: parameters -> coefficients
@@ -572,8 +608,7 @@ def apply(core, prog, params, s, typ, p1=0, p2=0, p3=0, level=64, region=None, p
 
 def run(core, eram, s, sig, n, start=0):
     """feed sig(i) -> (l, r) into slot s for n samples, return the outputs [(l, r)]."""
-    ins = {0: (0x71, 0x75), 1: (0xD1, 0xD3), 2: (0xD5, 0xD7)}[s]
-    outs = {0: (0x73, 0x77), 1: (0x65, 0x6D), 2: (0x67, 0x6F)}[s]
+    ins, outs = INS[s], OUTS[s]
     res = []
     for i in range(start, start + n):
         l, r = sig(i); core.wg(ins[0], int(l)); core.wg(ins[1], int(r))

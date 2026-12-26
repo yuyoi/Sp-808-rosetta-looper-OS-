@@ -9,7 +9,7 @@ import test_v10, ui_gfx
 bm = test_v10.bm
 
 INS = {0: (0x71, 0x75), 1: (0xD1, 0xD3), 2: (0xD5, 0xD7)}       # what DSP0 sends, as DSP1 reads it
-OUTS = {0: (0x73, 0x77), 1: (0x65, 0x6D), 2: (0x67, 0x6F)}       # what DSP1 returns, as DSP0 reads it
+OUTS = {0: (0x73, 0x77), 1: (0xD9, 0xDB), 2: (0xDD, 0xDF)}       # what DSP1 returns, as DSP0 reads it
 
 
 def slot_gains(sim, n=1500):
