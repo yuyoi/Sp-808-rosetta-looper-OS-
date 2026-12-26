@@ -13,6 +13,12 @@ Why it is needed (found in the emulator with ide_model.CFCard, see NOTES.md):
 The patch points those calls at a stub in free flash: on an ATA drive it returns success at once, on a Zip it jumps
 to the real service, so Zip users see no change.
 
+Second problem, the drive init (0x400380, ROM 0xF30): on ATA it wants IDLE IMMEDIATE (E1), then CHECK POWER MODE (E5)
+reading exactly FFh, then RECALIBRATE (10h). A card that says 80h / 00h, or rejects one of them, is dropped as "no disk"
+after a few seconds of retries, although it reads and writes fine. The init calls go through `init` in the stub: Roland's init
+first; if it gave up on an ATA drive that did answer, IDENTIFY alone decides. Such a card is remembered (FLAG), so later
+disk checks skip the retries. Cards that pass Roland's init, a Zip and "no drive" keep Roland's path and result.
+
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
 import os, re, struct, sys
@@ -23,12 +29,17 @@ FLASH = 0x100000
 STUB = 0x1BF000                        # zero in 1.05, EX 1.001 and Rosetta (Rosetta code ends well below)
 DRIVE_TYPE = 0x401014                  # boot ROM: 0 = ATA (CF / HD), 1 = ATAPI (Zip)
 ZIP_ONLY = {0x4003BC: 2, 0x4005A0: 1}  # RAM vector -> expected jsr count in the OS
+INIT = 0x400380                         # RAM vectors of the boot ROM: drive init,
+IRQ_OFF, IRQ_ON, POWER_MODE, IDENTIFY = 0x400384, 0x400388, 0x40038C, 0x4003A4
+BUSY, PRESENT, ERROR, MEDIA, STATUS = 0x401000, 0x401001, 0x40101E, 0x401078, 0x40107A
+FLAG, MAGIC = 0x401020, 0xCF5A         # IDENTIFY word 0 of a Zip; the ATA code never touches it
+SITES = {**ZIP_ONLY, INIT: 4}
 TAG = b'CF beta'
 
 
 def sites(img):
     return {v: [FLASH + m.start() for m in re.finditer(re.escape(b'\x5e' + v.to_bytes(3, 'big')), img[:0xC0000])]
-            for v in ZIP_ONLY}
+            for v in SITES}
 
 
 def stub():
@@ -41,6 +52,33 @@ def stub():
         a.label('a%X' % v)
         a.mov_w_imm(1, 0)                                        # ATA: nothing to do, report success
         a.rts()
+    a.label('z%X' % INIT)
+    a.mov_w_from_abs(FLAG, 0); a.cmp_w_imm(MAGIC, 0); a.bne('rom')
+    a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.bne('rom')
+    a.mov_b_from_abs(PRESENT, 'r0l'); a.beq('rom')
+    a.jsr(POWER_MODE)                                            # known odd card: any answer = still there
+    a.mov_b_from_abs(BUSY, 'r0l'); a.beq('ident')                # (a timeout leaves the command byte in BUSY)
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', PRESENT)        # gone: full detection
+    a.label('rom')
+    a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, STATUS)            # every drive command clears this first
+    a.jsr(INIT)
+    a.mov_w_from_abs(ERROR, 0); a.beq('out')                     # Roland's init is happy
+    a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.bne('out')            # Zip
+    a.mov_w_from_abs(STATUS, 0); a.cmp_w_imm(0xFFFF, 0); a.beq('none')     # no command sent = no drive found
+    a.mov_b_from_abs(BUSY, 'r0l'); a.bne('out')                  # a command timed out: dead, not just picky
+    a.mov_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', PRESENT)
+    a.jsr(IRQ_ON)
+    a.label('ident')
+    a.jsr(IDENTIFY)                                              # geometry, capacity; r0 = 0: failed
+    a.mov_w_rr(0, 0); a.beq('drop')
+    a.mov_w_imm(MAGIC, 0); a.mov_w_to_abs(0, FLAG)
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, ERROR); a.mov_b_to_abs('r0l', MEDIA)       # as Roland's init ends
+    a.label('out'); a.rts()
+    a.label('none')
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, STATUS); a.rts()
+    a.label('drop')
+    a.jsr(IRQ_OFF)
+    a.mov_w_imm(1, 0); a.mov_w_to_abs(0, ERROR); a.mov_b_to_abs('r0h', PRESENT); a.rts()
     a.label('tag'); a.string(TAG.decode())
     return a.assemble(), a.labels
 
@@ -50,7 +88,7 @@ def patch(img):
     found = sites(img)
     if all(not s for s in found.values()) and img[STUB - FLASH:STUB - FLASH + 4] != bytes(4):
         raise ValueError('already CF patched')
-    for v, n in ZIP_ONLY.items():
+    for v, n in SITES.items():
         if len(found[v]) != n:
             raise ValueError('expected %d calls to %06X, found %s: unknown OS' % (n, v, [hex(s) for s in found[v]]))
     code, labels = stub()
