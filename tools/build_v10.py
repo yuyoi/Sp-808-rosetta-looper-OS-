@@ -2840,7 +2840,12 @@ def build():
     a.bsr16('rec_init')
     a.btst_abs(0, LOOPTAKE); a.beq16('w22_ret')
     a.bsr16('lp_clock'); a.mov_l_from_abs(LPHASE, 0); a.mov_l_to_abs(0, LTAKE_PH)   # overdub starts here
-    trace_b('K', LSTATE); set_byte(LV_IDLE1, 1)                 # looper take armed (0x22 enter)
+    trace('K', lambda: (a.mov_b_from_abs(SIG_STAT, 'r0h'), a.mov_b_from_abs(LSTATE, 'r0l')))   # looper take armed (0x22 enter)
+    set_byte(LV_IDLE1, 1)
+    a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_DUB, 'r0l'); a.bne16('w22_ret')
+    a.bclr_abs(0, SIG_STAT); a.bclr_abs(2, SIG_WAIT_LO)         # v2.01: an overdub never waits for a signal. While the wait
+                                                                # flag stays set the take never ends by itself (REC_T0 follows
+                                                                # the clock) and stock drops the take when it stops (0x13CBB4)
     a.bra16('w22_ret')
     a.label('w22_n0')
     a.cmp_w_imm(0x0009, 6); a.bne16('w22_stock')

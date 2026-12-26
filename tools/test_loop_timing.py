@@ -60,6 +60,10 @@ def main(image_path, out):
     check(bool(s) and s[-1][1] == 2 and llen <= s[-1][2] <= llen + 300, 'auto stop (S 0002) one loop after the press')
     check(any(x[0] == 'I' for x in r), 'first record idle traced (I)')
     e.wb(bm.LDEBUG, 2); sim.call('lp_draw'); shots.append(('ms page after the DUB', sim.shot()))
+    e.wb(bm.LDEBUG, 0); sim.stuck = True; sim.run(500); sim.tap()             # the "no signal yet" bit stays on for this DUB
+    sim.run(700); sim.tap(); sim.run(llen); n = e.rb(bm.NLAYER)                # with a tap in the middle, which must not hurt
+    check(sim.state() == 'PLAY' and n == 3 and not sim.lost, 'DUB with a stuck signal flag + a tap: ends by itself, 3 layers (%s, %d)' % (sim.state(), n))
+    sim.stuck = False
     e.wb(bm.LDEBUG, 0); seq = []
     for _ in range(3):
         e.ww(bm.KEY_EVENT, bm.K_ENTER); sim.call('menu', 9); seq.append(e.rb(bm.LDEBUG))

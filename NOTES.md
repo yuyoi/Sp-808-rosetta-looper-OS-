@@ -383,6 +383,12 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
     KEYS round trip).
 
 #### Lane LOOP: Looper v2
+- **DUB never ends / layer lost: likely cause + fix (2026-12-27, emulator only).** ARM_TRIGGER (0x13C30E) always sets 0xFFF0DC
+  bit 0 ("no signal yet"); only the record start 0x13CAEC clears it (INSTANT), and it returns early when 0x4277D0 bit 1 is set. While
+  bit 0 stays set, our record idle moves REC_T0 along (the take never reaches one loop) and stock's stop (0x13CBB4) drops the take.
+  Fix: after the stock enter, a DUB clears 0xFFF0DC bit 0 and the wait flag itself. Test: `test_loop_timing.py` with the bit stuck
+  (old build: DUB for ever). WHY the bit would stay set on hw is not known: trace K now holds 0xFFF0DC in its high byte. A tap
+  during DUB is ignored since v1.9. Still open: the gap between the closing tap and loop 1.
 - **Timing debug build (2026-10-15, for one hw run):** each trace entry also stores ms since the last looper press
   (LV_TRT 16 words, LV_T0 = tick of the press, both in the LOOP RAM block). ENTER on the LOOP page cycles
   OFF -> VALUES ("Xhhhh") -> MS ("Xdddd", 9999 max) -> OFF. New trace points: K = take armed (0x22 enter, value

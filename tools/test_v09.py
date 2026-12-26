@@ -27,6 +27,7 @@ class Sim:
         self.screen, self.pending = bm.SCREEN, None
         self.rec_start = None
         self.wave = 10
+        self.stuck = self.lost = False                   # stuck: "no signal yet" never clears by itself
         e.ww(bm.FREE_BLK, 3000); e.ww(bm.RSV_BLK, 0)
         e.wb(bm.CUR_BANK, 0); e.wb(bm.HIST_DIV, 1); e.ww(bm.CUR_SCREEN, bm.SCREEN)
         for v, x in ((bm.PAD_PLAY_SET, 0), (bm.LOOP_SET, 0), (bm.AUTO_TRIM_SET, 1), (bm.TRIG_MODE, 3)): e.wb(v, x)
@@ -73,18 +74,19 @@ class Sim:
     def stock22(self, e):
         ev = e.g16(0)
         if ev == 0:                                      # arm: INSTANT -> recording now
-            e.wb(bm.SIG_WAIT_LO, e.rb(bm.SIG_WAIT_LO) | 0x05); e.wb(bm.SIG_STAT, 0); self.lock(1)
+            e.wb(bm.SIG_WAIT_LO, e.rb(bm.SIG_WAIT_LO) | 0x05); e.wb(bm.SIG_STAT, int(self.stuck)); self.lock(1)
             self.rec_start = self.t
         elif ev == 1:                                    # leave: unlock; unfinished = cancelled take
             self.lock(0)
             if self.rec_start is not None: e.ww(bm.TAKE_WAVE, self.wave); self.wave += 1; self.rec_start = None
         elif ev == bm.EV_STOCK_FINISH:
-            self.take_ms = self.t - self.rec_start; self.rec_start = None
+            self.take_ms = self.t - self.rec_start; self.rec_start = None; self.lost = bool(e.rb(bm.SIG_WAIT_LO) & 4)
             self.lock(0); self.pending = bm.SCR_DONE; self.lock(1)
     def stock23(self, e):
         if e.g16(0) == 0: self.lock(0)
         if e.g16(0) == 2:                                # write the take into SMP_PAD
             self.lock(1)
+            if self.lost: return                         # still waiting for the signal: stock keeps nothing (0x13CBB4)
             start = 5000 + 100000 * self.wave
             ent = struct.pack('>IIIHBB', start, start + int(self.take_ms * UNITS_PER_MS), start, self.wave, 0x05, 100)
             self.pads[e.rb(bm.SMP_PAD)] = bytearray(ent + bytes(16)); self.wave += 1
@@ -106,6 +108,7 @@ class Sim:
         end = self.t + ms
         while self.t < end:
             self.commit()
+            if self.stuck: self.e.wb(bm.SIG_STAT, 1)
             self.call(self.handlers[self.screen], 6)
             self.t += 10; self.e.wl(bm.TICK_MS, int(self.t))
         self.commit()
