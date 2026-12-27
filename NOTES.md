@@ -331,6 +331,9 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
         Stock 1.05 / EX mount such a card too. Test model `unactive` gives the tester's exact symptoms with v2.06's format.
       - Not known: is the active byte all the chip wants? If not, next: the rest of the table / boot sector, compared with a PC's.
       - If confirmed: WAKE and its log rows can go.
+      - Plan B, found 2026-12-27, NOT fixed yet: FORMAT drops bits 8-9 of the cylinder in the table's CHS fields. 483 MB card: end
+        cylinder 214 (D6) where 982 (3D6) belongs. A 100 MB Zip never gets past 255, a card over about 129 MB does. Everything else in
+        the table + boot sector agrees with itself (start 63, 16 x 63, size, hidden 63, 55AA), checked with work/bob_cmp/table.py.
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
