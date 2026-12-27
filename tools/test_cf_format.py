@@ -113,7 +113,8 @@ def fmt(a):                                                             # Roland
     path, gb = a
     image = open(path, 'rb').read(); img = Sparse(int(gb * 1e9) // 512)
     e = boot(image, Card(img)); first = check(e)
-    e.s8(8, 0); e.er[0] &= 0xFFFF00FF                                  # r0l = drive 0, r0h = 0 (as 0x1482C8)
+    big = image[0x482C8:0x482CA] == b'\xf0\x01'                        # the size the format screen asks for: v2.10 1 GB, Roland 512 MB
+    e.s8(8, 0); e.er[0] = e.er[0] & 0xFFFF00FF | big << 8              # r0l = drive 0, r0h = 1 GB partitions
     e.call(0x105BA8, limit=60_000_000); f = e.g16(0); e.call(test_cf.IDLE, limit=5_000_000)
     return img, 'blank %s  format %s  warm %s' % (first, f, check(e))
 
@@ -134,7 +135,7 @@ BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zer
 
 
 def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT
-    if gb == 'empty' or how == 'oldall': return 1, None
+    if gb == 'empty' or how in ('oldall', 'unwinit'): return 1, None       # 'unwinit': v2.09 only, the real adapter is not like that
     if how in ('big', 'abort') and bad == 60 or (bad, how) == (99, 'id0'): return 0, None
     return 2, 1
 
@@ -146,7 +147,7 @@ if __name__ == '__main__':                                             # first i
         cards = dict(zip(sizes, ex.map(fmt, [(sys.argv[1], gb) for gb in sizes])))
         for gb, (img, txt) in cards.items(): print('%5.1f GB: %s' % (gb, txt), flush=True)
         jobs = [(p, gb, bad, how) for p in sys.argv[1:] for gb, bad, how in
-                [(gb, 0, '') for gb in sizes] + [(2, b, h) for b, h in BAD[1:]] + [('empty', 0, ''), ('m1', 0, ''), ('m123', 0, ''), ('m1234', 0, ''), ('merr', 0, '')]]
+                [(gb, 0, '') for gb in sizes] + [(0.5, 60, 'big'), (4, 60, 'big')] + [(2, b, h) for b, h in BAD[1:]] + [('empty', 0, ''), ('m1', 0, ''), ('m123', 0, ''), ('m1234', 0, ''), ('merr', 0, '')]]
         cards['empty'] = (Sparse(4_000_000), '')
         for k, p, b in (('m1', (0,), 0x80), ('m123', (0, 1, 2), 0x80), ('m1234', range(4), 0x80), ('merr', range(4), 0xC0)):
             cards[k] = (mark(cards[8][0], p, b), '')

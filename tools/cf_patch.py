@@ -36,13 +36,13 @@ wants byte 3 of both FATs to be FFh (1.05: 0x10A194, EX: 0x10A164). That byte ho
 partition without the mark. The check of that byte is skipped (F8 FF FF before it is still checked), on a Zip too.
 
 Fifth problem, SD adapters with the FC1307A chip (SD35VC0): after a power-on they answer every read with their own ID block until
-something is written (tester's log on v2.06: 256 of 256 words). Nine kinds of read, the active flag (v2.07) and other partition types
-(v2.08: only 07 got tried) did not help, and a read right after ordinary writes is still wrong (v2.08: FORMAT found no old type). So
-WAKE's ways 10-12 write one empty sector and read again, also after a new init and after a reset: sector GAP = 62, in the unused track
-between the partition table and the first partition (63 on a card this unit formatted). If that is no help either, RETAB (way 13) writes
-sector 0 itself: the table FORMAT makes for a card of this size. If the card reads after that, the boot sectors give the real sizes, and
-the table is written again if it differs. A card partitioned elsewhere (first partition not at 63) loses its table. All of this only if at least 250 of the 256 words of "sector 0" are the
-drive's own ID block: no working drive does that, so no other card and no Zip ever gets this write.
+sector 0 is written (found on a tester's unit, 2026-12-27: nine kinds of read, an active flag, another partition type, a write to
+another sector: no help; sector 0 written: everything reads right until the next power-off, v2.09). So RETAB writes the partition table
+back, as FORMAT makes it for a card of this size, reads it, and corrects it from the sizes in the partitions' boot sectors. A card
+partitioned elsewhere (first partition not at 63) loses its table. Only if "sector 0" is the drive's own ID block (250 of 256 words) three
+times: the ROM's read, a CPU read, and a CPU read after a reset + init. No working drive does that, so no other card gets a write.
+FORMAT makes partitions of 1 GB instead of 512 MB (four at most, so 4 GB of a card instead of 2). Roland's table code has both sizes
+(r0h = 1: 1 GB, used by two other callers); only the FORMAT DISK screen asks for 512 MB. Cards formatted before stay as they are.
 FORMAT dropped bits 8-9 of the cylinder in the table (a 483 MB card: end cylinder 214 instead of 982; a 100 MB Zip never gets
 past 255). They belong in the top two bits of the sector byte; past 1023 the field stays at 1023, as on a PC.
 
@@ -67,11 +67,11 @@ LOG, LOG_ID, LOG_MAGIC = 0x401022, 0x40102E, 0xCF10       # also Zip IDENTIFY sp
                                                          # +4 size, +8 bytes 0 and 510 of sector 0, +10 mounted, +11 listed
 WAKE = 0x1B9B00                                          # other kinds of read, for an adapter that answers with old data
 WOKE, WAYS, SAME = 0x401048, 0x40104A, 0x40105C                          # log, part 3: the way that worked (0 = none), what each
-WSTAT, THEN, GAP = 0x40105E, 0x401060, 62                # log: status + error after the one write, the reads of ways 10-12; its sector
-                                                         # gave, words equal to the ID block
+                                                         # gave, words equal to the ID block (RETAB)
 RETAB = 0x1B9F00                                         # write the partition table back, from the size of the card
+RERR = 0x40105E                                          # 1 = a read of ours failed during this mount
 TSTAT, TREAD = 0x401066, 0x401068                        # log: status + error after that write, bytes 0 + 510 of sector 0 after it
-SPT, HEADS, DIVU, PART_MAX = 0x401008, 0x401006, 0xC4E0, 0x0FFF7E       # geometry; ROM er0 / er1 -> er0, rest er1; FORMAT's largest
+SPT, HEADS, DIVU, PART_MAX = 0x401008, 0x401006, 0xC4E0, 0x1FFF7A       # geometry; ROM er0 / er1 -> er0, rest er1; FORMAT's largest
 PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
 IDE, DEVCTL, LBA_MODE, IDBUF = 0x600000, 0x60001C, 0x401002, 0x5C0000                    # IDBUF: where the ROM leaves IDENTIFY
 ROWS, NOW, IDW, BY = 0x401032, 0x401040, 0x401042, 0x401046        # log, part 2: bytes 0 + 510 per round, ID words 0 + 255, reader
@@ -192,7 +192,7 @@ def pread_stub():
     a.rts()
     a.label('err'); a.mov_b_from_abs(IDE + 2, 'r0l'); a.extu_w(0); a.bra('fail')
     a.label('time'); a.mov_w_imm(2, 0)
-    a.label('fail'); a.mov_w_to_abs(0, ERROR); a.bra('end')
+    a.label('fail'); a.mov_w_to_abs(0, ERROR); a.mov_b_imm(1, 'r1l'); a.mov_b_to_abs('r1l', RERR); a.bra16('end')
     a.label('ready'); a.mov_l_imm(0x80000, 1)                    # wait for BSY = 0; C set = never
     a.label('r'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.btst_imm(7, 'r0l'); a.beq('rdy')
     a.add_l_imm(0xFFFFFFFF, 1); a.bne('r')
@@ -204,11 +204,9 @@ def pread_stub():
 # WAKE's table. 'S' = reset the card (SRST) and nothing else. Else: what to do with the data (N = none, D = read it and drop it,
 # R = read it + log it: is it sector 0?, L = only log it, V = as R, not logged), then feature, count, sector, cylinder low + high,
 # device, command. R or V ends a way. An odd read (L) that is right proves nothing for the OS: the plain read after it (V) must be.
-# W = the one write (512 zeros), only with the ID block fault; its R goes to THEN. Roland's init always sends E1 E5 EC EF 10 between a reset and the first read: ways 1-4 do not.
+# No writes in here, ever. Roland's init always sends E1 E5 EC EF 10 between a reset and the first read: ways 1-4 do not.
 RD = ('R', 0, 1, 0, 0, 0, 0xE0, 0x20)                    # READ sector 0, LBA
 RV = ('V',) + RD[1:]
-INIT5 = [('N', 0, 0, 0, 0, 0, 0xA0, 0xE1), ('N', 0, 0, 0, 0, 0, 0xA0, 0xE5), ('D', 0, 0, 0, 0, 0, 0xA0, 0xEC),
-         ('N', 3, 0x0C, 0, 0, 0, 0xA0, 0xEF), ('N', 0, 0, 0, 0, 0, 0xA0, 0x10)]     # Roland's init, as before a FORMAT
 RC = ('L', 0, 1, 1, 0, 0, 0xA0, 0x20)                    # the same sector in CHS
 WAY = [['S', RD],                                                                 # 1 reset, read at once
        ['S', ('N', 0, 63, 0, 0, 0, 0xAF, 0x91), RC, RV],                           # 2 reset, geometry 16 x 63, CHS read
@@ -218,10 +216,8 @@ WAY = [['S', RD],                                                               
        [('N', 0, 1, 0, 0, 0, 0xA0, 0xC6), ('L', 0, 1, 0, 0, 0, 0xE0, 0xC4), RV],   # 6 READ MULTIPLE
        [('L', 0, 8, 0, 0, 0, 0xE0, 0x20), RV],                                    # 7 eight sectors at once
        [('N', 0, 0, 0, 0, 0, 0xE0, 0xE7), RD],                                    # 8 FLUSH CACHE first
-       [('N', 0, 1, 64, 0, 0, 0xE0, 0x70), RD],                                   # 9 SEEK first
-       ['S', *INIT5, ('W', 0, 1, GAP, 0, 0, 0xE0, 0x30), RD],                     # 10 write, read at once
-       [*INIT5, RD],                                                              # 11 the init again after the write, no reset
-       ['S', *INIT5, RD]]                                                         # 12 reset + init after the write
+       [('N', 0, 1, 64, 0, 0, 0xE0, 0x70), RD]]                                   # 9 SEEK first
+
 
 
 def wake_stub():
@@ -229,19 +225,10 @@ def wake_stub():
     a = Asm(WAKE)
     for n in (2, 3, 4, 5, 6): a.push_l(n)
     a.jsr(IRQ_OFF)
-    a.mov_l_imm(BUF, 2); a.mov_l_imm(IDBUF, 3); a.sub_l(4, 4); a.mov_w_imm(256, 1)      # the ROM swaps the bytes of the ID block
-    a.label('c'); a.mov_w_ld(2, 0); a.mov_w_ld(3, 5); a.cmp_b_rr('r0h', 'r5l'); a.bne('c1'); a.cmp_b_rr('r0l', 'r5h'); a.bne('c1')
-    a.adds1(4)
-    a.label('c1'); a.add_l_imm(2, 2); a.add_l_imm(2, 3); a.dec_w1(1); a.bne('c')
-    a.mov_w_to_abs(4, SAME)
     a.mov_w_imm(0x0A00, 0); a.mov_w_to_abs(0, DEVCTL)            # nIEN: no interrupt from the drive
     a.mov_l_imm('table', 5); a.mov_l_imm(WAYS, 6); a.mov_b_imm(1, 'r4l')          # r4l = the way
     a.label('op')
     a.mov_b_ldinc(5, 'r4h'); a.beq16('none')
-    a.cmp_b_imm(ord('W'), 'r4h'); a.bne('nowr')
-    a.mov_w_from_abs(SAME, 0); a.cmp_w_imm(250, 0); a.bcs16('none')        # not the ID block fault: never write
-    a.mov_l_imm(THEN, 6); a.bra('cmd')
-    a.label('nowr')
     a.cmp_b_imm(ord('S'), 'r4h'); a.bne('cmd')
     a.mov_w_imm(0x0E00, 0); a.mov_w_to_abs(0, DEVCTL); a.mov_w_imm(5, 0); a.jsr(DELAY)
     a.mov_w_imm(0x0A00, 0); a.mov_w_to_abs(0, DEVCTL); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY)
@@ -253,13 +240,6 @@ def wake_stub():
     a.cmp_b_imm(ord('N'), 'r4h'); a.bne('data'); a.mov_b_from_abs(IDE + 14, 'r0l'); a.bra('op')
     a.label('data')
     a.mov_b_from_abs(IDE + 14, 'r0l')
-    a.cmp_b_imm(ord('W'), 'r4h'); a.bne('rdat')
-    a.btst_imm(3, 'r0l'); a.beq('wend')                          # it does not want the data
-    a.mov_l_imm(IDE, 3); a.mov_w_imm(256, 1); a.mov_w_imm(0, 0)
-    a.label('wr'); a.mov_w_st(0, 3); a.dec_w1(1); a.bne('wr')
-    a.bsr16('settle')
-    a.label('wend'); a.mov_b_from_abs(IDE + 14, 'r0h'); a.mov_b_from_abs(IDE + 2, 'r0l'); a.mov_w_to_abs(0, WSTAT); a.bra16('op')
-    a.label('rdat')
     a.btst_imm(3, 'r0l'); a.bne('get')
     a.mov_b_from_abs(IDE + 2, 'r0l'); a.mov_b_imm(0xEE, 'r0h'); a.bra('res')     # no data: EE + the error register
     a.label('get')
@@ -296,19 +276,23 @@ def wake_stub():
     a.label('rdy'); a.rts()
     a.label('table')
     t = b''.join(b'S' if o == 'S' else o[0].encode() + bytes(o[1:]) for way in WAY for o in way) + bytes(1)
-    ops = [o for way in WAY for o in way if o != 'S']
-    assert not any(o[7] not in (0x91, 0x20, 0xEC, 0xEF, 0x40, 0xC6, 0xC4, 0xE7, 0x70, 0xE1, 0xE5, 0x10) for o in ops if o[0] != 'W')
-    assert [o for o in ops if o[0] == 'W'] == [('W', 0, 1, GAP, 0, 0, 0xE0, 0x30)]
+    assert not any(o != 'S' and o[7] not in (0x91, 0x20, 0xEC, 0xEF, 0x40, 0xC6, 0xC4, 0xE7, 0x70) for way in WAY for o in way)
     a.raw(t + bytes(len(t) & 1))
     return a.assemble()
 
 
-def retab_stub():
-    """r0l = 1: sector 0 is written again and reads right. Only with the ID block fault (SAME). Changes er0, er1"""
+def retab_stub(init):
+    """BUF = what the ROM read as sector 0. r0l = 1: sector 0 is written again and reads right. 0: not this fault, or no help.
+    r1l = how many of the 256 words must equal the ID block, less 1: 255 after the first round, 249 as the last resort. Changes er0, er1"""
     a = Asm(RETAB)
     for n in (2, 3, 4, 5, 6): a.push_l(n)
-    a.sub_l_imm(16, 7); a.mov_l_rr(7, 6)                         # er6 -> the sizes of the four partitions
-    a.mov_w_from_abs(SAME, 0); a.cmp_w_imm(250, 0); a.bcs16('no')
+    a.sub_l_imm(20, 7); a.mov_l_rr(7, 6)                         # er6 -> the sizes of the four partitions; +16 = the limit
+    a.mov_b_imm(0, 'r1h'); a._b(0x6F, 0xE1, 0, 16)               # mov.w r1,@(16,er6)
+    a.bsr16('fault'); a.bcc16('no')
+    a.mov_l_imm(0, 0); a.bsr16('read'); a.bsr16('fault'); a.bcc16('no')            # the CPU reads: the same?
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', PRESENT); a.jsr(init); a.mov_b_from_abs(PRESENT, 'r0l'); a.beq16('no')
+    a.mov_w_imm(PAUSE // 4, 0); a.jsr(DELAY)
+    a.mov_l_imm(0, 0); a.bsr16('read'); a.bsr16('fault'); a.bcc16('no')            # reset + init: still the same?
     a.mov_b_from_abs(LBA_MODE, 'r0l'); a.beq16('no')
     a.mov_l_from_abs(CAPACITY, 5); a.cmp_l_imm(0x10000, 5); a.bcs16('no')
     a.sub_l_imm(63, 5); a.mov_l_rr(6, 3); a.mov_b_imm(4, 'r4l')  # as FORMAT: PART_MAX each, the rest in the last one
@@ -336,11 +320,19 @@ def retab_stub():
     a.label('gap'); a.dec_b('r2l'); a.beq('sum')                 # after the last one: no more
     a.mov_l_ld_disp(0, 3, 0); a.beq('g0'); a.mov_b_imm(1, 'r2h'); a.label('g0'); a.mov_l_st(5, 3); a.add_l_imm(4, 3); a.bra('gap')
     a.label('sum'); a.mov_b_rr('r2h', 'r2h'); a.beq('yes'); a.bsr16('write')
-    a.label('yes'); a.mov_w_imm(13, 0); a.mov_w_to_abs(0, WOKE); a.mov_b_imm(1, 'r0l'); a.bra('out')
+    a.label('yes'); a.mov_w_imm(10, 0); a.mov_w_to_abs(0, WOKE); a.mov_b_imm(1, 'r0l'); a.bra('out')
     a.label('no'); a.mov_b_imm(0, 'r0l')
-    a.label('out'); a.add_l_imm(16, 7)
+    a.label('out'); a.add_l_imm(20, 7)
     for n in (6, 5, 4, 3, 2): a.pop_l(n)
     a.rts()
+    # C set = BUF is the drive's own ID block (the ROM swaps the bytes of that one)
+    a.label('fault')
+    a.mov_l_imm(BUF, 2); a.mov_l_imm(IDBUF, 3); a.sub_l(4, 4); a.mov_w_imm(256, 1)      # the ROM swaps the bytes of the ID block
+    a.label('c'); a.mov_w_ld(2, 0); a.mov_w_ld(3, 5); a.cmp_b_rr('r0h', 'r5l'); a.bne('c1'); a.cmp_b_rr('r0l', 'r5h'); a.bne('c1')
+    a.adds1(4)
+    a.label('c1'); a.add_l_imm(2, 2); a.add_l_imm(2, 3); a.dec_w1(1); a.bne('c')
+    a.mov_w_to_abs(4, SAME)
+    a.mov_w_disp(16, 6, 0); a.cmp_w_rr(4, 0); a.rts()          # C = more than the limit are equal
     # one sector, er0 -> BUF
     a.label('read'); a.mov_b_imm(0, 'r1l'); a.mov_b_to_abs('r1l', BUF); a.mov_b_to_abs('r1l', BUF + 510); a.mov_l_imm(BUF, 1); a.push_l(1); a.mov_b_imm(1, 'r1l'); a.jsr(PREAD); a.adds4(7); a.rts()
     # the sizes at er6 -> a table in BUF -> sector 0
@@ -408,6 +400,7 @@ def mount_stub(mount, entries, init):
     for i in range(4):
         a.mov_w_from_abs(BUF + 0x1CA + 16 * i, 0); a.mov_w_from_abs(BUF + 0x1CC + 16 * i, 1); a.or_w_rr(1, 0)
         a.beq('p%d' % i); a.inc_b('r2h'); a.label('p%d' % i)
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', RERR)
     a.push_l(2); a.jsr(mount); a.pop_l(2)
     a.mov_b_to_abs('r0l', LOG + 10)
     a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.beq('less')      # F0 = not one mounted
@@ -431,10 +424,12 @@ def mount_stub(mount, entries, init):
     # before the next round (r2l = rounds left). Before the last one, if sector 0 has data but no 55 AA (tester: every sector gives
     # the same wrong data, v2.05): WAKE tries other kinds of read. Else: reset the card before every other round
     a.push_l(2)
-    a.cmp_b_imm(1, 'r2l'); a.bne('plain'); a.cmp_b_imm(3, 'r1h'); a.bne('plain')
-    a.mov_b_from_abs(NOW, 'r0l'); a.beq('plain')
+    a.cmp_b_imm(3, 'r1h'); a.bne('plain'); a.mov_b_from_abs(NOW, 'r0l'); a.beq('plain')
+    a.cmp_b_imm(ROUNDS - 1, 'r2l'); a.bne('later')               # after the first round: the FC1307A's fault?
+    a.push_w(1); a.mov_b_imm(255, 'r1l'); a.jsr(RETAB); a.pop_w(1); a.mov_b_rr('r0l', 'r0l'); a.bne('woke'); a.bra('plain')
+    a.label('later'); a.cmp_b_imm(1, 'r2l'); a.bne('plain')
     a.jsr(WAKE); a.mov_b_rr('r0l', 'r0l'); a.bne('woke')
-    a.jsr(RETAB); a.mov_b_rr('r0l', 'r0l'); a.bne('woke')
+    a.push_w(1); a.mov_b_imm(249, 'r1l'); a.jsr(RETAB); a.pop_w(1); a.mov_b_rr('r0l', 'r0l'); a.bne('woke')      # no kind of read helped
     a.bsr16('reset'); a.beq('gone'); a.bra('pause')              # nothing helped: back to the state Roland's init leaves
     a.label('woke'); a.pop_l(2); a.jmp('round')
     a.label('plain')
@@ -448,7 +443,8 @@ def mount_stub(mount, entries, init):
     a.mov_b_from_abs(LOG + 10, 'r0l')
     a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.bne('good')
     a.mov_w_from_abs(ERROR, 1); a.beq('ok')
-    a.btst_imm(7, 'r1h'); a.bne('ok')                            # 80xx = the OS's own "not formatted": FORMAT is right
+    a.btst_imm(7, 'r1h'); a.beq('none')                          # 80xx = the OS's own "not formatted": FORMAT is right,
+    a.mov_b_from_abs(RERR, 'r0h'); a.beq('ok')                   # unless a read failed: with less than 4 partitions 8017 hides that
     a.label('none')
     a.mov_w_imm(0, 0); a.mov_b_to_abs('r0l', BUSY); a.bra('ok')
     a.label('empty'); a.push_l(2); a.jsr(mount); a.pop_l(2)      # a new card: Roland's result, FORMAT
@@ -521,7 +517,7 @@ def patch(img):
     e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
-    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400), (RETAB, retab_stub(), 0x400),
+    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400), (RETAB, retab_stub(labels['z%X' % INIT]), 0x480),
                         (CYL, cyl_stub()[0], 0x80)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
@@ -533,6 +529,9 @@ def patch(img):
     kind = [t for t in (CYL_105, CYL_EX) if all(img.count(p) == 1 for p in t.values())]
     if len(kind) != 1: raise ValueError('partition table code not found: unknown OS')
     for k, p in kind[0].items(): o = img.index(p); img[o:o + 4] = b'\x5e' + cyl_stub()[1][k].to_bytes(3, 'big')
+    big = list(re.finditer(rb'\x18\x00\x0c.\x5e(\x10\x5b\xa8|\x10\x58\xcc)\x0c.\x47', bytes(img), re.S))       # FORMAT DISK: r0h = 0 -> 1
+    if len(big) != 1: raise ValueError('expected 1 FORMAT call, found %d: unknown OS' % len(big))
+    img[big[0].start():big[0].start() + 2] = b'\xf0\x01'
     for v, ss in found.items():
         for s in ss:
             img[s - FLASH + 1:s - FLASH + 4] = labels['z%X' % v].to_bytes(3, 'big')

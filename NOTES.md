@@ -360,10 +360,27 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
         DATA, CARD TYPE, ID FIRST / LAST.
       - Models: `unwrite` (any write), `unwinit` (write + init), `unw0` (only sector 0) all open now. work/bob_cmp/v209c.py: 9 models x 3
         systems, healthy / slow / other odd cards get no write. work/bob_cmp/retab.py: table identical to FORMAT's at 0.1 - 4 GB.
+      - **WORKS ON HARDWARE (tester, 2026-12-27, SD35VC0):** no format question, samples there after 3 power cycles, 512 MB and 4 GB card.
+        WOKE BY WAY 13, WRITE 5000, THEN 1 0000, THEN 2-3 5A00, TABLE 5000, THEN 4 FA55, SAME 0100: a write to another sector does nothing,
+        with or without an init; sector 0 written = awake at once. Complaint: slow, all other tries come first.
+    - **v2.10 (2026-12-27, emulator only):**
+      - RETAB right after the FIRST bad round, only if all 256 words are the ID block three times (the round's own read, a CPU read, a CPU
+        read after reset + init). The old order (WAYs 1-9, then RETAB from 250 words on) stays as the last resort. Ways 10-12 are gone;
+        WOKE 10 = RETAB. Model `unwinit` (a write + an init) is not covered any more: the hardware is not like that.
+      - **FORMAT: 1 GB partitions.** The format screen calls the table code 0x105BA8 with r0h = 0 = 512 MB (0FFF80 sectors); r0h = 1 = 1 GB
+        (1FFF80), used by 0x107398 and 0x107516. The patch sets r0h = 1 at 0x1482C8 (EX 0x14F72A). A 4 GB card: 3 x 1073 MB + 744 MB.
+        Why 1 GB is the limit: 32 KB clusters, 32761 of them; the file table in RAM is 0x10000 bytes (0x411B7E-0x421B7D, EX 0x411CDE-
+        0x421CDD), loader and saver stop at 0x8000 entries. 2 GB would need a table twice as big, so new RAM and new code.
+      - **FORMAT could be offered on a good card (also in v2.02-v2.09):** larger reads fail + fewer than 4 partitions (any card under ~2 GB):
+        Roland's code ends with 8017 = "not formatted" over the read error. Now PREAD notes a failed read (RERR 0x40105E) and the mount
+        then says "no disk". Found by test_cf_format (2 GB, `big` 60), which only has 2 partitions now.
+      - Checked past 512 MB, up to the last cluster of partitions 1, 3, 4 (work/bob_cmp/full.py): load the table, take free clusters, write,
+        read, save, nothing written elsewhere. Play / record streaming (0x10475A, 0x104858): 312 sector numbers right (stream.py).
+      - In RAM, free entries are not 0 but a chain: each holds the next free cluster (0x109F7E), first / last / count at 0x411B6A.
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
-      so ~2 GB is the most the OS uses; a cold start mounts them all.
+      so ~2 GB is the most the OS uses (1 GB each and ~4 GB since v2.10); a cold start mounts them all.
     - **Adapters reported by testers:** Addonics + a black generic look-alike and CF-101 (made in Taiwan, 2026-12-27: "exactly the same as the StarTech") work; SD35VC0 (SD) works but asks to format at every power-on up to v2.03; CF-IDE40 V.E0 did not work.
     - **Still open / for testers:** real cards on the StarTech 35BAYCF2IDE (card = master, 5 V), PIO timing, formatting a CF in the unit (not modelled: clone an SP-808 image onto the card first), and Zip 250 sizes on the EX.
     - **Power-mode risk (boot ROM ATA init, 0x1076-0x10BE):** after E1 IDLE IMMEDIATE (0x115C, up to 15 tries) it sends E5 CHECK POWER MODE (0x10F6) up to 16 times and needs the sector count to read **0xFF**. Anything else (ATA-8 cards may say 0x80 = idle, 0x00 = standby) -> 0x2054: present 0, error 0001, "no disk" (`work/dbg_cf_variants.py`). Testers' cards "launched", so theirs say FF. Fix if a card hits it: wrap the OS's 4 `jsr 0x400380` sites (1.05 0x105766 / 0x10616E / 0x1268D8 / 0x1276FC), and on ATA + not present redo SRST, signature 0x1FA4, IDENTIFY 0x15F4, 0x1348, 0x12D2 without the FF check. IDENTIFY word 0 (0x848A / 0x045A / 0x0040) and a working GET MEDIA STATUS make no difference.
