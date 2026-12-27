@@ -27,6 +27,13 @@ to the wrong place). After a bad round it waits, and before every other round it
 a card that is not ready can answer without an error but with empty data or a wrong size, and Roland's init only resets a
 drive once per power-on (v2.01 never did it again: tester report 2026-12-27, FORMAT offered at every power-on). If the card
 still only gives errors: "no disk", never "format". The first bad round is kept for LAB > CARD LOG.
+After two bad rounds the CPU reads by itself (PREAD: no interrupt, no DTC), for all of the OS: READ is a jump in RAM. Reason: a
+tester's log (2026-12-27) shows sector 0 arriving without an error but with other data, 5A..AD, maybe the adapter's old ID block.
+
+Fourth problem, the PC's "not cleanly ejected" mark: on FAT16 partitions (more than 4085 clusters, about 130-260 MB and up) the mount
+wants byte 3 of both FATs to be FFh (1.05: 0x10A194, EX: 0x10A164). That byte holds the clean-shutdown (80h) and no-disk-error
+(40h) bits that a PC clears, so a good card then ends as "not formatted" at every power-on, or the unit works on the first
+partition without the mark. The check of that byte is skipped (F8 FF FF before it is still checked), on a Zip too.
 
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
@@ -43,13 +50,17 @@ IRQ_OFF, IRQ_ON, POWER_MODE, IDENTIFY = 0x400384, 0x400388, 0x40038C, 0x4003A4
 BUSY, PRESENT, ERROR, MEDIA, STATUS = 0x401000, 0x401001, 0x40101E, 0x401078, 0x40107A
 FLAG, MAGIC = 0x401020, 0xCF5A         # IDENTIFY word 0 of a Zip; the ATA code never touches it
 SITES = {**ZIP_ONLY, INIT: 4}
-STUB2, READ, DELAY, BUF = 0x1BF100, 0x4003A8, 0x4002C8, 0x5E0000        # ROM sector read, delay; the mount's own buffer
+STUB2, READ, DELAY, BUF = 0x1BE800, 0x4003A8, 0x4002C8, 0x5E0000        # ROM sector read, delay; the mount's own buffer
 ROUNDS, PAUSE, CAPACITY = 7, 800, 0x40100A        # rounds of read + mount; the card is reset before every other one
 LOG, LOG_ID, LOG_MAGIC = 0x401022, 0x40102E, 0xCF10       # also Zip IDENTIFY space: +0 first fault (1-4), +1 bad rounds, +2 ERROR,
                                                          # +4 size, +8 bytes 0 and 510 of sector 0, +10 mounted, +11 listed
+PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
+IDE, DEVCTL, LBA_MODE, IDBUF = 0x600000, 0x60001C, 0x401002, 0x5C0000                    # IDBUF: where the ROM leaves IDENTIFY
+ROWS, NOW, IDW, BY = 0x401032, 0x401040, 0x401042, 0x401046        # log, part 2: bytes 0 + 510 per round, ID words 0 + 255, reader
 MOUNT = re.compile(re.escape(bytes.fromhex('5e400380')) + b'(?:.{12})?' + re.escape(bytes.fromhex('6b200040101e460c')) +
                    b'(' + re.escape(b'\x5c\x00') + b'..|' + re.escape(b'\x5e\x10') + b'..)', re.S)      # init, error?, mount
 TAG = b'CF beta'
+DIRTY = bytes.fromhex('6e6e0003aeff470e')                    # mov.b @(3,er6),r6l; cmp.b #FF,r6l; beq ok -> bra ok
 
 
 def sites(img):
@@ -98,6 +109,59 @@ def stub():
     return a.assemble(), a.labels
 
 
+def pread_stub():
+    """READ without the drive interrupt and the DTC: the CPU polls the status and moves each word itself. Same arguments as the
+    ROM's READ (er0 = sector, r1l = count, buffer pointer on the stack), but the data is there when it returns."""
+    a = Asm(PREAD)
+    a.push_l(2); a.mov_b_from_abs(DRIVE_TYPE, 'r2l'); a.bne('rom')
+    a.mov_b_from_abs(PRESENT, 'r2l'); a.beq('rom')
+    a.mov_b_from_abs(LBA_MODE, 'r2l'); a.beq('rom')              # a drive without LBA: Roland's way
+    a.mov_b_rr('r1l', 'r2l'); a.extu_w(2); a.extu_l(2); a.add_l_rr(0, 2)
+    a.push_l(3); a.mov_l_from_abs(CAPACITY, 3); a.cmp_l_rr(2, 3); a.pop_l(3); a.bcc('go')
+    a.label('rom'); a.pop_l(2); a.jmp(ROM_READ)                  # also past the end: the ROM sets 800E
+    a.label('go')
+    for n in (3, 4, 5, 6): a.push_l(n)
+    a.mov_l_ld_disp(24, 7, 5)                                    # er5 = buffer (5 pushes + the return address)
+    a.mov_l_rr(0, 6); a.mov_b_rr('r1l', 'r4h')                   # er6 = sector, r4h = sectors left
+    a.jsr(IRQ_OFF)
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, ERROR); a.mov_b_to_abs('r0l', BUSY)
+    a.mov_w_imm(0x0A00, 0); a.mov_w_to_abs(0, DEVCTL)            # nIEN: no interrupt from the drive
+    a.mov_w_imm(0xE000, 0); a.mov_w_to_abs(0, IDE + 12)          # drive 0, LBA
+    a.bsr16('ready'); a.bcs16('time')
+    a.mov_b_rr('r4h', 'r0h'); a.mov_b_imm(0, 'r0l'); a.mov_w_to_abs(0, IDE + 4)
+    a.mov_l_rr(6, 2)
+    for r in (6, 8, 10):                                         # LBA 7-0, 15-8, 23-16
+        a.mov_b_rr('r2l', 'r0h'); a.mov_w_to_abs(0, IDE + r); a.shr32(2, 8)
+    a.mov_b_rr('r2l', 'r0h'); a.and_b_imm(0x0F, 'r0h'); a.or_b_imm(0xE0, 'r0h'); a.mov_w_to_abs(0, IDE + 12)
+    a.mov_w_imm(0x2000, 0); a.mov_w_to_abs(0, IDE + 14)
+    a.label('sector')
+    a.mov_b_imm(16, 'r1l')                                       # the status is valid 400 ns after the command / last word
+    a.label('d'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.dec_b('r1l'); a.bne('d')
+    a.bsr16('ready'); a.bcs('time')
+    a.mov_b_from_abs(IDE + 14, 'r0l')                            # the status register itself: also drops INTRQ
+    a.btst_imm(0, 'r0l'); a.bne('err')
+    a.btst_imm(3, 'r0l'); a.beq('time')                          # no data offered
+    a.mov_l_imm(IDE, 3); a.mov_w_imm(256, 1)
+    a.label('w'); a.mov_w_ld(3, 0); a.mov_w_st(0, 5); a.add_l_imm(2, 5); a.dec_w1(1); a.bne('w')
+    a.dec_b('r4h'); a.bne('sector')
+    a.label('end')
+    a.mov_b_imm(8, 'r1l'); a.label('d2'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.dec_b('r1l'); a.bne('d2')
+    a.mov_b_from_abs(IDE + 14, 'r0l'); a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, DEVCTL)
+    a.raw(bytes.fromhex('7f2f7220'))                             # bclr #2,@0xFFFF2F: as the ISR, no old request left
+    a.jsr(IRQ_ON)
+    for n in (6, 5, 4, 3, 2): a.pop_l(n)
+    a.rts()
+    a.label('err'); a.mov_b_from_abs(IDE + 2, 'r0l'); a.extu_w(0); a.bra('fail')
+    a.label('time'); a.mov_w_imm(2, 0)
+    a.label('fail'); a.mov_w_to_abs(0, ERROR); a.bra('end')
+    a.label('ready'); a.mov_l_imm(0x80000, 1)                    # wait for BSY = 0; C set = never
+    a.label('r'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.btst_imm(7, 'r0l'); a.beq('rdy')
+    a.add_l_imm(0xFFFFFFFF, 1); a.bne('r')
+    a.mov_b_imm(0, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.rts()        # 0 - 1: C = 1
+    a.label('rdy'); a.mov_b_imm(1, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.rts()
+    return a.assemble()
+
+
 def mount_stub(mount, entries, init):
     a = Asm(STUB2)
     a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.beq('ata'); a.jmp(mount)      # Zip: Roland's way
@@ -105,23 +169,15 @@ def mount_stub(mount, entries, init):
     a.mov_w_from_abs(LOG_ID, 0); a.cmp_w_imm(LOG_MAGIC, 0); a.beq('go')
     a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, LOG + 4 * i)
-    a.mov_w_imm(LOG_MAGIC, 0); a.mov_w_to_abs(0, LOG_ID)
+    a.mov_w_imm(LOG_MAGIC, 0); a.mov_w_to_abs(0, LOG_ID); a.bsr16('clear')
     a.label('go')
+    a.mov_w_from_abs(IDBUF, 0); a.mov_w_to_abs(0, IDW)           # first + last word of the drive's IDENTIFY block
+    a.mov_w_from_abs(IDBUF + 510, 0); a.mov_w_to_abs(0, IDW + 2)
     a.push_l(2); a.mov_w_imm(ROUNDS, 2)                          # r2l = rounds left, r2h = partitions the table lists
     a.label('round')
-    a.push_l(2); a.mov_l_imm(BUF, 0); a.push_l(0)
-    a.mov_l_imm(0, 0); a.mov_b_imm(1, 'r1l'); a.jsr(READ); a.adds4(7)
-    a.mov_w_imm(2000, 2)                                         # wait like the OS does (0x106142), but shorter
-    a.label('w'); a.mov_b_from_abs(BUSY, 'r0l'); a.beq('done')
-    a.push_l(2); a.mov_w_imm(5, 0); a.jsr(DELAY); a.pop_l(2)
-    a.dec_w1(2); a.bne('w')
-    a.pop_l(2); a.mov_b_imm(1, 'r1h'); a.bra16('bad')            # 1: it hangs
-    a.label('done'); a.pop_l(2)
-    a.mov_b_imm(2, 'r1h')                                        # 2: a read error (800E: the size it gave is wrong)
-    a.mov_w_from_abs(ERROR, 0); a.bne16('bad')
-    a.mov_b_imm(3, 'r1h')                                        # 3: readable but empty
-    a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_b_from_abs(BUF + 511, 'r0h'); a.add_b_rr('r0h', 'r0l')
-    a.cmp_b_imm(0xFF, 'r0l'); a.bne16('bad')                       # 55 + AA, in either byte order
+    a.mov_l_imm(0, 0); a.bsr16('read')
+    a.mov_b_from_abs(BUF, 'r0h'); a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_w_to_abs(0, NOW)
+    a.mov_b_rr('r1h', 'r1h'); a.bne16('bad')
     a.mov_b_imm(0, 'r2h')
     for i in range(4):
         a.mov_w_from_abs(BUF + 0x1CA + 16 * i, 0); a.mov_w_from_abs(BUF + 0x1CC + 16 * i, 1); a.or_w_rr(1, 0)
@@ -129,18 +185,24 @@ def mount_stub(mount, entries, init):
     a.push_l(2); a.jsr(mount); a.pop_l(2)
     a.mov_b_to_abs('r0l', LOG + 10)
     a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.beq('less')      # F0 = not one mounted
-    a.cmp_b_rr('r2h', 'r0l'); a.bcs('less'); a.jmp('ok')         # count >= listed
+    a.cmp_b_rr('r2h', 'r0l'); a.bcc16('good')                    # count >= listed
     a.label('less'); a.mov_b_imm(4, 'r1h')                       # 4: partitions missing
     a.label('bad')
-    a.cmp_b_imm(ROUNDS, 'r2l'); a.bne('logged')                  # the first bad round goes in the log (LAB > CARD LOG)
+    a.cmp_b_imm(ROUNDS, 'r2l'); a.bne16('logged')                # the first bad round goes in the log (LAB > CARD LOG)
     a.mov_b_to_abs('r1h', LOG); a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', LOG + 1)
     a.mov_w_from_abs(ERROR, 0); a.mov_w_to_abs(0, LOG + 2)
     a.mov_l_from_abs(CAPACITY, 0); a.mov_l_to_abs(0, LOG + 4)
-    a.mov_b_from_abs(BUF, 'r0h'); a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_w_to_abs(0, LOG + 8)
-    a.mov_b_to_abs('r2h', LOG + 11)
+    a.mov_w_from_abs(NOW, 0); a.mov_w_to_abs(0, LOG + 8)
+    a.mov_b_to_abs('r2h', LOG + 11); a.bsr16('clear')
     a.label('logged')
+    a.mov_b_imm(ROUNDS, 'r0l'); a.sub_b_rr('r2l', 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l(0); a.add_l_imm(ROWS, 0)
+    a.push_l(2); a.mov_w_from_abs(NOW, 2); a.mov_w_st(2, 0); a.pop_l(2)            # what this round read
     a.mov_b_from_abs(LOG + 1, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', LOG + 1)
     a.dec_b('r2l'); a.beq16('last')
+    a.cmp_b_imm(ROUNDS - 2, 'r2l'); a.bne('same')                # two bad rounds: from now on the CPU reads (PREAD)
+    a.mov_l_from_abs(READ, 0); a.cmp_l_imm(0x5A000000 | ROM_READ, 0); a.bne('same')
+    a.mov_l_imm(0x5A000000 | PREAD, 0); a.mov_l_to_abs(0, READ); a.mov_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', BY)
+    a.label('same')
     a.push_l(2)
     a.cmp_b_imm(1, 'r1h'); a.beq('again'); a.btst_imm(0, 'r2l'); a.bne('pause')
     a.label('again')                                             # reset the card and ask who it is once more: one that was
@@ -152,13 +214,53 @@ def mount_stub(mount, entries, init):
     a.label('last')
     a.cmp_b_imm(3, 'r1h'); a.beq('empty'); a.bcs('none')         # it hangs / only errors: no disk, never "format"
     a.mov_b_from_abs(LOG + 10, 'r0l')
-    a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.bne('ok')
+    a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.bne('good')
     a.mov_w_from_abs(ERROR, 1); a.beq('ok')
     a.btst_imm(7, 'r1h'); a.bne('ok')                            # 80xx = the OS's own "not formatted": FORMAT is right
     a.label('none')
     a.mov_w_imm(0, 0); a.mov_b_to_abs('r0l', BUSY); a.bra('ok')
     a.label('empty'); a.push_l(2); a.jsr(mount); a.pop_l(2)      # a new card: Roland's result, FORMAT
     a.label('ok'); a.pop_l(2); a.rts()                           # r0l = the count, as Roland's
+    # mounted. If PREAD did it: is the ROM's read right by now? Asked with a sector it has not just seen (the first partition's
+    # boot sector). If not, PREAD stays: the OS must never load a file table through a read that lies, it writes it back later
+    a.label('good')
+    a.mov_l_from_abs(READ, 1); a.cmp_l_imm(0x5A000000 | PREAD, 1); a.bne('ok')
+    a.push_l(0); a.mov_w_from_abs(ERROR, 0); a.push_w(0)
+    a.mov_l_imm(0, 0); a.bsr16('read'); a.mov_b_rr('r1h', 'r1h'); a.bne('keep')
+    a.mov_b_from_abs(BUF + 0x1C9, 'r0h'); a.mov_b_from_abs(BUF + 0x1C8, 'r0l'); a.mov_w_rr(0, 8)
+    a.mov_b_from_abs(BUF + 0x1C7, 'r0h'); a.mov_b_from_abs(BUF + 0x1C6, 'r0l'); a.cmp_l_imm(0, 0); a.beq('keep')
+    a.mov_l_imm(0x5A000000 | ROM_READ, 1); a.mov_l_to_abs(1, READ)
+    a.bsr16('read'); a.mov_b_rr('r1h', 'r1h'); a.bne('back')
+    a.mov_b_from_abs(BUF, 'r0l'); a.cmp_b_imm(0xE9, 'r0l'); a.beq('keep')
+    a.label('back'); a.mov_l_imm(0x5A000000 | PREAD, 1); a.mov_l_to_abs(1, READ)
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', BUSY)
+    a.label('keep')
+    a.pop_w(0); a.mov_w_to_abs(0, ERROR); a.mov_l_from_abs(READ, 1); a.mov_b_imm(1, 'r0l')
+    a.cmp_l_imm(0x5A000000 | PREAD, 1); a.beq('cpu'); a.mov_b_imm(2, 'r0l')
+    a.label('cpu'); a.mov_b_to_abs('r0l', BY)                    # 1 = the CPU reads from now on, 2 = back to the ROM's read
+    a.pop_l(0); a.bra16('ok')
+    # one sector (er0) to BUF; r1h = 0 good, 1 it hangs, 2 a read error (800E: the size it gave is wrong), 3 no 55 AA mark.
+    # EEh first, so "nothing arrived" (EEEE in the log) and wrong data are not the same thing
+    a.label('read')
+    a.push_l(2); a.push_l(0)
+    a.mov_b_imm(0xEE, 'r0l')
+    for o in (0, 510, 511): a.mov_b_to_abs('r0l', BUF + o)
+    a.pop_l(0); a.mov_l_imm(BUF, 2); a.push_l(2); a.mov_b_imm(1, 'r1l'); a.jsr(READ); a.adds4(7)
+    a.mov_w_imm(2000, 2)                                         # wait like the OS does (0x106142), but shorter
+    a.label('w'); a.mov_b_from_abs(BUSY, 'r0l'); a.beq('done')
+    a.push_l(2); a.mov_w_imm(5, 0); a.jsr(DELAY); a.pop_l(2)
+    a.dec_w1(2); a.bne('w')
+    a.pop_l(2); a.mov_b_imm(1, 'r1h'); a.rts()
+    a.label('done'); a.pop_l(2)
+    a.mov_b_imm(2, 'r1h'); a.mov_w_from_abs(ERROR, 0); a.bne('rx')
+    a.mov_b_imm(3, 'r1h')
+    a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_b_from_abs(BUF + 511, 'r0h'); a.add_b_rr('r0h', 'r0l')
+    a.cmp_b_imm(0xFF, 'r0l'); a.bne('rx')                        # 55 + AA, in either byte order
+    a.mov_b_imm(0, 'r1h')
+    a.label('rx'); a.rts()
+    a.label('clear'); a.sub_l(0, 0)
+    for i in range(3): a.mov_l_to_abs(0, ROWS + 4 * i)
+    a.mov_w_to_abs(0, ROWS + 12); a.mov_b_to_abs('r0l', BY); a.rts()
     return a.assemble()
 
 
@@ -178,12 +280,14 @@ def patch(img):
     e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
-    for at, c, room in ((STUB, code, 0x100), (STUB2, code2, 0x200)):
+    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x400)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))
         img[o:o + len(c)] = c
     img[s:s + 4] = b'\x5e' + STUB2.to_bytes(3, 'big')
+    if img.count(DIRTY) != 1: raise ValueError('expected 1 FAT mark check, found %d: unknown OS' % img.count(DIRTY))
+    img[img.index(DIRTY) + 6] = 0x40
     for v, ss in found.items():
         for s in ss:
             img[s - FLASH + 1:s - FLASH + 4] = labels['z%X' % v].to_bytes(3, 'big')

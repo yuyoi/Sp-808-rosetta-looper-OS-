@@ -22,7 +22,10 @@ class Sparse:
 class Card(ide_model.CFCard):
     """bad_first = the first n sector reads after power-on fail: 'abort' (ERR bit) or 'zeros' (reads as empty).
     Not ready yet, but no error: 'id0' / 'id1mb' / 'idchs' = the first n IDENTIFYs give zeros / 1 MB / no LBA and a wrong
-    geometry; 'reset' = sectors read as empty until the card has been reset n times"""
+    geometry; 'reset' = sectors read as empty until the card has been reset n times.
+    An adapter that hands out its old ID block instead of the sector, without an error (tester's CARD LOG 2026-12-27: 5A..AD):
+    'olddtc' = whenever the ROM's interrupt + DTC read is used, 'oldmix' = the same for the first n reads only,
+    'oldall' = whoever reads"""
     def __init__(self, img, bad_first=0, how='abort'):
         self.bad, self.how = bad_first, how
         super().__init__(img, ide_model.PROFILES['generic-2gb'])
@@ -39,6 +42,12 @@ class Card(ide_model.CFCard):
         else: d[98:100] = b'\x00\x00'; d[6] = 4; d[12] = 32
         return bytes(d)
     def command(self, c):
+        if self.how[:3] == 'old':
+            super().command(c)
+            if c == 0x20 and self.buf and (self.how == 'oldall' or not self.nien and (self.how == 'olddtc' or self.bad)):
+                self.bad -= self.how == 'oldmix'; d = bytearray(self.identify()); d[0:2] = b'\x5a\x04'; d[510] = 0xAD
+                self.buf = bytes(d) * (len(self.buf) // 512)
+            return
         if self.how[:2] == 'id': super().command(c); return
         if self.how == 'reset':
             super().command(c)
@@ -50,6 +59,18 @@ class Card(ide_model.CFCard):
             if self.how in ('abort', 'big'): self.log.append((c, self.lba(), self.nsec())); self.abort(); return
             super().command(c); self.buf = bytes(len(self.buf)); return
         super().command(c)
+
+
+def mark(img, parts, bits=0x80):
+    """a copy of the card with the PC's marks: FAT entry 1 without its clean (80h) / no error (40h) bit, boot sector byte 25h = 1"""
+    c = Sparse(img.n); c.d = dict(img.d); t = c[0:512]
+    for i in parts:
+        lba = int.from_bytes(t[0x1C6 + 16 * i:0x1CA + 16 * i], 'little'); b = bytearray(c[lba * 512:lba * 512 + 512])
+        for k in range(b[16]):
+            a = (lba + int.from_bytes(b[14:16], 'little') + k * int.from_bytes(b[22:24], 'little')) * 512
+            s = bytearray(c[a:a + 512]); assert s[:4] == b'\xf8\xff\xff\xff'; s[3] &= ~bits & 0xFF; c[a:a + 512] = bytes(s)
+        b[0x25] = 1; c[lba * 512:lba * 512 + 512] = bytes(b)
+    return c
 
 
 def boot(image, card):
@@ -84,11 +105,11 @@ def cold(a):
 
 
 BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'),
-       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'))
+       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'))
 
 
 def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT
-    if gb == 'empty': return 1, None
+    if gb == 'empty' or how == 'oldall': return 1, None
     if how in ('big', 'abort') and bad == 60 or (bad, how) == (99, 'id0'): return 0, None
     return 2, 1
 
@@ -100,8 +121,10 @@ if __name__ == '__main__':                                             # first i
         cards = dict(zip(sizes, ex.map(fmt, [(sys.argv[1], gb) for gb in sizes])))
         for gb, (img, txt) in cards.items(): print('%5.1f GB: %s' % (gb, txt), flush=True)
         jobs = [(p, gb, bad, how) for p in sys.argv[1:] for gb, bad, how in
-                [(gb, 0, '') for gb in sizes] + [(2, b, h) for b, h in BAD[1:]] + [('empty', 0, '')]]
+                [(gb, 0, '') for gb in sizes] + [(2, b, h) for b, h in BAD[1:]] + [('empty', 0, ''), ('m1', 0, ''), ('m123', 0, ''), ('m1234', 0, ''), ('merr', 0, '')]]
         cards['empty'] = (Sparse(4_000_000), '')
+        for k, p, b in (('m1', (0,), 0x80), ('m123', (0, 1, 2), 0x80), ('m1234', range(4), 0x80), ('merr', range(4), 0xC0)):
+            cards[k] = (mark(cards[8][0], p, b), '')
         for (p, gb, bad, how), (r, n, cur, again, cur2) in zip(jobs, ex.map(cold, [(p, cards[gb][0], b, h) for p, gb, b, h in jobs])):
             w = want(gb, bad, how); good = r[0] == w[0] and (w[0] != 2 or cur == w[1] and n == cards[gb][0].listed()); fails += not good
             print('%-4s %-22s %5s GB, first %2d %-5s: COLD state %s, partitions %d, works on %s | again %s, on %s' % (

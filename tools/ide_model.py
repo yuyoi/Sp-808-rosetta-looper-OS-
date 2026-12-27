@@ -39,7 +39,9 @@ class CFCard:
         self.status = 0x50                                           # DRDY | DSC, ATA signature 00/00
         self.buf, self.pos, self.dir, self.pend = b'', 0, None, None
         self.irq = False                                             # INTRQ (IRQ2 on the SP-808)
+        self.nien = False                                            # device control bit 1: no INTRQ
     def read_reg(self, r):
+        if r == 7: self.irq = False                                  # reading the status register drops INTRQ
         return [None, self.err, self.count, self.sector, self.cyl_lo, self.cyl_hi, self.dev, self.status][r]
     def write_reg(self, r, v):
         v &= 0xFF
@@ -52,6 +54,7 @@ class CFCard:
         elif r == 7: self.command(v)
     def devctl(self, v):
         if v & 0x04: self.reset()                                    # SRST
+        self.nien = bool(v & 0x02)
 
     # ---- addressing ----
     def lba(self):
@@ -174,7 +177,7 @@ class IdeEmu(h8emu.Emu):
         if self.dtc_pend and not self.in_isr:                         # DTC end: its vector via the RAM vector table
             vec, self.dtc_pend, self.in_isr = self.dtc_pend, None, True
             self.push32((self.ccr() << 24) | self.pc); self.I = 1; self.pc = self.rl(vec) & 0xFFFFFF; return
-        if self.card.irq and not self.in_isr:
+        if self.card.irq and not self.card.nien and not self.in_isr:
             self.card.irq, self.in_isr = False, True; self.irqs += 1
             self.push32((self.ccr() << 24) | self.pc); self.I = 1; self.pc = self.isr; return
         if self.in_isr and self.rw(self.pc) == 0x5670:                # rte

@@ -276,6 +276,20 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       rounds of read + mount, before every other one present = 0 + the whole init again. A truly empty card waits longer before
       FORMAT (about 16000 delay units). First bad round -> log at 0x401022 (LAB > CARD LOG): fault 1 hangs, 2 read error,
       3 empty, 4 partitions missing; tries, ERROR, size, bytes 0 / 510 of sector 0, listed, mounted.
+    - **v2.03 (2026-12-27, emulator only):** the tester's CARD LOG on v2.02 (SD35VC0, 483 MB card): fault EMPTY, 7 tries, code 0000, the
+      right size, bytes **5A..AD** in sector 0 where FA..55 belongs. So the v2.02 theory (card not ready) does not explain it. Best
+      guess, NOT confirmed: the adapter hands out its old IDENTIFY block (word 0 is often 045A = first byte 5A). A model that does
+      so until the first WRITE gives his exact pattern: FORMAT offered, same log, format works, offered again after a power cycle.
+      - After 2 bad rounds READ (a `jmp` in RAM at 0x4003A8, used by all of the OS) points to `PREAD` 0x1BE600: nIEN set, IRQ2
+        off, status polled, words moved by the CPU. It stays for the session unless the ROM's read then gets the first boot
+        sector right: a file table loaded through a read that lies would be written back over the good one. Cost: it blocks
+        while it reads (playback from the card with PREAD is not measured). No LBA in IDENTIFY = no PREAD.
+      - It cannot help if the adapter gives wrong data to every reader (test case `oldall`: still FORMAT, but logged).
+      - CARD LOG is longer: READ BY (ROM / CPU / ROM AGAIN), ID FIRST / ID LAST (IDENTIFY words 0 and 255), TRY 1-7 = bytes 0 and
+        510 per round. The buffer is set to EE first: EEEE = no data came at all.
+      - Second bug found on the way: the mount wants FFh in byte 3 of both FATs (1.05 0x10A194, EX 0x10A164). On FAT16 that byte
+        holds the PC's clean-shutdown / no-error bits, so a card pulled without eject was "not formatted". The check is skipped.
+      - Stubs moved: mount 0x1BE800 (0x400), PREAD 0x1BE600 (0x200).
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
