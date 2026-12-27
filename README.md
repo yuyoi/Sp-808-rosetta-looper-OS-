@@ -12,6 +12,9 @@
 > (a Zip behaves as before). It is also an option in Rosetta Patcher ("CF card support (beta)"), for Rosetta or for
 > Roland's stock OS. **No Zip drive at all?** Both install over MIDI: see [CF cards](#cf-cards-no-zip-needed). Still
 > untested on hardware: Rosetta + CF. Reports welcome on [Discord](https://discord.gg/R3CQkFdRtf).
+> **v2.01 (December 2026, emulator-tested, not on hardware yet):** a card that fails its first reads after power-on
+> no longer ends in "format disk?" or in recording to the wrong partition. **If your unit suddenly asks to format a
+> card that worked, don't: copy the card first.** Also: MFX slots 2 / 3 are audible, and a looper overdub ends by itself.
 
 > **Runs on real hardware.** Custom firmware boots on a real Roland SP-808(EX) and installs straight from a Zip or
 > ZuluIDE SD card: Roland-chan boot animation, own home menu, MPC-style pad sampling, and **KEYS: an 8-voice pitched
@@ -131,7 +134,10 @@ CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zi
 
 1. **Card:** write an SP-808 disk image raw onto the CF card (Win32 Disk Imager / HDD Raw Copy, not a Windows
    format), or format it in the unit once the patch is in.
-2. **Adapter:** a passive IDE-to-CF adapter in place of the Zip drive, card as **master**, 5 V connected.
+2. **Adapter:** a passive IDE-to-CF adapter in place of the Zip drive, card as **master**, 5 V connected. Reported by
+   testers so far: StarTech 35BAYCF2IDE works; Addonics and a black generic look-alike work; the SD adapter SD35VC0
+   records and plays but asked to format after a power cycle on v1.99 (v2.01 should help, not confirmed); a board
+   marked CF-IDE40 V.E0 did not work.
 3. **Install the CF build**, either way:
    - **From a Zip / ZuluIDE:** Rosetta Patcher with "CF card support (beta)" -> `SP808.PRG`, install as usual.
    - **Over MIDI (no Zip drive):** unzip Roland's update into `upd/` (SP808v1050.zip, or SP808EXv1001.zip for the
