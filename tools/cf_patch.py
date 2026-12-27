@@ -70,6 +70,8 @@ WOKE, WAYS, SAME = 0x401048, 0x40104A, 0x40105C                          # log, 
                                                          # gave, words equal to the ID block (RETAB)
 RETAB = 0x1B9F00                                         # write the partition table back, from the size of the card
 RERR = 0x40105E                                          # 1 = a read of ours failed during this mount
+PSEL, PNOW, PCNT = 0x40106A, 0x40106E, 0x40106F           # word B1 + 0-3 = the partition to open (else the first), byte 1-4 = the one
+                                                         # that is open, 0 = none, byte = how many the card has. RAM: power off = the first
 TSTAT, TREAD = 0x401066, 0x401068                        # log: status + error after that write, bytes 0 + 510 of sector 0 after it
 SPT, HEADS, DIVU, PART_MAX = 0x401008, 0x401006, 0xC4E0, 0x1FFF7A       # geometry; ROM er0 / er1 -> er0, rest er1; FORMAT's largest
 PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
@@ -139,6 +141,7 @@ def cyl_stub():
     a.label('x3'); a.label('x7'); a.add_l_rr(6, 0); a.mov_l_rr(3, 1)
     a.label('cyl')                                               # er0 -> the low byte, er1 = the cylinder
     a.push_l(2); a.mov_b_st('r1l', 0)                            # Roland's store
+    a.sub_l(2, 2); a.mov_w_to_abs(2, PSEL)                       # a new table: back to the first partition (its files are made there)
     a.mov_b_from_abs(DRIVE_TYPE, 'r2l'); a.bne('out')            # a Zip: as Roland made it
     a.cmp_l_imm(1023, 1); a.bls('fits'); a.mov_l_imm(1023, 1); a.mov_b_st('r1l', 0)
     a.label('fits')
@@ -448,7 +451,8 @@ def mount_stub(mount, entries, init):
     a.label('none')
     a.mov_w_imm(0, 0); a.mov_b_to_abs('r0l', BUSY); a.bra('ok')
     a.label('empty'); a.push_l(2); a.jsr(mount); a.pop_l(2)      # a new card: Roland's result, FORMAT
-    a.label('ok'); a.pop_l(2); a.rts()                           # r0l = the count, as Roland's
+    a.label('ok'); a.pop_l(2)                                    # r0l = the count, as Roland's
+    a.bra16('swap')
     # mounted. If PREAD did it: is the ROM's read right by now? Asked with a sector it has not just seen (the first partition's
     # boot sector). If not, PREAD stays: the OS must never load a file table through a read that lies, it writes it back later
     a.label('good')
@@ -493,6 +497,23 @@ def mount_stub(mount, entries, init):
     a.label('row')                                               # what this round read -> its row in the log
     a.mov_b_imm(ROUNDS, 'r0l'); a.sub_b_rr('r2l', 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l(0); a.add_l_imm(ROWS, 0)
     a.push_l(2); a.mov_w_from_abs(NOW, 2); a.mov_w_st(2, 0); a.pop_l(2); a.rts()
+    # the OS works on list entry 0 only: the partition asked for (PSEL) trades places with it
+    a.label('swap')
+    a.push_l(0); a.push_l(1); a.push_l(2); a.push_l(3)
+    a.mov_b_rr('r0l', 'r0h'); a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', PNOW); a.mov_b_to_abs('r0h', PCNT)
+    a.mov_b_rr('r0h', 'r0h'); a.beq16('swx')
+    a.mov_l_imm(entries, 3); a.mov_w_from_abs(PSEL, 2); a.cmp_b_imm(0xB1, 'r2h'); a.bne('swn')
+    a.mov_b_rr('r2l', 'r2l'); a.beq('swn'); a.cmp_b_rr('r0h', 'r2l'); a.bcc('swn')       # not the first, and the list has it
+    a.mov_b_rr('r2l', 'r1l'); a.mov_l_rr(3, 2)
+    a.label('sw1'); a.add_l_imm(36, 2); a.dec_b('r1l'); a.bne('sw1')
+    a.mov_b_ld(2, 'r1l'); a.and_b_imm(0xF0, 'r1l'); a.cmp_b_imm(0xF0, 'r1l'); a.beq('swn')      # F0 = it did not mount
+    a.push_l(3); a.push_l(4); a.mov_b_imm(9, 'r4l')
+    a.label('sw2'); a.mov_l_ld(2, 0); a.mov_l_ld(3, 1); a.mov_l_st(1, 2); a.mov_l_st(0, 3); a.add_l_imm(4, 2); a.add_l_imm(4, 3)
+    a.dec_b('r4l'); a.bne('sw2'); a.pop_l(4); a.pop_l(3)
+    a.label('swn'); a.mov_b_ld(3, 'r0l')
+    for _ in range(4): a.shlr_b('r0l')
+    a.inc_b('r0l'); a.mov_b_to_abs('r0l', PNOW)
+    a.label('swx'); a.pop_l(3); a.pop_l(2); a.pop_l(1); a.pop_l(0); a.rts()
     a.label('clear'); a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, ROWS + 4 * i)
     a.mov_w_to_abs(0, ROWS + 12); a.mov_b_to_abs('r0l', BY); 

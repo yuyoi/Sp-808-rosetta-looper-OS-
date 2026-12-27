@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1210, '2.10'              # 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1211, '2.11'              # 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -462,9 +462,17 @@ ADC_TAB, ADC_N, SWNAMES, SWCODES, SW_N = 0x426CBE, 14, 0x15F9E8, 0x16414C, 67
 LAB_CH_NAMES = ['FADER A', 'FADER B', 'FADER C', 'FADER D', 'FADER 5?', 'FADER 6?', 'PARA-A', 'PARA-B', 'PARA-C',
                 'BEAM L', 'BEAM R', 'FOOT SW', '', '']                    # (CONTROLS.md; 4/5/12/13 to confirm on hw)
 CF_LOG, CF_FAULTS = 0x401022, ['NONE', 'HANGS', 'READ ERROR', 'EMPTY', 'PARTITIONS']          # = cf_patch.LOG
+CF_PSEL, CF_PNOW, CF_STUB2 = 0x40106A, 0x40106E, 0x1BE800                                    # = cf_patch.PSEL, PNOW, STUB2
+CDWANT, CDGO, CDSW = (RAM_BASE + 0x800 + 0x31, RAM_BASE + 0x800 + 0x33, RAM_BASE + 0x800 + 0x34)     # lead lane: GO TO, SWITCH, word 53 + 0-3 = under way
+CDOLD, SONGCONF = RAM_BASE + 0x800 + 0x36, 0x43B3F3        # the user's SongSave Confirm setting during a switch (FF = none kept): always ask then
+CD_SITE, CD_SAVE_EJECT, CD_FLAG = 0x1484D2, 0x148496, 0x42740C          # the eject popup: save (flag 1 = the song too) + eject
 CF_READERS = ['ROM', 'CPU', 'ROM AGAIN']                                                     # = cf_patch.BY
 LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'lab_ld'), ('LCD ICONS', 'lab_sg'),
             ('PAD VU METER', 'lab_vu'),
+            # v2.11 PARTITIONS: the OS only ever opens the first one. SWITCH = the stock eject screen (its save question and
+            # all), but instead of ejecting it opens partition GO TO (cd_eject). OPEN NOW / ON CARD come from the CF mount stub.
+            ('PARTITIONS', [('OPEN NOW', CF_PNOW, 0, 0, 'ro', ('n',)), ('ON CARD', CF_PNOW + 1, 0, 0, 'ro', ('n',)),
+                            ('GO TO', CDWANT, 1, 4, None, ('n',)), ('SWITCH', CDGO, 0, 1, 'cd_go', ('s', 'cd_ny', 2))]),
             # v2.00b DISK INFO (CF support research): what the boot ROM detected on the IDE port. Drive struct 0x401000:
             # +0x14 type (0 = ATA disk: a CF card / hard disk, 1 = ATAPI: the Zip), +1 present, +6 heads, +8 sectors,
             # +0x0A capacity in sectors, +0x1E error word. Testers photograph this with a CF adapter fitted.
@@ -645,7 +653,7 @@ INIT_LEAD += [(RM_CMD, 0)] + [(RM_REG + i, 0) for i in range(8)]
 MSG_SCREEN, MSG_HANDLER, FORCE_SCREEN = 3, 0x1481C2, 0x13FC8A
 MSG_INDEX = 0x43B3A7                            # which message (table 0x168340); 0 = "Please Insert / Zip Disk."
 DISKLESS = LANE_RAM['lead'][0] + 0x30                                   # 1 = left the disk message with EXIT
-INIT_LEAD += [(DISKLESS, 0)]
+INIT_LEAD += [(DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF)]
 STRS_LEAD += [('s_ksynth', 'SYNTH ONLY'), ('s_vtag', 'V' + VER_TXT)]   # v1.99: menu status
 KSTAB = RAM_BASE + 0x45C
 KSET_TABS = [('KEYS SOUND', [('RELEASE', KREL, 0, len(REL_MS) - 1, None, ('t', 'rel_ms', 'MS')),
@@ -672,7 +680,7 @@ for P_ in MAC_PAGES:
     MAC_STRS += [('s_%si%d_%d_%d' % (P_['pid'], ti, i, t), nm) for ti, (_, items) in enumerate(P_['tabs'])
                  if not isinstance(items, str) for i, it in enumerate(items) if isinstance(it[0], tuple)
                  for t, nm in enumerate(it[0][2])]
-MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')] + [('s_cfl%d' % i, n) for i, n in enumerate(CF_FAULTS)] + [('s_crb%d' % i, n) for i, n in enumerate(CF_READERS)]
+MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_cdn', 'NO'), ('s_cdy', 'YES')] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')] + [('s_cfl%d' % i, n) for i, n in enumerate(CF_FAULTS)] + [('s_crb%d' % i, n) for i, n in enumerate(CF_READERS)]
 MAC_STRS += [('s_lfw%d' % i, n) for i, n in enumerate(LFO_WAVES)] + [('s_arm%d' % i, n) for i, n in enumerate(ARP_MODES)]
 MAC_STRS += [('s_vmn%d' % i, n) for i, n in enumerate(VM_NAMES)]
 MAC_STRS += [('s_lfr%d' % i, ('%g' % hz) + 'HZ') for i, hz in enumerate(LFO_HZ)]
@@ -864,6 +872,8 @@ def build():
     a.mov_w_imm(0, 1); a.mov_w_imm(9, 8); a.mov_w_imm(7, 0)
     a.jsr(0x11F2AE)
     a.bsr16('ramcheck')
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, CDSW); a.mov_b_to_abs('r0l', CDGO)      # home again: no partition switch under way
+    a.bsr16('cd_rest')
     a.btst_abs(0, LOOPTAKE); a.beq('en_nolt')            # back home with a looper take still marked: drop it
     a.bsr16('lp_end_take'); set_byte(MSTATE, MS_IDLE); set_byte(LP_WRITTEN, 0)
     a.label('en_nolt')
@@ -2491,6 +2501,51 @@ def build():
     for i in range(4): a.mov_b_from_abs(RM_REG + i, 'r0l'); a.bsr16('rm_tx')
     a.mov_b_ld(2, 'r0l'); a.bsr16('rm_hex'); rm_send(0xF7)
     a.label('rme_x'); a.pop_l(3); a.pop_l(2); a.pop_l(1); a.rts()
+    a.label('cd_go')                           # LAB > PARTITIONS > SWITCH = YES
+    a.mov_b_from_abs(CDGO, 'r0l'); a.mov_b_rr('r0l', 'r0l'); a.beq('cdg_x'); set_byte(CDGO, 0)
+    a.mov_b_from_abs(CF_STUB2, 'r0l'); a.beq('cdg_x')                    # no CF patch in this image
+    a.mov_b_from_abs(0x401014, 'r0l'); a.bne('cdg_x')                    # a Zip
+    a.mov_b_from_abs(0x40F937, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('cdg_x')                  # no disk open
+    a.mov_b_from_abs(CDWANT, 'r0l'); a.mov_b_from_abs(CF_PNOW, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.beq('cdg_x')   # open already
+    a.mov_b_from_abs(CF_PNOW + 1, 'r0h'); a.cmp_b_rr('r0l', 'r0h'); a.bcs('cdg_x')            # the card has less
+    a.add_b_imm(0xFF, 'r0l'); a.mov_b_imm(0x53, 'r0h'); a.mov_w_to_abs(0, CDSW)
+    a.mov_b_from_abs(SONGCONF, 'r0l'); a.mov_b_to_abs('r0l', CDOLD); set_byte(SONGCONF, 1)   # with it off the song's changes would go without a word
+    a.mov_w_imm(2, 0); a.jsr(FORCE_SCREEN)                               # the stock eject screen
+    a.label('cdg_x'); a.rts()
+    a.label('cd_rest')                         # the user's setting back
+    a.mov_b_from_abs(CDOLD, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.beq('cdr_x'); a.mov_b_to_abs('r0l', SONGCONF); set_byte(CDOLD, 0xFF)
+    a.label('cdr_x'); a.rts()
+    a.label('cd_eject')                        # its last step, for save + eject: with a switch under way save, then open the other one
+    a.mov_w_from_abs(CDSW, 0); a.cmp_b_imm(0x53, 'r0h'); a.bne16('cde_st')
+    a.mov_b_imm(0xB1, 'r0h'); a.push_w(0); a.mov_w_imm(0, 0); a.mov_w_to_abs(0, CDSW); a.bsr16('cd_rest')
+    a.mov_w_from_abs(CD_FLAG, 0); a.jsr(0x14845A)                        # save as the eject does (PSEL still the old one)
+    a.pop_w(0); a.mov_w_to_abs(0, CF_PSEL)
+    a.jsr(0x106142)                                                      # the drive is done writing
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', 0x401000); a.jsr(0x12F476)          # as 0x14841A, without the eject command
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', 0x40F937)
+    a.mov_w_from_abs(0x42790C, 0); a.and_b_imm(0xFE, 'r0h'); a.and_b_imm(0x7F, 'r0l'); a.mov_w_to_abs(0, 0x42790C)
+    a.jsr(0x13405E)                                                      # forget the old song list: the save has just read it, and cd_make would write what is left in its buffer
+    a.jsr(0x10570C)                                                      # mount; the caller goes on by its result (load screen)
+    a.mov_b_from_abs(0x40F937, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('cde_x')
+    a.bsr16('cd_empty'); a.mov_b_rr('r0l', 'r0l'); a.beq('cde_x'); a.bsr16('cd_make')
+    a.label('cde_x'); a.rts()
+    a.label('cd_make')                         # FORMAT's second half (0x1482B6 from the mount on): song list, song 0, pad bank ...
+    a.push_l(4); a.push_l(5); a.mov_b_imm(0, 'r4l'); a.mov_w_imm(0, 5); a.jmp(0x1482EA)       # it pops er4-er5 and returns
+    a.label('cd_empty')                        # r0l = 1: every sector of the root directory could be read and no name starts with SONG.
+    a.push_l(2); a.push_l(3); a.push_l(4)      # FORMAT makes the files on partition 1 only; without them takes belong to no song
+    a.mov_l_from_abs(0x40F426 + 22, 3); a.mov_l_from_abs(0x40F426 + 28, 4)                    # root directory, first data sector
+    a.label('cdm_s'); a.cmp_l_rr(4, 3); a.bcc('cdm_yes')
+    a.mov_l_imm(0x5E0000, 2); a.push_l(2); a.mov_l_rr(3, 0); a.mov_b_imm(1, 'r1l'); a.jsr(0x4003A8); a.adds4(7)
+    a.jsr(0x106142)
+    a.mov_b_from_abs(0x401000, 'r0l'); a.bne('cdm_no'); a.mov_w_from_abs(0x40101E, 0); a.bne('cdm_no')     # hangs / read error
+    a.mov_l_imm(0x5E0000, 2)
+    a.label('cdm_e'); a.mov_l_ld(2, 0); a.cmp_l_imm(0x534F4E47, 0); a.beq('cdm_no')           # SONG
+    a.add_l_imm(32, 2); a.cmp_l_imm(0x5E0200, 2); a.bcs('cdm_e')
+    a.add_l_imm(1, 3); a.bra('cdm_s')
+    a.label('cdm_yes'); a.mov_b_imm(1, 'r0l'); a.bra('cdm_x')
+    a.label('cdm_no'); a.mov_b_imm(0, 'r0l')
+    a.label('cdm_x'); a.pop_l(4); a.pop_l(3); a.pop_l(2); a.rts()
+    a.label('cde_st'); a.mov_w_from_abs(CD_FLAG, 0); a.jmp(CD_SAVE_EJECT)
     a.label('scr_msg')                         # screen 3 (stock messages, "Please Insert Zip Disk"): keys were ignored
     a.cmp_w_imm(9, 0); a.beq('smsg_k')
     a.cmp_w_imm(0, 0); a.bne('smsg_st')                     # enter: "Please Insert Zip Disk" (message 0) = skip it:
@@ -4812,6 +4867,7 @@ def build():
     for i in range(len(LAB_CH_NAMES)): a.dc_l('s_lbc%d' % i)
     a.label('rt_pren')
     for i in range(len(RT_PRESETS)): a.dc_l('s_rtp%d' % i)
+    a.label('cd_ny'); a.dc_l('s_cdn'); a.dc_l('s_cdy')
     a.label('lb_dtyp'); a.dc_l('s_dty0'); a.dc_l('s_dty1')
     a.label('lb_cflt')
     for i in range(len(CF_FAULTS)): a.dc_l('s_cfl%d' % i)
@@ -4890,6 +4946,9 @@ def main(raw, outdir):
             o = s - 0x100000
             assert img[o:o + 4] == bytes([0x5E]) + target.to_bytes(3, 'big'), 'site %X' % s
             img[o + 1:o + 4] = labels[ours].to_bytes(3, 'big')
+    o = CD_SITE - 0x100000                      # mov.w @CD_FLAG,r0; bsr CD_SAVE_EJECT -> jsr cd_eject; nop; nop
+    assert bytes(img[o:o + 8]) == bytes.fromhex('6b200042740c55bc'), 'eject site'
+    img[o:o + 8] = b'\x5e' + labels['cd_eject'].to_bytes(3, 'big') + bytes(4)
     for grp, stock, lbl in ((1, STOCK_G1, 'g1'), (2, STOCK_G2, 'g2'), (8, STOCK_G8, 'g8')):
         k = KEYGROUP_TABLE - 0x100000 + 4 * grp
         assert struct.unpack('>I', img[k:k + 4])[0] == stock

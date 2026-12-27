@@ -18,9 +18,11 @@
 > makes it. Other cards and Zip disks never get that write. **With this adapter, only use cards formatted in the SP-808:** a card
 > partitioned on a PC would lose its table. In any case **keep a copy of your songs.**
 > **v2.10 (December 2026, works on hardware):** the SD adapter wakes up right after the first bad read, so the unit starts faster, and FORMAT
-> makes partitions of 1 GB instead of 512 MB, four at most. **The unit only opens the first partition for now**, so that is 1 GB, about
-> 4 h 28 min of sample time; a partition switch is being worked on. Cards you already have stay as they are until you format them, and
+> makes partitions of 1 GB instead of 512 MB, four at most. In v2.10 the unit only opens the first one:
+> 1 GB, about 4 h 28 min of sample time. Cards you already have stay as they are until you format them, and
 > **formatting erases the card.** A card up to 2 GB with read trouble now shows "no disk" instead of asking to format.
+> **v2.11 (emulator-tested, not on hardware yet): LAB > PARTITIONS** opens partition 2, 3 or 4 too, about 16.5 hours on a 4 GB card. It asks to
+> save the song, then loads the other partition like a new disk, and makes the song files on an empty one. After power off it starts on partition 1.
 > **If your unit suddenly asks to format a card that worked, don't: copy the card first.** Also: MFX slots 2 / 3 are audible, and a looper overdub ends by itself.
 
 > **Runs on real hardware.** Custom firmware boots on a real Roland SP-808(EX) and installs straight from a Zip or

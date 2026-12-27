@@ -363,6 +363,18 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - **WORKS ON HARDWARE (tester, 2026-12-27, SD35VC0):** no format question, samples there after 3 power cycles, 512 MB and 4 GB card.
         WOKE BY WAY 13, WRITE 5000, THEN 1 0000, THEN 2-3 5A00, TABLE 5000, THEN 4 FA55, SAME 0100: a write to another sector does nothing,
         with or without an init; sector 0 written = awake at once. Complaint: slow, all other tries come first.
+    - **v2.11 (2026-12-27, emulator only): LAB > PARTITIONS opens partition 2-4.** Tester on v2.10: 4 partitions, but the unit only opens the first.
+      - The OS works on entry 0 of its partition list (1.05 0x40F426, EX 0x40F57A, 36 bytes each: +2 size, +6 LBA, +14 / +18 FATs, +22 root, +28 data). Our mount
+        stub swaps entry 0 with the one in PSEL (0x40106A = B1 + 0-3; RAM only: after power off it is the first again). PNOW 0x40106E = open now, PCNT = how many.
+      - SWITCH goes to Roland's eject screen (screen 2, 0x1484E4) with its save question. The last step of its popup (0x1484D2) is ours: cd_eject saves
+        like the eject (0x14845A), mounts with the new PSEL instead of ejecting, and the stock code goes on to the load screen (0x14807E -> 0x147F12).
+        With SongSave Confirm (0x43B3F3) off the stock eject drops the song's changes without asking: a switch sets it to 1 and puts it back after.
+      - **FORMAT makes SONGLIST / SONG0000 on the first partition only** (0x1482EA on). An empty one loads "fine", up to our home, but books clusters that no
+        file owns: takes there would be lost. cd_empty reads the root directory; readable and no name starting with SONG -> cd_make = that part of FORMAT.
+      - Trap: 0x427426 = "song list of this disk is in the buffer" (0x4C0000 + 0x25 * 0x8000 = 0x5E8000). Every screen change clears it (0x13FAC2 -> 0x13405E), but
+        cd_make runs before one: save + switch to an empty partition wrote a VSNGLIST full of FF (62 ghost songs). cd_eject calls 0x13405E before the mount.
+      - A new FORMAT clears PSEL (cyl_stub), so the files land on partition 1.
+      - Tests: tools/test_partitions.py; work/bob_cmp/sel.py (which entry, 1.05 / EX / ros), sw.py (the real OS from reset, keys, switch, card compared), fb.py = that harness.
     - **v2.10 (2026-12-27, WORKS ON HARDWARE: faster start, 3 x 1 GB + 780 MB, samples kept, 4 h 28 min; only partition 1 can be opened):**
       - RETAB right after the FIRST bad round, only if all 256 words are the ID block three times (the round's own read, a CPU read, a CPU
         read after reset + init). The old order (WAYs 1-9, then RETAB from 250 words on) stays as the last resort. Ways 10-12 are gone;
