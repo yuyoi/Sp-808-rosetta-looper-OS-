@@ -363,7 +363,7 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - **WORKS ON HARDWARE (tester, 2026-12-27, SD35VC0):** no format question, samples there after 3 power cycles, 512 MB and 4 GB card.
         WOKE BY WAY 13, WRITE 5000, THEN 1 0000, THEN 2-3 5A00, TABLE 5000, THEN 4 FA55, SAME 0100: a write to another sector does nothing,
         with or without an init; sector 0 written = awake at once. Complaint: slow, all other tries come first.
-    - **v2.11 (2026-12-27, emulator only): LAB > PARTITIONS opens partition 2-4.** Tester on v2.10: 4 partitions, but the unit only opens the first.
+    - **v2.11 (2026-12-27, WORKS ON HARDWARE: all four opened, recorded on, kept over power off, 268 min 45 s per 1 GB): LAB > PARTITIONS opens partition 2-4.** Tester on v2.10: 4 partitions, but the unit only opens the first.
       - The OS works on entry 0 of its partition list (1.05 0x40F426, EX 0x40F57A, 36 bytes each: +2 size, +6 LBA, +14 / +18 FATs, +22 root, +28 data). Our mount
         stub swaps entry 0 with the one in PSEL (0x40106A = B1 + 0-3; RAM only: after power off it is the first again). PNOW 0x40106E = open now, PCNT = how many.
       - SWITCH goes to Roland's eject screen (screen 2, 0x1484E4) with its save question. The last step of its popup (0x1484D2) is ours: cd_eject saves

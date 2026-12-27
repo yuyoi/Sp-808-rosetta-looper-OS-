@@ -21,7 +21,7 @@
 > makes partitions of 1 GB instead of 512 MB, four at most. In v2.10 the unit only opens the first one:
 > 1 GB, about 4 h 28 min of sample time. Cards you already have stay as they are until you format them, and
 > **formatting erases the card.** A card up to 2 GB with read trouble now shows "no disk" instead of asking to format.
-> **v2.11 (emulator-tested, not on hardware yet): LAB > PARTITIONS** opens partition 2, 3 or 4 too, about 16.5 hours on a 4 GB card. It asks to
+> **v2.11 (December 2026, works on hardware): LAB > PARTITIONS** opens partition 2, 3 or 4 too, about 16.5 hours on a 4 GB card. It asks to
 > save the song, then loads the other partition like a new disk, and makes the song files on an empty one. After power off it starts on partition 1.
 > **If your unit suddenly asks to format a card that worked, don't: copy the card first.** Also: MFX slots 2 / 3 are audible, and a looper overdub ends by itself.
 
