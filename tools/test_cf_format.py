@@ -26,7 +26,8 @@ class Card(ide_model.CFCard):
     An adapter that hands out its old ID block instead of the sector, without an error (tester's CARD LOG 2026-12-27: 5A..AD):
     'olddtc' = whenever the ROM's interrupt + DTC read is used, 'oldmix' = the same for the first n reads only,
     'oldall' = whoever reads. The old block until ...: 'uneject' = EDh came after the last reset, 'unmedia' = DAh or EDh did,
-    'uninit' = an init (IDENTIFY) without a reset right before it, 'untime' = n reads later"""
+    'uninit' = an init (IDENTIFY) without a reset right before it, 'untime' = n reads later, 'unother' = another sector was read,
+    'unwrite' = a sector was written (no read can help: FORMAT is offered)"""
     def __init__(self, img, bad_first=0, how='abort'):
         self.bad, self.how = bad_first, how
         super().__init__(img, ide_model.PROFILES['generic-2gb'])
@@ -46,7 +47,8 @@ class Card(ide_model.CFCard):
     def command(self, c):
         if self.how[:2] == 'un':
             self.ids += c == 0xEC
-            if {'uneject': c == 0xED, 'unmedia': c in (0xED, 0xDA), 'uninit': self.ids > 1, 'untime': False}[self.how]: self.healed = True
+            if {'uneject': c == 0xED, 'unmedia': c in (0xED, 0xDA), 'uninit': self.ids > 1, 'untime': False, 'unwrite': c == 0x30,
+                'unother': c == 0x20 and self.lba() != 0}[self.how]: self.healed = True
             super().command(c)
             if c == 0x20 and self.buf and not self.healed:
                 if self.how == 'untime':
@@ -117,11 +119,11 @@ def cold(a):
 
 
 BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'),
-       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (1, 'uneject'), (1, 'unmedia'), (1, 'uninit'), (5, 'untime'))
+       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (5, 'untime'), (1, 'unother'), (1, 'unwrite'))
 
 
 def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT
-    if gb == 'empty' or how == 'oldall': return 1, None
+    if gb == 'empty' or how in ('oldall', 'unwrite'): return 1, None
     if how in ('big', 'abort') and bad == 60 or (bad, how) == (99, 'id0'): return 0, None
     return 2, 1
 

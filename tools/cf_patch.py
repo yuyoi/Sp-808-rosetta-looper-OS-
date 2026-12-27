@@ -54,7 +54,7 @@ STUB2, READ, DELAY, BUF = 0x1BE800, 0x4003A8, 0x4002C8, 0x5E0000        # ROM se
 ROUNDS, PAUSE, CAPACITY = 7, 800, 0x40100A        # rounds of read + mount; the card is reset before every other one
 LOG, LOG_ID, LOG_MAGIC = 0x401022, 0x40102E, 0xCF10       # also Zip IDENTIFY space: +0 first fault (1-4), +1 bad rounds, +2 ERROR,
                                                          # +4 size, +8 bytes 0 and 510 of sector 0, +10 mounted, +11 listed
-EJECT, MEDIA_STATUS, LONG = 0x400398, 0x4003B4, 6000       # ROM: MEDIA EJECT (EDh), GET MEDIA STATUS (DAh)
+OTHER = 0x401048                                         # log, part 3: bytes 0 + 510 of the four other sectors
 PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
 IDE, DEVCTL, LBA_MODE, IDBUF = 0x600000, 0x60001C, 0x401002, 0x5C0000                    # IDBUF: where the ROM leaves IDENTIFY
 ROWS, NOW, IDW, BY = 0x401032, 0x401040, 0x401042, 0x401046        # log, part 2: bytes 0 + 510 per round, ID words 0 + 255, reader
@@ -199,33 +199,35 @@ def mount_stub(mount, entries, init):
     a.bsr16('row')
     a.mov_b_from_abs(LOG + 1, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', LOG + 1)
     a.dec_b('r2l'); a.beq16('last')
-    a.cmp_b_imm(ROUNDS - 2, 'r2l'); a.bne('same')                # two bad rounds: from now on the CPU reads (PREAD)
+    a.cmp_b_imm(2, 'r2l'); a.bne('same')                         # five bad rounds: from now on the CPU reads (PREAD)
     a.mov_l_from_abs(READ, 0); a.cmp_l_imm(0x5A000000 | ROM_READ, 0); a.bne('same')
     a.mov_l_imm(0x5A000000 | PREAD, 0); a.mov_l_to_abs(0, READ); a.mov_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', BY)
     a.label('same')
-    # before the next round (r2l = rounds left): 6 media status + init, 5 eject + init, 4 reset, 3 eject + init, 2 and 1 reset, then
-    # eject + init. The eject + init WITHOUT a reset is what the NO key of the format screen does: on the tester's adapter the
-    # check after it found the card at once, while no round after a reset did. A plain card just aborts both commands
+    # before the next round (r2l = rounds left). Sector 0 has data but no 55 AA (tester: the first byte of the IDENTIFY block)? Then the
+    # adapter hands out an old buffer, and asking for sector 0 again never helped (v2.02-v2.04 read nothing else). Read ANOTHER sector first:
+    # 1, 64, the middle of the card, then after a reset 1, 64, the middle; what the first four gave goes in the log (OTHER 1-4).
+    # Anything else that is wrong: reset the card before every other round
     a.push_l(2)
-    a.cmp_b_imm(1, 'r1h'); a.beq('again')
-    for n in (4, 2, 1): a.cmp_b_imm(n, 'r2l'); a.beq('again')
-    a.bra('soft')
-    a.label('again')                                             # reset the card and ask who it is once more: one that was
-    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', PRESENT); a.jsr(init)      # not ready may have given a wrong size
-    a.mov_b_from_abs(PRESENT, 'r0l'); a.beq('gone')
-    a.mov_l_ind(7, 2)                                            # r2l again
-    a.cmp_b_imm(4, 'r2l'); a.beq('pause')
-    a.label('soft')
-    a.cmp_b_imm(6, 'r2l'); a.bne('ej'); a.jsr(MEDIA_STATUS); a.bra('in')
-    a.label('ej'); a.jsr(EJECT)
-    a.label('in'); a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', BUSY); a.jsr(init)
-    a.mov_b_from_abs(PRESENT, 'r0l'); a.bne('pause')
+    a.cmp_b_imm(3, 'r1h'); a.bne('plain')
+    a.mov_b_from_abs(NOW, 'r0l'); a.beq('plain')
+    a.cmp_b_imm(3, 'r2l'); a.bne('other'); a.bsr16('reset'); a.beq('gone')
+    a.label('other')
+    a.mov_l_ind(7, 2); a.mov_l_imm(1, 0)
+    a.cmp_b_imm(6, 'r2l'); a.beq('sec'); a.cmp_b_imm(3, 'r2l'); a.beq('sec')
+    a.mov_l_imm(64, 0)
+    a.cmp_b_imm(5, 'r2l'); a.beq('sec'); a.cmp_b_imm(2, 'r2l'); a.beq('sec')
+    a.mov_l_from_abs(CAPACITY, 0); a.shlr_l(0)
+    a.label('sec'); a.bsr16('read'); a.mov_l_ind(7, 2)
+    a.cmp_b_imm(3, 'r2l'); a.bcs('pause')                        # only four rows
+    a.mov_b_imm(6, 'r0l'); a.sub_b_rr('r2l', 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l(0); a.add_l_imm(OTHER, 0)
+    a.mov_b_from_abs(BUF, 'r1h'); a.mov_b_from_abs(BUF + 510, 'r1l'); a.mov_w_st(1, 0)
+    a.bra('pause')
+    a.label('plain')
+    a.cmp_b_imm(1, 'r1h'); a.beq('again'); a.btst_imm(0, 'r2l'); a.bne('pause')
+    a.label('again'); a.bsr16('reset'); a.bne('pause')
     a.label('gone'); a.pop_l(2); a.bra16('none')
     a.label('pause'); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY); a.pop_l(2)
-    a.cmp_b_imm(1, 'r2l'); a.bne('nw')                           # the last one waits long, unless the card is just blank
-    a.mov_w_from_abs(NOW, 0); a.beq('nw')
-    a.push_l(2); a.mov_w_imm(LONG, 0); a.jsr(DELAY); a.pop_l(2)
-    a.label('nw'); a.jmp('round')
+    a.jmp('round')
     a.label('last')
     a.cmp_b_imm(3, 'r1h'); a.beq('empty'); a.bcs('none')         # it hangs / only errors: no disk, never "format"
     a.mov_b_from_abs(LOG + 10, 'r0l')
@@ -275,12 +277,14 @@ def mount_stub(mount, entries, init):
     a.cmp_b_imm(0xFF, 'r0l'); a.bne('rx')                        # 55 + AA, in either byte order
     a.mov_b_imm(0, 'r1h')
     a.label('rx'); a.rts()
+    a.label('reset')                                             # reset the card and ask who it is once more; Z set = it is gone
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', PRESENT); a.jsr(init); a.mov_b_from_abs(PRESENT, 'r0l'); a.rts()
     a.label('row')                                               # what this round read -> its row in the log
     a.mov_b_imm(ROUNDS, 'r0l'); a.sub_b_rr('r2l', 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l(0); a.add_l_imm(ROWS, 0)
     a.push_l(2); a.mov_w_from_abs(NOW, 2); a.mov_w_st(2, 0); a.pop_l(2); a.rts()
     a.label('clear'); a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, ROWS + 4 * i)
-    a.mov_w_to_abs(0, ROWS + 12); a.mov_b_to_abs('r0l', BY); a.rts()
+    a.mov_w_to_abs(0, ROWS + 12); a.mov_b_to_abs('r0l', BY); a.mov_l_to_abs(0, OTHER); a.mov_l_to_abs(0, OTHER + 4); a.rts()
     return a.assemble()
 
 
@@ -300,7 +304,7 @@ def patch(img):
     e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
-    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x400)):
+    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))

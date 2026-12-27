@@ -294,11 +294,21 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       (row 5 missing in his list), ID FIRST 045A, ID LAST 0000, but MOUNTED 1 and READ BY **ROM AGAIN**. So the CPU read got the same
       wrong data (v2.03's idea does not help him), and a LATER check found the card, with the ROM's own read. The check after NO
       fits: NO = EDh (0x400398), then init without a reset (the reset is only sent while PRESENT is 0). Our rounds never did that.
-      ID FIRST 045A = first byte 5A supports the old-IDENTIFY-block guess. After a format: READ BY CPU, rest the same.
+      ID FIRST 045A = first byte 5A supports the old-IDENTIFY-block guess. After a format: READ BY CPU, rest the same. (Later: this was
+      misread, see v2.05.)
       - Now between the bad rounds: DAh + init, EDh + init, reset, EDh + init, reset + EDh + init (twice), and 6000 delay units (a few s) before the last
         one (not when sector 0 is really blank: 0000). ATA only: a Zip (type 1) jumps to Roland's mount before all this.
       - NOT known which part helps: EDh, the init without a reset, or just time. The TRY row that shows FA55 will tell.
       - Models in `test_cf_format.py`: `uneject`, `unmedia`, `uninit` (v2.03 fails all three, v2.04 opens them), `untime`.
+    - **v2.05 (2026-12-27, emulator only); the v2.04 theory below / above was WRONG.** Tester on v2.04: same question, 7 x 5ADD. NO and
+      straight to the log: MOUNTED 0, READ BY CPU, no songs. A whole-OS boot in the emulator agrees: after NO nothing checks the
+      card again (Rosetta skips the polling message screen 3). MOUNTED 1 + ROM AGAIN most likely came
+      from runs after a FORMAT (a guess: his first v2.04 log, noted as NO only, had it too, and that does not fit).
+      - So on that adapter the eject, the init without a reset, waiting and the CPU read do not help; a format seems to.
+      - Blind spot: v2.02-v2.04 only ever read sector 0, count 1. The format touches sectors 64-217, 63, then 0.
+      - v2.05: sector 0 with data but no 55 AA -> read sector 1, 64, the middle of the card, (reset) 1, 64, the middle, with sector
+        0 again after each. The CPU read (PREAD) only for the last two rounds. Log: OTHER 1-4 = bytes 0 + 510 of the first four.
+      - NOT known if a read is enough. If OTHER 1-4 are all 5ADD, only a write clears it (test model `unwrite`: still FORMAT).
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
