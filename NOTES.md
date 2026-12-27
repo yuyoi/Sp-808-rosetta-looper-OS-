@@ -290,11 +290,20 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - Second bug found on the way: the mount wants FFh in byte 3 of both FATs (1.05 0x10A194, EX 0x10A164). On FAT16 that byte
         holds the PC's clean-shutdown / no-error bits, so a card pulled without eject was "not formatted". The check is skipped.
       - Stubs moved: mount 0x1BE800 (0x400), PREAD 0x1BE600 (0x200).
+    - **v2.04 (2026-12-27, emulator only):** the tester's log on v2.03, card with songs, at the FORMAT question: tries 7, every TRY 5A..DD
+      (row 5 missing in his list), ID FIRST 045A, ID LAST 0000, but MOUNTED 1 and READ BY **ROM AGAIN**. So the CPU read got the same
+      wrong data (v2.03's idea does not help him), and a LATER check found the card, with the ROM's own read. The check after NO
+      fits: NO = EDh (0x400398), then init without a reset (the reset is only sent while PRESENT is 0). Our rounds never did that.
+      ID FIRST 045A = first byte 5A supports the old-IDENTIFY-block guess. After a format: READ BY CPU, rest the same.
+      - Now between the bad rounds: DAh + init, EDh + init, reset, EDh + init, reset + EDh + init (twice), and 6000 delay units (a few s) before the last
+        one (not when sector 0 is really blank: 0000). ATA only: a Zip (type 1) jumps to Roland's mount before all this.
+      - NOT known which part helps: EDh, the init without a reset, or just time. The TRY row that shows FA55 will tell.
+      - Models in `test_cf_format.py`: `uneject`, `unmedia`, `uninit` (v2.03 fails all three, v2.04 opens them), `untime`.
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
       so ~2 GB is the most the OS uses; a cold start mounts them all.
-    - **Adapters reported by testers:** Addonics + a black generic look-alike and SD35VC0 (SD) work; CF-IDE40 V.E0 did not.
+    - **Adapters reported by testers:** Addonics + a black generic look-alike and CF-101 (made in Taiwan, 2026-12-27: "exactly the same as the StarTech") work; SD35VC0 (SD) works but asks to format at every power-on up to v2.03; CF-IDE40 V.E0 did not work.
     - **Still open / for testers:** real cards on the StarTech 35BAYCF2IDE (card = master, 5 V), PIO timing, formatting a CF in the unit (not modelled: clone an SP-808 image onto the card first), and Zip 250 sizes on the EX.
     - **Power-mode risk (boot ROM ATA init, 0x1076-0x10BE):** after E1 IDLE IMMEDIATE (0x115C, up to 15 tries) it sends E5 CHECK POWER MODE (0x10F6) up to 16 times and needs the sector count to read **0xFF**. Anything else (ATA-8 cards may say 0x80 = idle, 0x00 = standby) -> 0x2054: present 0, error 0001, "no disk" (`work/dbg_cf_variants.py`). Testers' cards "launched", so theirs say FF. Fix if a card hits it: wrap the OS's 4 `jsr 0x400380` sites (1.05 0x105766 / 0x10616E / 0x1268D8 / 0x1276FC), and on ATA + not present redo SRST, signature 0x1FA4, IDENTIFY 0x15F4, 0x1348, 0x12D2 without the FF check. IDENTIFY word 0 (0x848A / 0x045A / 0x0040) and a working GET MEDIA STATUS make no difference.
   - **Correction:** the vector map below (0x4003A0 -> 0x1228 ...) came from reading `BOOTRAM.BIN` without its 8-byte header. The real one: 0x400380 -> 0xF30 init, 0x40038C -> 0x10F6, 0x4003A4 -> 0x15F4 IDENTIFY, 0x4003A8 -> 0x16E8 read, 0x4003AC -> 0x1940 write, 0x4003B4 -> 0x1C8C media status, 0x4003BC -> 0x279E, 0x4005A0 -> 0x29C8.

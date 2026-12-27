@@ -25,12 +25,14 @@ class Card(ide_model.CFCard):
     geometry; 'reset' = sectors read as empty until the card has been reset n times.
     An adapter that hands out its old ID block instead of the sector, without an error (tester's CARD LOG 2026-12-27: 5A..AD):
     'olddtc' = whenever the ROM's interrupt + DTC read is used, 'oldmix' = the same for the first n reads only,
-    'oldall' = whoever reads"""
+    'oldall' = whoever reads. The old block until ...: 'uneject' = EDh came after the last reset, 'unmedia' = DAh or EDh did,
+    'uninit' = an init (IDENTIFY) without a reset right before it, 'untime' = n reads later"""
     def __init__(self, img, bad_first=0, how='abort'):
         self.bad, self.how = bad_first, how
         super().__init__(img, ide_model.PROFILES['generic-2gb'])
         self.cyls = min(16383, self.sectors // (16 * 63))
     def reset(self):
+        self.healed = False; self.ids = 0
         if getattr(self, 'lba_ok', 0) and self.how == 'reset' and self.bad: self.bad -= 1
         self.lba_ok = 1; super().reset()
     def identify(self):
@@ -42,6 +44,16 @@ class Card(ide_model.CFCard):
         else: d[98:100] = b'\x00\x00'; d[6] = 4; d[12] = 32
         return bytes(d)
     def command(self, c):
+        if self.how[:2] == 'un':
+            self.ids += c == 0xEC
+            if {'uneject': c == 0xED, 'unmedia': c in (0xED, 0xDA), 'uninit': self.ids > 1, 'untime': False}[self.how]: self.healed = True
+            super().command(c)
+            if c == 0x20 and self.buf and not self.healed:
+                if self.how == 'untime':
+                    self.bad -= 1
+                    if self.bad < 0: return
+                d = bytearray(self.identify()); d[0:2] = b'\x5a\x04'; d[510] = 0xDD; self.buf = bytes(d) * (len(self.buf) // 512)
+            return
         if self.how[:3] == 'old':
             super().command(c)
             if c == 0x20 and self.buf and (self.how == 'oldall' or not self.nien and (self.how == 'olddtc' or self.bad)):
@@ -105,7 +117,7 @@ def cold(a):
 
 
 BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'),
-       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'))
+       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (1, 'uneject'), (1, 'unmedia'), (1, 'uninit'), (5, 'untime'))
 
 
 def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT
