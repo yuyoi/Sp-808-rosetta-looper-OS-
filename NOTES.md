@@ -340,12 +340,26 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - So a tester can repeat "format, power cycle" up to four times without a new build. CARD LOG: new row CARD TYPE (DATA 4 gone).
       - Test: work/bob_cmp/v208.py, models `unt:01,04,06` / `unt:06,07` / `unt:06,07,0c`: opens after 1 / 2 / 3 formats.
       - Emulator trap again: a FORMAT after a mount hangs (v2.07 too) unless 0xFFF0DF bit 0 is cleared first.
-      - Not known: does the chip look only at the type byte, or also at the boot sector (it says FAT16)?
+      - **Result on hardware: no help.** Four rounds of format + power cycle, same fault. CARD TYPE was 0007 after every format, so only 07 was
+        ever tried (0C, 0E, 83 are untested): the stub's read of the old sector 0, after FORMAT's ordinary writes, was still wrong.
+        So a plain write does not wake the adapter at once. The type stub is removed in v2.09; the cylinder fix stays.
       - Also: FORMAT dropped bits 8-9 of the cylinder in the table's CHS fields. 483 MB card: end
         cylinder 214 (D6) where 982 (3D6) belongs. A 100 MB Zip never gets past 255, a card over about 129 MB does. Everything else in
         the table + boot sector agrees with itself (start 63, 16 x 63, size, hidden 63, 55AA), checked with work/bob_cmp/table.py.
         Fix: stubs at 0x1BEE40 for the two stores (1.05 0x105DA4 + 0x105E80, EX 0x105AE2 + 0x105BCC): bits 8-9 go in the top of the
         sector byte, 1023 at most, ATA only. work/bob_cmp/chs.py: 0.1 / 0.5 / 2 / 4 GB, all fields right, stock 1.05 / EX mount them.
+    - **v2.09 (2026-12-27, emulator only): wake the adapter with a write.** On hardware no read ever got real data after a power cycle, and
+      after a FORMAT everything reads right until the next one. Only if SAME >= 250 (sector 0 = the drive's own ID block), after WAYs 1-9:
+      - Way 10: reset, Roland's init (E1 E5 EC EF 10), WRITE of 512 zeros to sector 62, read sector 0. Way 11: the init again, read.
+        Way 12: reset + init, read. Sector 62 is in the gap before the first partition (63 when formatted here); FORMAT leaves 1-62 empty.
+      - Way 13, RETAB (0x1B9F00, room 0x400): write sector 0 blind, the table FORMAT makes for this capacity (start 63, at most 0FFF7E sectors
+        each, four at most). If sector 0 then reads right, walk the partitions' boot sectors (E9, 55 AA, size at 13h / 20h) and write
+        the table again if the sizes differ (FORMAT's 1 GB option, r0h = 1).
+      - Risk: a card partitioned elsewhere loses its table (first partition not at 63); an adapter that puts a write elsewhere.
+      - CARD LOG: WRITE + THEN 1-3 = ways 10-12, TABLE + THEN 4 = way 13. 5000 = the write was fine, FA55 = sector 0 reads right. Gone:
+        DATA, CARD TYPE, ID FIRST / LAST.
+      - Models: `unwrite` (any write), `unwinit` (write + init), `unw0` (only sector 0) all open now. work/bob_cmp/v209c.py: 9 models x 3
+        systems, healthy / slow / other odd cards get no write. work/bob_cmp/retab.py: table identical to FORMAT's at 0.1 - 4 GB.
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,

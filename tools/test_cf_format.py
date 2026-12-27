@@ -28,7 +28,7 @@ class Card(ide_model.CFCard):
     'oldall' = whoever reads. The old block until ...: 'uneject' = EDh came after the last reset, 'unmedia' = DAh or EDh did,
     'uninit' = an init (IDENTIFY) without a reset right before it, 'untime' = n reads later, 'unplain' = no E1 / EC came after
     the last reset, 'un40' 'un91' 'unC4' 'unE7' 'un70' = that command came, 'unmany' = a read of several sectors, 'unactive' = a FAT16 / 32 partition is
-    marked active at a reset (FC1307A) or a sector was written, 'unwrite' = a sector was written (no read can help: FORMAT is offered)"""
+    marked active at a reset (FC1307A) or a sector was written, 'unwrite' = a sector was written (WAKE's one write), 'unwinit' = a sector was written and an init came after it, 'unw0' = sector 0 was written (RETAB)"""
     def __init__(self, img, bad_first=0, how='abort'):
         self.bad, self.how = bad_first, how
         super().__init__(img, ide_model.PROFILES['generic-2gb'])
@@ -50,9 +50,12 @@ class Card(ide_model.CFCard):
         else: d[98:100] = b'\x00\x00'; d[6] = 4; d[12] = 32
         return bytes(d)
     def command(self, c):
+        if self.how == 'unwinit':
+            if c == 0x30: self.tired = True
+            if c == 0xE1 and self.tired: self.healed = True
         if self.how[:2] == 'un':
             self.ids += c == 0xEC
-            if {'uneject': c == 0xED, 'unmedia': c in (0xED, 0xDA), 'uninit': self.ids > 1, 'untime': False, 'unwrite': c == 0x30, 'unactive': c == 0x30, 'unt': c == 0x30,
+            if {'uneject': c == 0xED, 'unmedia': c in (0xED, 0xDA), 'uninit': self.ids > 1, 'untime': False, 'unwrite': c == 0x30, 'unwinit': False, 'unw0': c == 0x30 and self.lba() == 0, 'unactive': c == 0x30, 'unt': c == 0x30,
                 'unmany': c == 0x20 and self.nsec() > 1, 'unplain': False}.get('unt' if self.how[:4] == 'unt:' else self.how, '%02X' % c == self.how[2:]): self.healed = True
             if self.how == 'unplain': self.healed = not self.tired; self.tired |= c in (0xE1, 0xEC); self.healed &= not self.tired
             super().command(c)
@@ -61,7 +64,7 @@ class Card(ide_model.CFCard):
                     self.bad -= 1
                     if self.bad < 0: return
                 d = bytearray(self.identify())
-                if self.how[:4] != 'unt:': d[0:2] = b'\x5a\x04'; d[510] = 0xDD
+                if self.how[:3] != 'unt' and self.how[:3] != 'unw' or self.how == 'untime': d[0:2] = b'\x5a\x04'; d[510] = 0xDD
                 self.buf = bytes(d) * (len(self.buf) // 512)
             return
         if self.how[:3] == 'old':
@@ -127,11 +130,11 @@ def cold(a):
 
 
 BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'),
-       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (5, 'untime'), (1, 'unplain'), (1, 'un91'), (1, 'un40'), (1, 'unC4'), (1, 'unmany'), (1, 'unE7'), (1, 'un70'), (1, 'unwrite'))
+       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (5, 'untime'), (1, 'unplain'), (1, 'un91'), (1, 'un40'), (1, 'unC4'), (1, 'unmany'), (1, 'unE7'), (1, 'un70'), (1, 'unwrite'), (1, 'unwinit'), (1, 'unw0'))
 
 
 def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT
-    if gb == 'empty' or how in ('oldall', 'unwrite'): return 1, None
+    if gb == 'empty' or how == 'oldall': return 1, None
     if how in ('big', 'abort') and bad == 60 or (bad, how) == (99, 'id0'): return 0, None
     return 2, 1
 
