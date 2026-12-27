@@ -26,14 +26,14 @@ class Card(ide_model.CFCard):
     An adapter that hands out its old ID block instead of the sector, without an error (tester's CARD LOG 2026-12-27: 5A..AD):
     'olddtc' = whenever the ROM's interrupt + DTC read is used, 'oldmix' = the same for the first n reads only,
     'oldall' = whoever reads. The old block until ...: 'uneject' = EDh came after the last reset, 'unmedia' = DAh or EDh did,
-    'uninit' = an init (IDENTIFY) without a reset right before it, 'untime' = n reads later, 'unother' = another sector was read,
-    'unwrite' = a sector was written (no read can help: FORMAT is offered)"""
+    'uninit' = an init (IDENTIFY) without a reset right before it, 'untime' = n reads later, 'unplain' = no E1 / EC came after
+    the last reset, 'un40' 'un91' 'unC4' 'unE7' 'un70' = that command came, 'unmany' = a read of several sectors, 'unwrite' = a sector was written (no read can help: FORMAT is offered)"""
     def __init__(self, img, bad_first=0, how='abort'):
         self.bad, self.how = bad_first, how
         super().__init__(img, ide_model.PROFILES['generic-2gb'])
         self.cyls = min(16383, self.sectors // (16 * 63))
     def reset(self):
-        self.healed = False; self.ids = 0
+        self.healed = self.tired = False; self.ids = 0
         if getattr(self, 'lba_ok', 0) and self.how == 'reset' and self.bad: self.bad -= 1
         self.lba_ok = 1; super().reset()
     def identify(self):
@@ -48,9 +48,10 @@ class Card(ide_model.CFCard):
         if self.how[:2] == 'un':
             self.ids += c == 0xEC
             if {'uneject': c == 0xED, 'unmedia': c in (0xED, 0xDA), 'uninit': self.ids > 1, 'untime': False, 'unwrite': c == 0x30,
-                'unother': c == 0x20 and self.lba() != 0}[self.how]: self.healed = True
+                'unmany': c == 0x20 and self.nsec() > 1, 'unplain': False}.get(self.how, '%02X' % c == self.how[2:]): self.healed = True
+            if self.how == 'unplain': self.healed = not self.tired; self.tired |= c in (0xE1, 0xEC); self.healed &= not self.tired
             super().command(c)
-            if c == 0x20 and self.buf and not self.healed:
+            if c in (0x20, 0xC4) and self.buf and not self.healed:
                 if self.how == 'untime':
                     self.bad -= 1
                     if self.bad < 0: return
@@ -119,7 +120,7 @@ def cold(a):
 
 
 BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'),
-       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (5, 'untime'), (1, 'unother'), (1, 'unwrite'))
+       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'), (1, 'olddtc'), (3, 'oldmix'), (1, 'oldall'), (5, 'untime'), (1, 'unplain'), (1, 'un91'), (1, 'un40'), (1, 'unC4'), (1, 'unmany'), (1, 'unE7'), (1, 'un70'), (1, 'unwrite'))
 
 
 def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT

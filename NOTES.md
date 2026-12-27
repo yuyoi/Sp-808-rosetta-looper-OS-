@@ -309,6 +309,17 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - v2.05: sector 0 with data but no 55 AA -> read sector 1, 64, the middle of the card, (reset) 1, 64, the middle, with sector
         0 again after each. The CPU read (PREAD) only for the last two rounds. Log: OTHER 1-4 = bytes 0 + 510 of the first four.
       - NOT known if a read is enough. If OTHER 1-4 are all 5ADD, only a write clears it (test model `unwrite`: still FORMAT).
+    - **v2.06 (2026-12-27, emulator only).** Tester on v2.05: FORMAT again, 7 x 5ADD and OTHER 1-4 = 5ADD too, so EVERY sector reads as the
+      same wrong data. Reading other sectors is out (removed again).
+      - DISK INFO "error 4" after NO is only the EDh of the NO key, which the adapter refuses. Not a clue.
+      - Blind spot: every reset went through Roland's init, which sends E1 (idle), E5, EC, EF, 10 before the first read.
+      - Now, before the last round, WAKE (0x1B9B00) tries nine ways and checks each with a plain read (table WAY in cf_patch.py): reset +
+        read at once, + 91h and CHS, + EC only, + EF 03/00, then READ VERIFY, READ MULTIPLE, 8 sectors, FLUSH CACHE, SEEK. No writes.
+      - Log: WOKE BY WAY, WAY 1-9 (EExx = no data came, xx = error register), SAME AS ID (words of the wrong data equal to the IDENTIFY
+        block, 0100h = all), DATA 1-4 = its words 0, 1, 128, 255. A WAY with FA55 but WOKE 0 = that kind of read works but does
+        not wake the adapter: then the OS could read that way.
+      - Open: the wrong data has DD at byte 510, IDENTIFY has 00 there (ID LAST 0000). So "old IDENTIFY block" is not proven.
+      - All WAYs wrong = only a write helps (not done: it needs the user's OK and a sector that is safe to write).
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,

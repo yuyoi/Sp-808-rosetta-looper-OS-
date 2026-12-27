@@ -54,7 +54,9 @@ STUB2, READ, DELAY, BUF = 0x1BE800, 0x4003A8, 0x4002C8, 0x5E0000        # ROM se
 ROUNDS, PAUSE, CAPACITY = 7, 800, 0x40100A        # rounds of read + mount; the card is reset before every other one
 LOG, LOG_ID, LOG_MAGIC = 0x401022, 0x40102E, 0xCF10       # also Zip IDENTIFY space: +0 first fault (1-4), +1 bad rounds, +2 ERROR,
                                                          # +4 size, +8 bytes 0 and 510 of sector 0, +10 mounted, +11 listed
-OTHER = 0x401048                                         # log, part 3: bytes 0 + 510 of the four other sectors
+WAKE = 0x1B9B00                                          # other kinds of read, for an adapter that answers with old data
+WOKE, WAYS, SAME, DATA = 0x401048, 0x40104A, 0x40105C, 0x40105E          # log, part 3: the way that worked (0 = none), what each
+                                                         # gave, words equal to the ID block, words 0 1 128 255 of the wrong data
 PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
 IDE, DEVCTL, LBA_MODE, IDBUF = 0x600000, 0x60001C, 0x401002, 0x5C0000                    # IDBUF: where the ROM leaves IDENTIFY
 ROWS, NOW, IDW, BY = 0x401032, 0x401040, 0x401042, 0x401046        # log, part 2: bytes 0 + 510 per round, ID words 0 + 255, reader
@@ -163,6 +165,90 @@ def pread_stub():
     return a.assemble()
 
 
+# WAKE's table. 'S' = reset the card (SRST) and nothing else. Else: what to do with the data (N = none, D = read it and drop it,
+# R = read it + log it: is it sector 0?, L = only log it, V = as R, not logged), then feature, count, sector, cylinder low + high,
+# device, command. R or V ends a way. An odd read (L) that is right proves nothing for the OS: the plain read after it (V) must be.
+# No writes in here, ever. Roland's init always sends E1 E5 EC EF 10 between a reset and the first read: ways 1-4 do not.
+RD = ('R', 0, 1, 0, 0, 0, 0xE0, 0x20)                    # READ sector 0, LBA
+RV = ('V',) + RD[1:]
+RC = ('L', 0, 1, 1, 0, 0, 0xA0, 0x20)                    # the same sector in CHS
+WAY = [['S', RD],                                                                 # 1 reset, read at once
+       ['S', ('N', 0, 63, 0, 0, 0, 0xAF, 0x91), RC, RV],                           # 2 reset, geometry 16 x 63, CHS read
+       ['S', ('D', 0, 0, 0, 0, 0, 0xA0, 0xEC), RD],                               # 3 reset, only IDENTIFY, read
+       ['S', ('N', 3, 0, 0, 0, 0, 0xA0, 0xEF), RD],                               # 4 reset, default PIO mode, read
+       [('N', 0, 1, 0, 0, 0, 0xE0, 0x40), RD],                                    # 5 READ VERIFY first
+       [('N', 0, 1, 0, 0, 0, 0xA0, 0xC6), ('L', 0, 1, 0, 0, 0, 0xE0, 0xC4), RV],   # 6 READ MULTIPLE
+       [('L', 0, 8, 0, 0, 0, 0xE0, 0x20), RV],                                    # 7 eight sectors at once
+       [('N', 0, 0, 0, 0, 0, 0xE0, 0xE7), RD],                                    # 8 FLUSH CACHE first
+       [('N', 0, 1, 64, 0, 0, 0xE0, 0x70), RD]]                                   # 9 SEEK first
+
+
+def wake_stub():
+    """r0l = 1: sector 0 came out right, the card is left as that way left it. 0: none of the ways did it. Changes er0, er1"""
+    a = Asm(WAKE)
+    for n in (2, 3, 4, 5, 6): a.push_l(n)
+    a.jsr(IRQ_OFF)
+    for i, o in enumerate((0, 2, 256, 510)): a.mov_w_from_abs(BUF + o, 0); a.mov_w_to_abs(0, DATA + 2 * i)
+    a.mov_l_imm(BUF, 2); a.mov_l_imm(IDBUF, 3); a.sub_l(4, 4); a.mov_w_imm(256, 1)      # the ROM swaps the bytes of the ID block
+    a.label('c'); a.mov_w_ld(2, 0); a.mov_w_ld(3, 5); a.cmp_b_rr('r0h', 'r5l'); a.bne('c1'); a.cmp_b_rr('r0l', 'r5h'); a.bne('c1')
+    a.adds1(4)
+    a.label('c1'); a.add_l_imm(2, 2); a.add_l_imm(2, 3); a.dec_w1(1); a.bne('c')
+    a.mov_w_to_abs(4, SAME)
+    a.mov_w_imm(0x0A00, 0); a.mov_w_to_abs(0, DEVCTL)            # nIEN: no interrupt from the drive
+    a.mov_l_imm('table', 5); a.mov_l_imm(WAYS, 6); a.mov_b_imm(1, 'r4l')          # r4l = the way
+    a.label('op')
+    a.mov_b_ldinc(5, 'r4h'); a.beq16('none')
+    a.cmp_b_imm(ord('S'), 'r4h'); a.bne('cmd')
+    a.mov_w_imm(0x0E00, 0); a.mov_w_to_abs(0, DEVCTL); a.mov_w_imm(5, 0); a.jsr(DELAY)
+    a.mov_w_imm(0x0A00, 0); a.mov_w_to_abs(0, DEVCTL); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY)
+    a.bsr16('ready'); a.bra('op')
+    a.label('cmd')
+    a.bsr16('ready'); a.mov_l_imm(IDE + 2, 3); a.mov_b_imm(7, 'r1l'); a.mov_b_imm(0, 'r0l')
+    a.label('reg'); a.mov_b_ldinc(5, 'r0h'); a.mov_w_st(0, 3); a.add_l_imm(2, 3); a.dec_b('r1l'); a.bne('reg')
+    a.bsr16('settle')
+    a.cmp_b_imm(ord('N'), 'r4h'); a.bne('data'); a.mov_b_from_abs(IDE + 14, 'r0l'); a.bra('op')
+    a.label('data')
+    a.mov_b_from_abs(IDE + 14, 'r0l'); a.btst_imm(3, 'r0l'); a.bne('get')
+    a.mov_b_from_abs(IDE + 2, 'r0l'); a.mov_b_imm(0xEE, 'r0h'); a.bra('res')     # no data: EE + the error register
+    a.label('get')
+    a.mov_l_imm(BUF, 2); a.mov_l_imm(IDE, 3); a.mov_w_imm(256, 1)
+    a.label('w'); a.mov_w_ld(3, 0); a.mov_w_st(0, 2); a.add_l_imm(2, 2); a.dec_w1(1); a.bne('w')
+    a.mov_b_imm(16, 'r2l')                                       # more sectors on offer: take and drop them
+    a.label('more'); a.push_l(2); a.bsr16('settle'); a.pop_l(2)
+    a.mov_b_from_abs(IDE + 14, 'r0l'); a.btst_imm(3, 'r0l'); a.beq('all')
+    a.mov_w_imm(256, 1); a.label('dr'); a.mov_w_ld(3, 0); a.dec_w1(1); a.bne('dr')
+    a.dec_b('r2l'); a.bne('more')
+    a.label('all')
+    a.cmp_b_imm(ord('D'), 'r4h'); a.beq16('op')
+    a.mov_b_from_abs(BUF, 'r0h'); a.mov_b_from_abs(BUF + 510, 'r0l')
+    a.label('res')
+    a.cmp_b_imm(ord('V'), 'r4h'); a.beq('nolog'); a.mov_w_st(0, 6); a.add_l_imm(2, 6); a.label('nolog')
+    a.cmp_b_imm(ord('L'), 'r4h'); a.beq16('op')
+    a.cmp_b_imm(0xEE, 'r0h'); a.beq('next')
+    a.mov_b_from_abs(BUF + 511, 'r0h'); a.add_b_rr('r0h', 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.beq('yes')      # 55 + AA
+    a.label('next'); a.inc_b('r4l'); a.bra16('op')
+    a.label('yes'); a.extu_w(4); a.mov_w_to_abs(4, WOKE); a.mov_b_imm(1, 'r2l'); a.bra('end')
+    a.label('none'); a.mov_b_imm(0, 'r2l')
+    a.label('end')
+    a.mov_b_from_abs(IDE + 14, 'r0l'); a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, DEVCTL)
+    a.raw(bytes.fromhex('7f2f7220'))                             # bclr #2,@0xFFFF2F: no old interrupt request left
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, ERROR); a.mov_b_to_abs('r0l', BUSY)
+    a.jsr(IRQ_ON); a.mov_b_rr('r2l', 'r0l')
+    for n in (6, 5, 4, 3, 2): a.pop_l(n)
+    a.rts()
+    a.label('settle')                                            # the status is valid 400 ns after a command / the last word
+    a.mov_b_imm(16, 'r1l'); a.label('s'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.dec_b('r1l'); a.bne('s')
+    a.label('ready'); a.mov_l_imm(0x80000, 1)                    # wait for BSY = 0, not forever
+    a.label('r'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.btst_imm(7, 'r0l'); a.beq('rdy')
+    a.add_l_imm(0xFFFFFFFF, 1); a.bne('r')
+    a.label('rdy'); a.rts()
+    a.label('table')
+    t = b''.join(b'S' if o == 'S' else o[0].encode() + bytes(o[1:]) for way in WAY for o in way) + bytes(1)
+    assert not any(o != 'S' and o[7] not in (0x91, 0x20, 0xEC, 0xEF, 0x40, 0xC6, 0xC4, 0xE7, 0x70) for way in WAY for o in way)
+    a.raw(t + bytes(len(t) & 1))
+    return a.assemble()
+
+
 def mount_stub(mount, entries, init):
     a = Asm(STUB2)
     a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.beq('ata'); a.jmp(mount)      # Zip: Roland's way
@@ -203,25 +289,14 @@ def mount_stub(mount, entries, init):
     a.mov_l_from_abs(READ, 0); a.cmp_l_imm(0x5A000000 | ROM_READ, 0); a.bne('same')
     a.mov_l_imm(0x5A000000 | PREAD, 0); a.mov_l_to_abs(0, READ); a.mov_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', BY)
     a.label('same')
-    # before the next round (r2l = rounds left). Sector 0 has data but no 55 AA (tester: the first byte of the IDENTIFY block)? Then the
-    # adapter hands out an old buffer, and asking for sector 0 again never helped (v2.02-v2.04 read nothing else). Read ANOTHER sector first:
-    # 1, 64, the middle of the card, then after a reset 1, 64, the middle; what the first four gave goes in the log (OTHER 1-4).
-    # Anything else that is wrong: reset the card before every other round
+    # before the next round (r2l = rounds left). Before the last one, if sector 0 has data but no 55 AA (tester: every sector gives
+    # the same wrong data, v2.05): WAKE tries other kinds of read. Else: reset the card before every other round
     a.push_l(2)
-    a.cmp_b_imm(3, 'r1h'); a.bne('plain')
+    a.cmp_b_imm(1, 'r2l'); a.bne('plain'); a.cmp_b_imm(3, 'r1h'); a.bne('plain')
     a.mov_b_from_abs(NOW, 'r0l'); a.beq('plain')
-    a.cmp_b_imm(3, 'r2l'); a.bne('other'); a.bsr16('reset'); a.beq('gone')
-    a.label('other')
-    a.mov_l_ind(7, 2); a.mov_l_imm(1, 0)
-    a.cmp_b_imm(6, 'r2l'); a.beq('sec'); a.cmp_b_imm(3, 'r2l'); a.beq('sec')
-    a.mov_l_imm(64, 0)
-    a.cmp_b_imm(5, 'r2l'); a.beq('sec'); a.cmp_b_imm(2, 'r2l'); a.beq('sec')
-    a.mov_l_from_abs(CAPACITY, 0); a.shlr_l(0)
-    a.label('sec'); a.bsr16('read'); a.mov_l_ind(7, 2)
-    a.cmp_b_imm(3, 'r2l'); a.bcs('pause')                        # only four rows
-    a.mov_b_imm(6, 'r0l'); a.sub_b_rr('r2l', 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l(0); a.add_l_imm(OTHER, 0)
-    a.mov_b_from_abs(BUF, 'r1h'); a.mov_b_from_abs(BUF + 510, 'r1l'); a.mov_w_st(1, 0)
-    a.bra('pause')
+    a.jsr(WAKE); a.mov_b_rr('r0l', 'r0l'); a.bne('woke')
+    a.bsr16('reset'); a.beq('gone'); a.bra('pause')              # nothing helped: back to the state Roland's init leaves
+    a.label('woke'); a.pop_l(2); a.jmp('round')
     a.label('plain')
     a.cmp_b_imm(1, 'r1h'); a.beq('again'); a.btst_imm(0, 'r2l'); a.bne('pause')
     a.label('again'); a.bsr16('reset'); a.bne('pause')
@@ -284,7 +359,9 @@ def mount_stub(mount, entries, init):
     a.push_l(2); a.mov_w_from_abs(NOW, 2); a.mov_w_st(2, 0); a.pop_l(2); a.rts()
     a.label('clear'); a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, ROWS + 4 * i)
-    a.mov_w_to_abs(0, ROWS + 12); a.mov_b_to_abs('r0l', BY); a.mov_l_to_abs(0, OTHER); a.mov_l_to_abs(0, OTHER + 4); a.rts()
+    a.mov_w_to_abs(0, ROWS + 12); a.mov_b_to_abs('r0l', BY); 
+    for o in range(WOKE, DATA + 8, 2): a.mov_w_to_abs(0, o)
+    a.rts()
     return a.assemble()
 
 
@@ -304,7 +381,7 @@ def patch(img):
     e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
-    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600)):
+    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))
