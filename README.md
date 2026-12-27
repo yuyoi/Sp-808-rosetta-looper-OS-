@@ -197,6 +197,8 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 
 ## Credits and legal
 
+- **Contributors:** [@MrSpoon85](https://github.com/MrSpoon85): hardware testing of the CF / SD card support on a real
+  SP-808, bug reports and card logs.
 - **Made by JunkSmithWizard (JSW) together with Claude (Anthropic's AI).**
 - Roland-chan is JSW's own drawing (from the Hex Wizard project).
 - Roland, SP-808 and Groove Sampler are trademarks of Roland Corporation. This project is not affiliated with Roland.
