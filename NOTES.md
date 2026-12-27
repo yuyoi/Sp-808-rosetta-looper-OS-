@@ -320,6 +320,17 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
         not wake the adapter: then the OS could read that way.
       - Open: the wrong data has DD at byte 510, IDENTIFY has 00 there (ID LAST 0000). So "old IDENTIFY block" is not proven.
       - All WAYs wrong = only a write helps (not done: it needs the user's OK and a sector that is safe to write).
+    - **v2.07 (2026-12-27, emulator only): FORMAT marks the first partition active.** Tester on v2.06: FORMAT again, all nine WAYs wrong,
+      SAME AS ID = 0100h: all 256 words of the wrong data are the IDENTIFY block. That is now proven.
+      - The "DD" at byte 510 never existed: 0 and D look alike on the LCD (two corner dots), 5ADD = 5A00.
+      - Known bug of the FC1307A chip family (SD35VC0 and others): zenn.dev/mctek/articles/306d1afc153c0b names the board, a broken first
+        sector at power-on, and a table that does not look like a PC's as the trigger. A VOGONS post (seen only as a search
+        summary) says: it goes wrong at an IDE reset if it finds no ACTIVE FAT16/32 partition.
+      - Roland's FORMAT writes a normal table (type 06, start 63, 16 x 63) but the active byte is 00.
+      - Hook: right before the write of sector 0 (1.05 0x105EFE, EX 0x105C44) -> stub 0x1BEE00: byte 1BEh = 80h, ATA only, a Zip stays as is.
+        Stock 1.05 / EX mount such a card too. Test model `unactive` gives the tester's exact symptoms with v2.06's format.
+      - Not known: is the active byte all the chip wants? If not, next: the rest of the table / boot sector, compared with a PC's.
+      - If confirmed: WAKE and its log rows can go.
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,

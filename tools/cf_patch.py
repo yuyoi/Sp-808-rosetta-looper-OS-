@@ -35,6 +35,11 @@ wants byte 3 of both FATs to be FFh (1.05: 0x10A194, EX: 0x10A164). That byte ho
 (40h) bits that a PC clears, so a good card then ends as "not formatted" at every power-on, or the unit works on the first
 partition without the mark. The check of that byte is skipped (F8 FF FF before it is still checked), on a Zip too.
 
+Fifth problem, SD adapters with the FC1307A chip (SD35VC0): after a power-on or a reset the chip looks in sector 0 for a partition
+like a PC's. Reports say it must be ACTIVE (80h) and FAT16 / 32; Roland's FORMAT leaves that byte 00. If it finds none it answers
+every read with its own ID block until something is written (tester's log on v2.06: 256 of 256 words). So FORMAT now marks the
+first partition active, on ATA drives only. Cards formatted before this need one more FORMAT (or the flag set on a PC).
+
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
 import os, re, struct, sys
@@ -64,6 +69,11 @@ MOUNT = re.compile(re.escape(bytes.fromhex('5e400380')) + b'(?:.{12})?' + re.esc
                    b'(' + re.escape(b'\x5c\x00') + b'..|' + re.escape(b'\x5e\x10') + b'..)', re.S)      # init, error?, mount
 TAG = b'CF beta'
 DIRTY = bytes.fromhex('6e6e0003aeff470e')                    # mov.b @(3,er6),r6l; cmp.b #FF,r6l; beq ok -> bra ok
+
+
+ACTIVE = 0x1BEE00                                        # FORMAT: the active flag in the partition table
+TABLE = bytes.fromhex('f0011a916e780079')                    # mov.b #1,r0h; sub.l er1,er1; mov.b @(121,sp),r0l = right before the write of
+                                                         # sector 0 (1.05: 0x105EFE, EX: 0x105C44); its buffer is on top of the stack
 
 
 def sites(img):
@@ -110,6 +120,14 @@ def stub():
     a.mov_w_imm(1, 0); a.mov_w_to_abs(0, ERROR); a.mov_b_to_abs('r0h', PRESENT); a.rts()
     a.label('tag'); a.string(TAG.decode())
     return a.assemble(), a.labels
+
+
+def active_stub():
+    a = Asm(ACTIVE)
+    a.mov_b_from_abs(DRIVE_TYPE, 'r1l'); a.bne('zip')            # a Zip: as Roland made it
+    a.mov_l_ld_disp(4, 7, 1); a.mov_b_imm(0x80, 'r0l'); a.mov_b_st_disp('r0l', 0x1BE, 1)
+    a.label('zip'); a.mov_b_imm(1, 'r0h'); a.sub_l(1, 1); a.rts()          # what the call replaced
+    return a.assemble()
 
 
 def pread_stub():
@@ -381,7 +399,8 @@ def patch(img):
     e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
-    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400)):
+    for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400),
+                        (ACTIVE, active_stub(), 0x40)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))
@@ -389,6 +408,8 @@ def patch(img):
     img[s:s + 4] = b'\x5e' + STUB2.to_bytes(3, 'big')
     if img.count(DIRTY) != 1: raise ValueError('expected 1 FAT mark check, found %d: unknown OS' % img.count(DIRTY))
     img[img.index(DIRTY) + 6] = 0x40
+    if img.count(TABLE) != 1: raise ValueError('expected 1 partition table write, found %d: unknown OS' % img.count(TABLE))
+    o = img.index(TABLE); img[o:o + 4] = b'\x5e' + ACTIVE.to_bytes(3, 'big')
     for v, ss in found.items():
         for s in ss:
             img[s - FLASH + 1:s - FLASH + 4] = labels['z%X' % v].to_bytes(3, 'big')
