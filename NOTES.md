@@ -330,10 +330,22 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - Hook: right before the write of sector 0 (1.05 0x105EFE, EX 0x105C44) -> stub 0x1BEE00: byte 1BEh = 80h, ATA only, a Zip stays as is.
         Stock 1.05 / EX mount such a card too. Test model `unactive` gives the tester's exact symptoms with v2.06's format.
       - Not known: is the active byte all the chip wants? If not, next: the rest of the table / boot sector, compared with a PC's.
-      - If confirmed: WAKE and its log rows can go.
-      - Plan B, found 2026-12-27, NOT fixed yet: FORMAT drops bits 8-9 of the cylinder in the table's CHS fields. 483 MB card: end
+      - **Result on hardware: no help.** Formatted with v2.07, still the ID block for every read after a power cycle. Removed in v2.08.
+    - **v2.08 (2026-12-27, emulator only): FORMAT changes the partition type.** Forum reports on the FC1307A (VCFed XTIDE thread, VOGONS,
+      VS-Planet on the Roland VS-880EX; read as search summaries only): first partition FAT12 / FAT16 = after a power cycle sector 0 reads
+      as the IDENTIFY block, exactly our symptom; FAT32, NTFS and Linux are fine. One report has a type 06 partition that works.
+      - Rosetta, stock 1.05 (and the EX by the format test) mount a card whatever the type byte says.
+      - Stub 0x1BEEC0 (replaces ACTIVE): if this power-on showed the ID block (SAME >= 250), all used entries get the next type of
+        07, 0C, 0E, 83; else a type of ours on the card stays, else 06. SAME is cleared, so a second FORMAT keeps the type. ATA only.
+      - So a tester can repeat "format, power cycle" up to four times without a new build. CARD LOG: new row CARD TYPE (DATA 4 gone).
+      - Test: work/bob_cmp/v208.py, models `unt:01,04,06` / `unt:06,07` / `unt:06,07,0c`: opens after 1 / 2 / 3 formats.
+      - Emulator trap again: a FORMAT after a mount hangs (v2.07 too) unless 0xFFF0DF bit 0 is cleared first.
+      - Not known: does the chip look only at the type byte, or also at the boot sector (it says FAT16)?
+      - Also: FORMAT dropped bits 8-9 of the cylinder in the table's CHS fields. 483 MB card: end
         cylinder 214 (D6) where 982 (3D6) belongs. A 100 MB Zip never gets past 255, a card over about 129 MB does. Everything else in
         the table + boot sector agrees with itself (start 63, 16 x 63, size, hidden 63, 55AA), checked with work/bob_cmp/table.py.
+        Fix: stubs at 0x1BEE40 for the two stores (1.05 0x105DA4 + 0x105E80, EX 0x105AE2 + 0x105BCC): bits 8-9 go in the top of the
+        sector byte, 1023 at most, ATA only. work/bob_cmp/chs.py: 0.1 / 0.5 / 2 / 4 GB, all fields right, stock 1.05 / EX mount them.
     - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
       eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,

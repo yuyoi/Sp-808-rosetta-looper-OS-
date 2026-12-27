@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1207, '2.07'              # 2.07 = CF: FORMAT marks the first partition active (SD adapters with an FC1307A chip); 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1208, '2.08'              # 2.08 = CF: SD adapters with an FC1307A chip: FORMAT writes another partition type, and the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -483,7 +483,7 @@ LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'la
                          [('WOKE BY WAY', CF_LOG + 0x27, 0, 0, 'ro', ('n',))] +
                          [('WAY %d' % (i + 1), CF_LOG + 0x28 + 2 * i, 0, 0, 'ro', ('hxw',)) for i in range(9)] +
                          [('SAME AS ID', CF_LOG + 0x3A, 0, 0, 'ro', ('hxw',))] +
-                         [('DATA %d' % (i + 1), CF_LOG + 0x3C + 2 * i, 0, 0, 'ro', ('hxw',)) for i in range(4)])]
+                         [('DATA %d' % (i + 1), CF_LOG + 0x3C + 2 * i, 0, 0, 'ro', ('hxw',)) for i in range(3)] + [('CARD TYPE', CF_LOG + 0x42, 0, 0, 'ro', ('hxw',))])]
 # LCD ICONS: the 7-segment line = 2 rows x 12 words in the boot ROM's LCD RAM (row 0 at 0x40187A, row 1 at 0x401892,
 # streamed by the LCD interrupt). 25 digits use 4-bit groups (type 0 bits 13-10, type 1 bits 9-8 + 5-4, type 2 bits
 # 3-0; boot ROM tables 0xA226 types / 0xA23F word offsets); the other 184 bits are never written by a digit: hidden

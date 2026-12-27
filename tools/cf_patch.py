@@ -35,10 +35,13 @@ wants byte 3 of both FATs to be FFh (1.05: 0x10A194, EX: 0x10A164). That byte ho
 (40h) bits that a PC clears, so a good card then ends as "not formatted" at every power-on, or the unit works on the first
 partition without the mark. The check of that byte is skipped (F8 FF FF before it is still checked), on a Zip too.
 
-Fifth problem, SD adapters with the FC1307A chip (SD35VC0): after a power-on or a reset the chip looks in sector 0 for a partition
-like a PC's. Reports say it must be ACTIVE (80h) and FAT16 / 32; Roland's FORMAT leaves that byte 00. If it finds none it answers
-every read with its own ID block until something is written (tester's log on v2.06: 256 of 256 words). So FORMAT now marks the
-first partition active, on ATA drives only. Cards formatted before this need one more FORMAT (or the flag set on a PC).
+Fifth problem, SD adapters with the FC1307A chip (SD35VC0): after a power-on they answer every read with their own ID block until
+something is written (tester's log on v2.06: 256 of 256 words). Several forum reports: the chip does that when the first partition
+has a FAT12 / FAT16 type byte (Roland's FORMAT writes 06); FAT32, NTFS and Linux types are fine. Roland's mount never looks at the
+type. So if this power-on showed the ID block (SAME = 250-256 words), FORMAT writes another type: the first of TYPES, or, if the card already
+has one of them and it did not help, the next one. Without the bug it keeps such a type, else Roland's 06. (v2.07 set the active flag: no help.)
+FORMAT also dropped bits 8-9 of the cylinder in the table (a 483 MB card: end cylinder 214 instead of 982; a 100 MB Zip never gets
+past 255). They belong in the top two bits of the sector byte; past 1023 the field stays at 1023, as on a PC.
 
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
@@ -61,7 +64,7 @@ LOG, LOG_ID, LOG_MAGIC = 0x401022, 0x40102E, 0xCF10       # also Zip IDENTIFY sp
                                                          # +4 size, +8 bytes 0 and 510 of sector 0, +10 mounted, +11 listed
 WAKE = 0x1B9B00                                          # other kinds of read, for an adapter that answers with old data
 WOKE, WAYS, SAME, DATA = 0x401048, 0x40104A, 0x40105C, 0x40105E          # log, part 3: the way that worked (0 = none), what each
-                                                         # gave, words equal to the ID block, words 0 1 128 255 of the wrong data
+                                                         # gave, words equal to the ID block, words 0 1 255 of the wrong data, CTYPE
 PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
 IDE, DEVCTL, LBA_MODE, IDBUF = 0x600000, 0x60001C, 0x401002, 0x5C0000                    # IDBUF: where the ROM leaves IDENTIFY
 ROWS, NOW, IDW, BY = 0x401032, 0x401040, 0x401042, 0x401046        # log, part 2: bytes 0 + 510 per round, ID words 0 + 255, reader
@@ -71,9 +74,15 @@ TAG = b'CF beta'
 DIRTY = bytes.fromhex('6e6e0003aeff470e')                    # mov.b @(3,er6),r6l; cmp.b #FF,r6l; beq ok -> bra ok
 
 
-ACTIVE = 0x1BEE00                                        # FORMAT: the active flag in the partition table
+TYPE = 0x1BEEC0                                          # FORMAT: the type byte in the partition table
+TYPES = (0x07, 0x0C, 0x0E, 0x83)                         # a PC mounts the first three by what is in them; Windows hides 83
+CTYPE = 0x401064                                         # log: the type byte of the card's first partition
 TABLE = bytes.fromhex('f0011a916e780079')                    # mov.b #1,r0h; sub.l er1,er1; mov.b @(121,sp),r0l = right before the write of
                                                          # sector 0 (1.05: 0x105EFE, EX: 0x105C44); its buffer is on top of the stack
+
+CYL = 0x1BEE40                                           # FORMAT: the cylinder fields of the partition table, start and end
+CYL_105 = {'c3': bytes.fromhex('6ebd00037a130000000c'), 'c7': bytes.fromhex('6ebd00070fb1')}      # mov.b r5l,@(3 / 7,er3)
+CYL_EX = {'x3': bytes.fromhex('0ae0688b01006f7000867a100000000c'), 'x7': bytes.fromhex('0ae0688b01006f710086')}   # add.l er6,er0; mov.b r3l,@er0
 
 
 def sites(img):
@@ -122,12 +131,56 @@ def stub():
     return a.assemble(), a.labels
 
 
-def active_stub():
-    a = Asm(ACTIVE)
-    a.mov_b_from_abs(DRIVE_TYPE, 'r1l'); a.bne('zip')            # a Zip: as Roland made it
-    a.mov_l_ld_disp(4, 7, 1); a.mov_b_imm(0x80, 'r0l'); a.mov_b_st_disp('r0l', 0x1BE, 1)
+def type_stub():
+    a = Asm(TYPE)
+    a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.bne16('zip')          # a Zip: as Roland made it
+    a.push_l(2); a.push_l(3); a.mov_l_ld_disp(12, 7, 3)          # er3 = the new sector 0
+    a.bsr16('wait'); a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', IDBUF + 510)
+    a.mov_l_imm(IDBUF, 2); a.push_l(2); a.mov_l_imm(0, 0); a.mov_b_imm(1, 'r1l'); a.jsr(PREAD); a.adds4(7)
+    a.bsr16('wait')                                              # the old sector 0: FORMAT has written by now, so it reads right
+    a.sub_l(2, 2)                                                # r2h = the type the card has, if it is one of ours (else 0)
+    a.mov_b_from_abs(IDBUF + 510, 'r0l'); a.mov_b_from_abs(IDBUF + 511, 'r0h'); a.add_b_rr('r0h', 'r0l')
+    a.cmp_b_imm(0xFF, 'r0l'); a.bne('old')
+    a.mov_b_from_abs(IDBUF + 0x1C2, 'r0h')
+    for t in TYPES: a.cmp_b_imm(t, 'r0h'); a.beq('ours')
+    a.bra('old')
+    a.label('ours'); a.mov_b_rr('r0h', 'r2h')
+    a.label('old')
+    a.mov_b_rr('r2h', 'r2l')
+    a.mov_w_from_abs(SAME, 0); a.cmp_w_imm(250, 0); a.bcs('keep')          # no bug since power-on: keep ours, or Roland's 06
+    a.mov_b_imm(TYPES[0], 'r2l')                                 # the bug (256 words): the next one
+    for t, n in zip(TYPES, TYPES[1:]):
+        a.cmp_b_imm(t, 'r2h'); a.bne('n%X' % t); a.mov_b_imm(n, 'r2l'); a.label('n%X' % t)
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, SAME)                   # a second FORMAT before the next power-on keeps this one
+    a.label('keep'); a.mov_b_rr('r2l', 'r2l'); a.beq('done')
+    a.label('set')
+    a.mov_b_imm(0, 'r0h'); a.mov_b_rr('r2l', 'r0l'); a.mov_w_to_abs(0, CTYPE)
+    for i in range(4):
+        a.mov_b_ld_disp(0x1C2 + 16 * i, 3, 'r0l'); a.beq('e%d' % i); a.mov_b_st_disp('r2l', 0x1C2 + 16 * i, 3); a.label('e%d' % i)
+    a.label('done'); a.mov_w_imm(0, 0); a.mov_w_to_abs(0, ERROR)
+    a.pop_l(3); a.pop_l(2)
     a.label('zip'); a.mov_b_imm(1, 'r0h'); a.sub_l(1, 1); a.rts()          # what the call replaced
+    a.label('wait'); a.mov_w_imm(2000, 2)                        # the write before this one may still run
+    a.label('w'); a.mov_b_from_abs(BUSY, 'r0l'); a.beq('free')
+    a.push_l(2); a.mov_w_imm(5, 0); a.jsr(DELAY); a.pop_l(2); a.dec_w1(2); a.bne('w')
+    a.label('free'); a.rts()
     return a.assemble()
+
+
+def cyl_stub():
+    a = Asm(CYL)
+    a.label('c3'); a.mov_l_rr(3, 0); a.add_l_imm(3, 0); a.mov_l_rr(5, 1); a.bra('cyl')
+    a.label('c7'); a.mov_l_rr(3, 0); a.add_l_imm(7, 0); a.mov_l_rr(5, 1); a.bra('cyl')
+    a.label('x3'); a.label('x7'); a.add_l_rr(6, 0); a.mov_l_rr(3, 1)
+    a.label('cyl')                                               # er0 -> the low byte, er1 = the cylinder
+    a.push_l(2); a.mov_b_st('r1l', 0)                            # Roland's store
+    a.mov_b_from_abs(DRIVE_TYPE, 'r2l'); a.bne('out')            # a Zip: as Roland made it
+    a.cmp_l_imm(1023, 1); a.bls('fits'); a.mov_l_imm(1023, 1); a.mov_b_st('r1l', 0)
+    a.label('fits')
+    for _ in range(6): a.shll_b('r1h')
+    a.subs1(0); a.mov_b_ld(0, 'r2l'); a.and_b_imm(0x3F, 'r2l'); a.or_b_rr('r1h', 'r2l'); a.mov_b_st('r2l', 0)
+    a.label('out'); a.pop_l(2); a.rts()
+    return a.assemble(), a.labels
 
 
 def pread_stub():
@@ -206,7 +259,7 @@ def wake_stub():
     a = Asm(WAKE)
     for n in (2, 3, 4, 5, 6): a.push_l(n)
     a.jsr(IRQ_OFF)
-    for i, o in enumerate((0, 2, 256, 510)): a.mov_w_from_abs(BUF + o, 0); a.mov_w_to_abs(0, DATA + 2 * i)
+    for i, o in enumerate((0, 2, 510)): a.mov_w_from_abs(BUF + o, 0); a.mov_w_to_abs(0, DATA + 2 * i)
     a.mov_l_imm(BUF, 2); a.mov_l_imm(IDBUF, 3); a.sub_l(4, 4); a.mov_w_imm(256, 1)      # the ROM swaps the bytes of the ID block
     a.label('c'); a.mov_w_ld(2, 0); a.mov_w_ld(3, 5); a.cmp_b_rr('r0h', 'r5l'); a.bne('c1'); a.cmp_b_rr('r0l', 'r5h'); a.bne('c1')
     a.adds1(4)
@@ -287,6 +340,7 @@ def mount_stub(mount, entries, init):
     for i in range(4):
         a.mov_w_from_abs(BUF + 0x1CA + 16 * i, 0); a.mov_w_from_abs(BUF + 0x1CC + 16 * i, 1); a.or_w_rr(1, 0)
         a.beq('p%d' % i); a.inc_b('r2h'); a.label('p%d' % i)
+    a.mov_b_imm(0, 'r0h'); a.mov_b_from_abs(BUF + 0x1C2, 'r0l'); a.mov_w_to_abs(0, CTYPE)
     a.push_l(2); a.jsr(mount); a.pop_l(2)
     a.mov_b_to_abs('r0l', LOG + 10)
     a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.beq('less')      # F0 = not one mounted
@@ -400,7 +454,7 @@ def patch(img):
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
     for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400),
-                        (ACTIVE, active_stub(), 0x40)):
+                        (TYPE, type_stub(), 0x140), (CYL, cyl_stub()[0], 0x80)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))
@@ -409,7 +463,10 @@ def patch(img):
     if img.count(DIRTY) != 1: raise ValueError('expected 1 FAT mark check, found %d: unknown OS' % img.count(DIRTY))
     img[img.index(DIRTY) + 6] = 0x40
     if img.count(TABLE) != 1: raise ValueError('expected 1 partition table write, found %d: unknown OS' % img.count(TABLE))
-    o = img.index(TABLE); img[o:o + 4] = b'\x5e' + ACTIVE.to_bytes(3, 'big')
+    o = img.index(TABLE); img[o:o + 4] = b'\x5e' + TYPE.to_bytes(3, 'big')
+    kind = [t for t in (CYL_105, CYL_EX) if all(img.count(p) == 1 for p in t.values())]
+    if len(kind) != 1: raise ValueError('partition table code not found: unknown OS')
+    for k, p in kind[0].items(): o = img.index(p); img[o:o + 4] = b'\x5e' + cyl_stub()[1][k].to_bytes(3, 'big')
     for v, ss in found.items():
         for s in ss:
             img[s - FLASH + 1:s - FLASH + 4] = labels['z%X' % v].to_bytes(3, 'big')

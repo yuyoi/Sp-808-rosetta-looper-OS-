@@ -12,9 +12,10 @@
 > (a Zip behaves as before). It is also an option in Rosetta Patcher ("CF card support (beta)"), for Rosetta or for
 > Roland's stock OS. **No Zip drive at all?** Both install over MIDI: see [CF cards](#cf-cards-no-zip-needed). Still
 > untested on hardware: Rosetta + CF. Reports welcome on [Discord](https://discord.gg/R3CQkFdRtf).
-> **v2.07 (December 2026, emulator-tested, not on hardware yet):** with one SD adapter the unit asks "format disk?" at every
-> power-on, v2.06 included: the adapter only gives out the card's data if it finds a partition marked active, and Roland's format
-> doesn't mark one. v2.07's FORMAT does. A card formatted before v2.07 needs one more format: **copy your songs off it first.** **If your unit suddenly asks to format a
+> **v2.08 (December 2026, emulator-tested, not on hardware yet):** with one SD adapter the unit asks "format disk?" at every
+> power-on, v2.07 included. Several users of the same chip report that it breaks when the first partition has a FAT16 type number,
+> which is what Roland's format writes. v2.08's FORMAT writes another number when it sees that fault, and the next one if it comes back.
+> A card with this problem needs one more format: **copy your songs off it first.** **If your unit suddenly asks to format a
 > card that worked, don't: copy the card first.** Also: MFX slots 2 / 3 are audible, and a looper overdub ends by itself.
 
 > **Runs on real hardware.** Custom firmware boots on a real Roland SP-808(EX) and installs straight from a Zip or
@@ -137,7 +138,7 @@ CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zi
    format), or format it in the unit once the patch is in.
 2. **Adapter:** a passive IDE-to-CF adapter in place of the Zip drive, card as **master**, 5 V connected. Reported by
    testers so far: StarTech 35BAYCF2IDE works; a near-identical board marked **CF-101** (made in Taiwan) works; Addonics and a black generic look-alike work; the SD adapter SD35VC0
-   records and plays but asks to format after every power cycle on v1.99 to v2.06 (v2.07 is a try, not confirmed); a board
+   records and plays but asks to format after every power cycle on v1.99 to v2.07 (v2.08 is a try, not confirmed); a board
    marked CF-IDE40 V.E0 did not work.
 3. **Install the CF build**, either way:
    - **From a Zip / ZuluIDE:** Rosetta Patcher with "CF card support (beta)" -> `SP808.PRG`, install as usual.
