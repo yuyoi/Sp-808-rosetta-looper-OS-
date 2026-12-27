@@ -363,7 +363,7 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       - **WORKS ON HARDWARE (tester, 2026-12-27, SD35VC0):** no format question, samples there after 3 power cycles, 512 MB and 4 GB card.
         WOKE BY WAY 13, WRITE 5000, THEN 1 0000, THEN 2-3 5A00, TABLE 5000, THEN 4 FA55, SAME 0100: a write to another sector does nothing,
         with or without an init; sector 0 written = awake at once. Complaint: slow, all other tries come first.
-    - **v2.10 (2026-12-27, emulator only):**
+    - **v2.10 (2026-12-27, WORKS ON HARDWARE: faster start, 3 x 1 GB + 780 MB, samples kept, 4 h 28 min; only partition 1 can be opened):**
       - RETAB right after the FIRST bad round, only if all 256 words are the ID block three times (the round's own read, a CPU read, a CPU
         read after reset + init). The old order (WAYs 1-9, then RETAB from 250 words on) stays as the last resort. Ways 10-12 are gone;
         WOKE 10 = RETAB. Model `unwinit` (a write + an init) is not covered any more: the hardware is not like that.

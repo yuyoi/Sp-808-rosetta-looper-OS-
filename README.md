@@ -17,9 +17,10 @@
 > power-on, until sector 0 is written. When Rosetta sees exactly that fault, it writes the partition table back as the unit's own FORMAT
 > makes it. Other cards and Zip disks never get that write. **With this adapter, only use cards formatted in the SP-808:** a card
 > partitioned on a PC would lose its table. In any case **keep a copy of your songs.**
-> **v2.10 (emulator-tested, not on hardware yet):** the SD adapter wakes up right after the first bad read instead of the last, and
-> FORMAT makes partitions of 1 GB instead of 512 MB, four at most: **a 4 GB card is used in full.** Cards you already have stay as they
-> are until you format them, and **formatting erases the card.** A card up to 2 GB with read trouble now shows "no disk" instead of asking to format.
+> **v2.10 (December 2026, works on hardware):** the SD adapter wakes up right after the first bad read, so the unit starts faster, and FORMAT
+> makes partitions of 1 GB instead of 512 MB, four at most. **The unit only opens the first partition for now**, so that is 1 GB, about
+> 4 h 28 min of sample time; a partition switch is being worked on. Cards you already have stay as they are until you format them, and
+> **formatting erases the card.** A card up to 2 GB with read trouble now shows "no disk" instead of asking to format.
 > **If your unit suddenly asks to format a card that worked, don't: copy the card first.** Also: MFX slots 2 / 3 are audible, and a looper overdub ends by itself.
 
 > **Runs on real hardware.** Custom firmware boots on a real Roland SP-808(EX) and installs straight from a Zip or
