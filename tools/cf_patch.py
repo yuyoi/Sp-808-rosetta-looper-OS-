@@ -21,10 +21,12 @@ disk checks skip the retries. Cards that pass Roland's init, a Zip and "no drive
 
 Third problem, the mount: the disk check reads the partition table once, and any failed read ends in the same result as an
 empty card, "not formatted", so the screen offers FORMAT on a good card (or a partition goes missing). The mount call goes
-through `mount` in a second stub: on ATA, read sector 0 until it comes back without an error and with its 55 AA mark
-(TRIES times, with a pause), then mount, and mount again (REMOUNT times) while fewer partitions came up than the table lists:
-the OS works on the FIRST partition that mounts, so a lost one also means recording to the wrong place (tester photo 2026-12-26:
-four partitions, the songs on the last). If the card still answers with errors: "no disk", never "format".
+through `mount` in a second stub. On ATA it runs up to ROUNDS rounds of: read sector 0 (no error, 55 AA mark), mount, compare
+with the number of partitions the table lists (the OS works on the FIRST one that mounts, so a lost one also means recording
+to the wrong place). After a bad round it waits, and before every other round it resets the card and runs the whole init again:
+a card that is not ready can answer without an error but with empty data or a wrong size, and Roland's init only resets a
+drive once per power-on (v2.01 never did it again: tester report 2026-12-27, FORMAT offered at every power-on). If the card
+still only gives errors: "no disk", never "format". The first bad round is kept for LAB > CARD LOG.
 
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
@@ -42,7 +44,9 @@ BUSY, PRESENT, ERROR, MEDIA, STATUS = 0x401000, 0x401001, 0x40101E, 0x401078, 0x
 FLAG, MAGIC = 0x401020, 0xCF5A         # IDENTIFY word 0 of a Zip; the ATA code never touches it
 SITES = {**ZIP_ONLY, INIT: 4}
 STUB2, READ, DELAY, BUF = 0x1BF100, 0x4003A8, 0x4002C8, 0x5E0000        # ROM sector read, delay; the mount's own buffer
-TRIES, PAUSE, REMOUNT = 10, 800, 4
+ROUNDS, PAUSE, CAPACITY = 7, 800, 0x40100A        # rounds of read + mount; the card is reset before every other one
+LOG, LOG_ID, LOG_MAGIC = 0x401022, 0x40102E, 0xCF10       # also Zip IDENTIFY space: +0 first fault (1-4), +1 bad rounds, +2 ERROR,
+                                                         # +4 size, +8 bytes 0 and 510 of sector 0, +10 mounted, +11 listed
 MOUNT = re.compile(re.escape(bytes.fromhex('5e400380')) + b'(?:.{12})?' + re.escape(bytes.fromhex('6b200040101e460c')) +
                    b'(' + re.escape(b'\x5c\x00') + b'..|' + re.escape(b'\x5e\x10') + b'..)', re.S)      # init, error?, mount
 TAG = b'CF beta'
@@ -94,47 +98,66 @@ def stub():
     return a.assemble(), a.labels
 
 
-def mount_stub(mount, entries):
+def mount_stub(mount, entries, init):
     a = Asm(STUB2)
     a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.beq('ata'); a.jmp(mount)      # Zip: Roland's way
     a.label('ata')
-    a.push_l(2); a.mov_b_imm(TRIES, 'r2l')
-    a.label('try')
+    a.mov_w_from_abs(LOG_ID, 0); a.cmp_w_imm(LOG_MAGIC, 0); a.beq('go')
+    a.sub_l(0, 0)
+    for i in range(3): a.mov_l_to_abs(0, LOG + 4 * i)
+    a.mov_w_imm(LOG_MAGIC, 0); a.mov_w_to_abs(0, LOG_ID)
+    a.label('go')
+    a.push_l(2); a.mov_w_imm(ROUNDS, 2)                          # r2l = rounds left, r2h = partitions the table lists
+    a.label('round')
     a.push_l(2); a.mov_l_imm(BUF, 0); a.push_l(0)
     a.mov_l_imm(0, 0); a.mov_b_imm(1, 'r1l'); a.jsr(READ); a.adds4(7)
     a.mov_w_imm(2000, 2)                                         # wait like the OS does (0x106142), but shorter
     a.label('w'); a.mov_b_from_abs(BUSY, 'r0l'); a.beq('done')
     a.push_l(2); a.mov_w_imm(5, 0); a.jsr(DELAY); a.pop_l(2)
     a.dec_w1(2); a.bne('w')
-    a.pop_l(2); a.bra('leave')                                   # hangs: the OS's own timeout deals with it
+    a.pop_l(2); a.mov_b_imm(1, 'r1h'); a.bra16('bad')            # 1: it hangs
     a.label('done'); a.pop_l(2)
-    a.mov_w_from_abs(ERROR, 0); a.bne('again')
+    a.mov_b_imm(2, 'r1h')                                        # 2: a read error (800E: the size it gave is wrong)
+    a.mov_w_from_abs(ERROR, 0); a.bne16('bad')
+    a.mov_b_imm(3, 'r1h')                                        # 3: readable but empty
     a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_b_from_abs(BUF + 511, 'r0h'); a.add_b_rr('r0h', 'r0l')
-    a.cmp_b_imm(0xFF, 'r0l'); a.beq('leave')                     # 55 + AA, in either byte order
-    a.label('again')
-    a.push_l(2); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY); a.pop_l(2)
-    a.dec_b('r2l'); a.bne('try')
-    a.mov_w_from_abs(ERROR, 0); a.beq('leave')                   # readable but empty: a new card, FORMAT is right
-    a.pop_l(2); a.mov_w_imm(0, 0); a.rts()                       # 0 partitions, no disk
-    a.label('leave')                                             # BUF = the partition table: how many should come up?
+    a.cmp_b_imm(0xFF, 'r0l'); a.bne16('bad')                       # 55 + AA, in either byte order
     a.mov_b_imm(0, 'r2h')
     for i in range(4):
         a.mov_w_from_abs(BUF + 0x1CA + 16 * i, 0); a.mov_w_from_abs(BUF + 0x1CC + 16 * i, 1); a.or_w_rr(1, 0)
         a.beq('p%d' % i); a.inc_b('r2h'); a.label('p%d' % i)
-    a.mov_b_imm(REMOUNT, 'r2l')
-    a.label('mnt')
     a.push_l(2); a.jsr(mount); a.pop_l(2)
+    a.mov_b_to_abs('r0l', LOG + 10)
     a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.beq('less')      # F0 = not one mounted
-    a.cmp_b_rr('r2h', 'r0l'); a.bcc('ok')                        # count >= listed
-    a.label('less')
-    a.dec_b('r2l'); a.beq('last')
-    a.push_l(2); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY); a.pop_l(2)
-    a.bra('mnt')
-    a.label('last')                                              # nothing mounted and the reads still fail: no disk,
-    a.cmp_b_imm(0xF0, 'r0h'); a.bne('ok')                        # not "format"
+    a.cmp_b_rr('r2h', 'r0l'); a.bcs('less'); a.jmp('ok')         # count >= listed
+    a.label('less'); a.mov_b_imm(4, 'r1h')                       # 4: partitions missing
+    a.label('bad')
+    a.cmp_b_imm(ROUNDS, 'r2l'); a.bne('logged')                  # the first bad round goes in the log (LAB > CARD LOG)
+    a.mov_b_to_abs('r1h', LOG); a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', LOG + 1)
+    a.mov_w_from_abs(ERROR, 0); a.mov_w_to_abs(0, LOG + 2)
+    a.mov_l_from_abs(CAPACITY, 0); a.mov_l_to_abs(0, LOG + 4)
+    a.mov_b_from_abs(BUF, 'r0h'); a.mov_b_from_abs(BUF + 510, 'r0l'); a.mov_w_to_abs(0, LOG + 8)
+    a.mov_b_to_abs('r2h', LOG + 11)
+    a.label('logged')
+    a.mov_b_from_abs(LOG + 1, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', LOG + 1)
+    a.dec_b('r2l'); a.beq16('last')
+    a.push_l(2)
+    a.cmp_b_imm(1, 'r1h'); a.beq('again'); a.btst_imm(0, 'r2l'); a.bne('pause')
+    a.label('again')                                             # reset the card and ask who it is once more: one that was
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', PRESENT); a.jsr(init)      # not ready may have given a wrong size
+    a.mov_b_from_abs(PRESENT, 'r0l'); a.bne('pause')
+    a.pop_l(2); a.bra('none')
+    a.label('pause'); a.mov_w_imm(PAUSE, 0); a.jsr(DELAY); a.pop_l(2)
+    a.jmp('round')
+    a.label('last')
+    a.cmp_b_imm(3, 'r1h'); a.beq('empty'); a.bcs('none')         # it hangs / only errors: no disk, never "format"
+    a.mov_b_from_abs(LOG + 10, 'r0l')
+    a.mov_b_from_abs(entries, 'r0h'); a.cmp_b_imm(0xF0, 'r0h'); a.bne('ok')
     a.mov_w_from_abs(ERROR, 1); a.beq('ok')
     a.btst_imm(7, 'r1h'); a.bne('ok')                            # 80xx = the OS's own "not formatted": FORMAT is right
-    a.mov_w_imm(0, 0)
+    a.label('none')
+    a.mov_w_imm(0, 0); a.mov_b_to_abs('r0l', BUSY); a.bra('ok')
+    a.label('empty'); a.push_l(2); a.jsr(mount); a.pop_l(2)      # a new card: Roland's result, FORMAT
     a.label('ok'); a.pop_l(2); a.rts()                           # r0l = the count, as Roland's
     return a.assemble()
 
@@ -154,7 +177,7 @@ def patch(img):
     code, labels = stub()
     e = re.search(rb'\x7a\x05\x00...', bytes(img[mount - FLASH:mount - FLASH + 16]), re.S)   # mov.l #entries,er5: the partition list
     if not e: raise ValueError("unknown mount code")
-    code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"))
+    code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
     for at, c, room in ((STUB, code, 0x100), (STUB2, code2, 0x200)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)

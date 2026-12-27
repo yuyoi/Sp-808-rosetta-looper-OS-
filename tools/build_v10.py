@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1201, '2.01'              # 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1202, '2.02'              # 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -461,6 +461,7 @@ LKEYW, LABT = RAM_BASE + 0x428, RAM_BASE + 0x42C
 ADC_TAB, ADC_N, SWNAMES, SWCODES, SW_N = 0x426CBE, 14, 0x15F9E8, 0x16414C, 67
 LAB_CH_NAMES = ['FADER A', 'FADER B', 'FADER C', 'FADER D', 'FADER 5?', 'FADER 6?', 'PARA-A', 'PARA-B', 'PARA-C',
                 'BEAM L', 'BEAM R', 'FOOT SW', '', '']                    # (CONTROLS.md; 4/5/12/13 to confirm on hw)
+CF_LOG, CF_FAULTS = 0x401022, ['NONE', 'HANGS', 'READ ERROR', 'EMPTY', 'PARTITIONS']          # = cf_patch.LOG
 LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'lab_ld'), ('LCD ICONS', 'lab_sg'),
             ('PAD VU METER', 'lab_vu'),
             # v2.00b DISK INFO (CF support research): what the boot ROM detected on the IDE port. Drive struct 0x401000:
@@ -469,7 +470,12 @@ LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'la
             ('DISK INFO', [('TYPE', 0x401014, 0, 0, 'ro', ('s', 'lb_dtyp', 2)), ('PRESENT', 0x401001, 0, 0, 'ro', ('n',)),
                            ('SIZE', 0x40100A, 0, 0, 'ro', ('cap',)), ('HEADS', 0x401007, 0, 0, 'ro', ('n',)),
                            ('SECTORS/TRK', 0x401009, 0, 0, 'ro', ('n',)), ('ERROR', 0x40101F, 0, 0, 'ro', ('n',)),
-                           ('BUSY', 0x401000, 0, 0, 'ro', ('n',))])]
+                           ('BUSY', 0x401000, 0, 0, 'ro', ('n',))]),
+            # v2.02 CARD LOG: the last trouble the CF mount stub had (cf_patch.py LOG; CF builds with an ATA card only)
+            ('CARD LOG', [('FAULT', CF_LOG, 0, 0, 'ro', ('s', 'lb_cflt', 5)), ('TRIES', CF_LOG + 1, 0, 0, 'ro', ('n',)),
+                          ('CODE', CF_LOG + 2, 0, 0, 'ro', ('hxw',)), ('SIZE THEN', CF_LOG + 4, 0, 0, 'ro', ('cap',)),
+                          ('BYTES', CF_LOG + 8, 0, 0, 'ro', ('hxw',)), ('LISTED', CF_LOG + 11, 0, 0, 'ro', ('n',)),
+                          ('MOUNTED', CF_LOG + 10, 0, 0, 'ro', ('n',))])]
 # LCD ICONS: the 7-segment line = 2 rows x 12 words in the boot ROM's LCD RAM (row 0 at 0x40187A, row 1 at 0x401892,
 # streamed by the LCD interrupt). 25 digits use 4-bit groups (type 0 bits 13-10, type 1 bits 9-8 + 5-4, type 2 bits
 # 3-0; boot ROM tables 0xA226 types / 0xA23F word offsets); the other 184 bits are never written by a digit: hidden
@@ -659,7 +665,7 @@ for P_ in MAC_PAGES:
     MAC_STRS += [('s_%si%d_%d_%d' % (P_['pid'], ti, i, t), nm) for ti, (_, items) in enumerate(P_['tabs'])
                  if not isinstance(items, str) for i, it in enumerate(items) if isinstance(it[0], tuple)
                  for t, nm in enumerate(it[0][2])]
-MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')]
+MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')] + [('s_cfl%d' % i, n) for i, n in enumerate(CF_FAULTS)]
 MAC_STRS += [('s_lfw%d' % i, n) for i, n in enumerate(LFO_WAVES)] + [('s_arm%d' % i, n) for i, n in enumerate(ARP_MODES)]
 MAC_STRS += [('s_vmn%d' % i, n) for i, n in enumerate(VM_NAMES)]
 MAC_STRS += [('s_lfr%d' % i, ('%g' % hz) + 'HZ') for i, hz in enumerate(LFO_HZ)]
@@ -1278,6 +1284,15 @@ def build():
             a.push_l(2); a.mov_l_from_abs(var, 2)
             for _ in range(5): a.shlr_l2(2)
             a.shlr_l(2); a.mov_w_rr(2, 0); a.pop_l(2); a.bsr16('fmt_u'); row_put('MB')
+        elif disp[0] == 'hxw':                                  # a word as 4 hex digits
+            for k in range(4):
+                d_ = uniq('dhx')
+                a.mov_b_from_abs(var + k // 2, 'r0l')
+                if k & 1: a.and_b_imm(0x0F, 'r0l')
+                else:
+                    for _ in range(4): a.shlr_b('r0l')
+                a.cmp_b_imm(10, 'r0l'); a.bcs(d_); a.add_b_imm(7, 'r0l')
+                a.label(d_); a.add_b_imm(ord('0'), 'r0l'); a.mov_b_st('r0l', 1); a.adds1(1)
         elif disp[0] == 'n7': a.mov_b_from_abs(var, 'r0l'); a.and_b_imm(0x7F, 'r0l'); a.extu_w(0); a.bsr16('fmt_u')
         elif disp[0] == 'sgn':                                  # v2.0 (MFX lane): byte - offset, signed, + unit
             ng_, en_ = uniq('dsn'), uniq('dsg')
@@ -4791,6 +4806,8 @@ def build():
     a.label('rt_pren')
     for i in range(len(RT_PRESETS)): a.dc_l('s_rtp%d' % i)
     a.label('lb_dtyp'); a.dc_l('s_dty0'); a.dc_l('s_dty1')
+    a.label('lb_cflt')
+    for i in range(len(CF_FAULTS)): a.dc_l('s_cfl%d' % i)
     a.align2()
     a.label('f_hi'); a.raw(bytes(F_HI)); a.label('f_lo'); a.raw(bytes(F_LO))
     a.label('q_hi'); a.raw(bytes(Q_HI)); a.label('q_lo'); a.raw(bytes(Q_LO))

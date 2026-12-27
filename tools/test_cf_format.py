@@ -13,18 +13,37 @@ class Sparse:
     """a card of any size: only written sectors take memory"""
     def __init__(self, sectors): self.n, self.d = sectors, {}
     def __len__(self): return self.n * 512
+    def listed(self): t = self[0:512]; return sum(any(t[0x1CA + 16 * i:0x1CE + 16 * i]) for i in range(4))
     def __getitem__(self, s): return b''.join(self.d.get(i, bytes(512)) for i in range(s.start // 512, s.stop // 512))
     def __setitem__(self, s, v):
         for k in range(len(v) // 512): self.d[s.start // 512 + k] = bytes(v[512 * k:512 * k + 512])
 
 
 class Card(ide_model.CFCard):
-    """bad_first = the first n sector reads after power-on fail: 'abort' (ERR bit) or 'zeros' (reads as empty)"""
+    """bad_first = the first n sector reads after power-on fail: 'abort' (ERR bit) or 'zeros' (reads as empty).
+    Not ready yet, but no error: 'id0' / 'id1mb' / 'idchs' = the first n IDENTIFYs give zeros / 1 MB / no LBA and a wrong
+    geometry; 'reset' = sectors read as empty until the card has been reset n times"""
     def __init__(self, img, bad_first=0, how='abort'):
         self.bad, self.how = bad_first, how
         super().__init__(img, ide_model.PROFILES['generic-2gb'])
         self.cyls = min(16383, self.sectors // (16 * 63))
+    def reset(self):
+        if getattr(self, 'lba_ok', 0) and self.how == 'reset' and self.bad: self.bad -= 1
+        self.lba_ok = 1; super().reset()
+    def identify(self):
+        d = bytearray(super().identify())
+        if self.how[:2] != 'id' or not self.bad: return bytes(d)
+        self.bad -= 1
+        if self.how == 'id0': return bytes(512)
+        if self.how == 'id1mb': d[2:4] = b'\x02\x00'
+        else: d[98:100] = b'\x00\x00'; d[6] = 4; d[12] = 32
+        return bytes(d)
     def command(self, c):
+        if self.how[:2] == 'id': super().command(c); return
+        if self.how == 'reset':
+            super().command(c)
+            if c == 0x20 and self.bad: self.buf = bytes(len(self.buf))
+            return
         big = self.how == 'big'                                          # 'big': only reads of many sectors fail
         if c == 0x20 and self.bad and (not big or self.nsec() > 1):
             self.bad -= 1
@@ -64,10 +83,18 @@ def cold(a):
     cur = current(); return r, n, cur, check(e), current()
 
 
-BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'))
+BAD = ((0, ''), (1, 'abort'), (2, 'abort'), (6, 'abort'), (1, 'zeros'), (3, 'zeros'), (3, 'abort'), (1, 'big'), (3, 'big'), (4, 'big'), (60, 'big'), (60, 'abort'),
+       (1, 'id0'), (1, 'id1mb'), (1, 'idchs'), (2, 'idchs'), (99, 'id0'), (2, 'reset'), (3, 'reset'))
+
+
+def want(gb, bad, how):                                                # state, partition: a good card is never offered FORMAT
+    if gb == 'empty': return 1, None
+    if how in ('big', 'abort') and bad == 60 or (bad, how) == (99, 'id0'): return 0, None
+    return 2, 1
 
 
 if __name__ == '__main__':                                             # first image = the OS that formats (1.05 / Rosetta)
+    fails = 0
     with cf.ProcessPoolExecutor(8) as ex:
         sizes = (0.1, 0.5, 2, 4, 8, 32)
         cards = dict(zip(sizes, ex.map(fmt, [(sys.argv[1], gb) for gb in sizes])))
@@ -76,5 +103,7 @@ if __name__ == '__main__':                                             # first i
                 [(gb, 0, '') for gb in sizes] + [(2, b, h) for b, h in BAD[1:]] + [('empty', 0, '')]]
         cards['empty'] = (Sparse(4_000_000), '')
         for (p, gb, bad, how), (r, n, cur, again, cur2) in zip(jobs, ex.map(cold, [(p, cards[gb][0], b, h) for p, gb, b, h in jobs])):
-            print('%-22s %5s GB, first %2d reads %-5s: COLD state %s, partitions %d, works on %s | again %s, on %s' % (
-                os.path.basename(p), gb, bad, how, r, n, cur, again, cur2), flush=True)
+            w = want(gb, bad, how); good = r[0] == w[0] and (w[0] != 2 or cur == w[1] and n == cards[gb][0].listed()); fails += not good
+            print('%-4s %-22s %5s GB, first %2d %-5s: COLD state %s, partitions %d, works on %s | again %s, on %s' % (
+                'OK' if good else 'FAIL', os.path.basename(p), gb, bad, how, r, n, cur, again, cur2), flush=True)
+    print('ALL OK' if not fails else '%d FAILED' % fails); sys.exit(1 if fails else 0)

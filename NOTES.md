@@ -269,6 +269,15 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
       formatted" (empty card: FORMAT is still offered). Trigger: tester reports 2026-12-26, SD adapter SD35VC0 with v1.99: records and
       plays, asks to format after a power cycle, and the songs sit on the last of four partitions (photo). Failed first reads give
       exactly that in the emulator; that the adapter does this is NOT confirmed.
+    - **v2.02 (2026-12-27, emulator only):** tester on v2.01 + SD adapter: now on the first partition, records and saves, but FORMAT
+      is still offered at every power-on. Reproduced in the emulator (cause on his unit NOT confirmed): a card that is not ready answers
+      without an error, with empty sectors or a wrong IDENTIFY (size / geometry; the ROM then refuses reads itself with 800E).
+      Roland's init resets a drive (SRST) only while `@0x401001` = 0, and v2.01's retries never sent IDENTIFY again. Now: up to 7
+      rounds of read + mount, before every other one present = 0 + the whole init again. A truly empty card waits longer before
+      FORMAT (about 16000 delay units). First bad round -> log at 0x401022 (LAB > CARD LOG): fault 1 hangs, 2 read error,
+      3 empty, 4 partitions missing; tries, ERROR, size, bytes 0 / 510 of sector 0, listed, mounted.
+    - **Format screen (screen 4, 0x14839E):** opens on state 1, or on state 2 if key 0x22 is held at power-on (0x1480C4). NO (key B0) =
+      eject command, state 0, screen 3 -> Rosetta home. The mount only accepts a sector 0 starting with FA and ending 55 AA.
     - **Roland's FORMAT works in the emulator** on empty 0.1-32 GB cards (`tools/test_cf_format.py`): up to 4 partitions of ~512 MB,
       so ~2 GB is the most the OS uses; a cold start mounts them all.
     - **Adapters reported by testers:** Addonics + a black generic look-alike and SD35VC0 (SD) work; CF-IDE40 V.E0 did not.

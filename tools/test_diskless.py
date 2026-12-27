@@ -46,6 +46,14 @@ def main(image_path):
     rows = [''.join('#' if v else '.' for v in r) for r in sim.shot().px]
     print('DISK INFO  tab drawn, ink pixels %d (expect > 0); screen:' % sum(r.count('#') for r in rows))
     for r in rows: print('  ' + r)
+    # LAB > CARD LOG: the CF mount stub's log (cf_patch.py LOG), as after a read refused with 800E on a "1 MB" card
+    import cf_patch
+    assert bm.CF_LOG == cf_patch.LOG and cf_patch.LOG_ID == cf_patch.LOG + 12
+    for i, v in enumerate((2, 3, 0x80, 0x0E, 0, 0, 0x07, 0xE0, 0xFA, 0x5B, 4, 1)): e.wb(bm.CF_LOG + i, v)
+    e.wb(bm.LTAB, [d for d, _ in bm.LAB_TABS].index('CARD LOG')); e.wb(bm.LCURX, 0); e.wb(bm.KDMENU, 0)
+    sim.call('draw'); sim.run(10)
+    print('CARD LOG   screen (READ ERROR, 3, 800E, 0MB, FA5B, 1, 4):')
+    for r in sim.shot().px: print('  ' + ''.join('#' if v else '.' for v in r))
     print('odd word/long accesses:', ['pc %06X @%06X' % x for x in sorted(e.odd)] or 'none')
 
 
