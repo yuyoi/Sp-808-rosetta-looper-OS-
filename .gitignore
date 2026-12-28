@@ -32,3 +32,5 @@ tools/build_looptest_wip.py
 hw/colour_screen/firmware/build/
 hw/colour_screen/firmware/sp808_panel/build/
 hw/colour_screen/firmware/build_35/
+hw/colour_screen/firmware/build_probe/
+hw/colour_screen/firmware/screen30_probe/build/
