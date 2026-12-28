@@ -1,7 +1,7 @@
 // Rosetta colour screen for the Roland SP-808 / SP-808EX. An ESP32-S3 listens to the wires of the old LCD (which stays connected: the SP-808
-// waits for it at power-on) and draws the same picture in colour. Dots x 3 = 414 x 96, the number line above it.
+// waits for it at power-on) and draws the same picture in colour. Dots x 3 wide, x 4 high = 414 x 128, the number line above them.
 // BOOT button: next theme. Held for 1 s: wire test. USB serial: "F" + 782 bytes = show this picture (bench test without the SP-808), "T" theme, "W" wire test, "?" numbers.
-#include "nv3007.h"
+#include "screen.h"
 #include "frame.h"
 #include "tap.h"
 #include <Preferences.h>
@@ -15,7 +15,7 @@ static const Theme THEMES[] = {
   {"ROLAND ORANGE", 0x0A0502, 0x1C1008, 0x9A6236, 0xFF7A1A, {0xFFC27A, 0xFF7A1A, 0x6BD6FF, 0xFF4A4A}},
   {"ICE", 0x020810, 0x0A1826, 0x4E7FA6, 0xFFFFFF, {0x86D3FF, 0xFFFFFF, 0xFFD166, 0xFF6B81}},
   {"OLD LCD", 0xB9C95A, 0xAFBF52, 0x5B6A20, 0x1B2408, {0x1B2408, 0x1B2408, 0x1B2408, 0x1B2408}}};
-constexpr int NTHEMES = sizeof(THEMES) / sizeof(*THEMES), DX = 7, DY = 45, Z = 3;
+constexpr int NTHEMES = sizeof(THEMES) / sizeof(*THEMES), W = 480, H = VIS_H, DX = 33, DY = 112, ZX = 3, ZY = 4;
 
 static uint16_t c16(uint32_t c) { return lgfx::color565(c >> 16, c >> 8, c); }
 
@@ -28,17 +28,25 @@ static void seg(int x, int y, int w, int h, int t, uint8_t s, uint16_t on, uint1
   if (dot) cv.fillRect(x + w + 2, y + h - t, t, t, c(7));
 }
 static void group(const Theme& t, int x, int from, int n, const char* label) {
-  cv.setTextColor(c16(t.label)); cv.drawString(label, x, 4);
-  for (int i = 0; i < n; i++) seg(x + i * 17, 17, 12, 21, 3, fr.digit(from + i), c16(t.num), c16(t.off), fr.digit(from + i) & 0x80);
+  cv.setTextColor(c16(t.label)); cv.drawString(label, x, 56);
+  for (int i = 0; i < n; i++) seg(x + i * 22, 72, 16, 28, 4, fr.digit(from + i), c16(t.num), c16(t.off), fr.digit(from + i) & 0x80);
 }
-static void drawPicture() {
-  const Theme& t = THEMES[theme]; cv.fillScreen(c16(t.back)); cv.setTextSize(1); cv.setFont(&fonts::Font0);
-  for (int i = 0; i < 12; i++) seg(7 + i * 18, 6, 14, 32, 3, fr.digit(i), c16(t.num), c16(t.off), fr.digit(i) & 0x80);
-  group(t, 236, 12, 4, "BPM"); group(t, 310, 17, 2, "kHz"); group(t, 352, 20, 2, "SNG"); group(t, 395, 23, 2, "BNK");
+static void show(int y, int h) { tft.setClipRect(0, VIS_Y + y, W, h); cv.pushSprite(0, VIS_Y); tft.clearClipRect(); }
+static void drawPicture() {                          // only what changed: rows 0-1 = the number line, the rest = dots
+  const Theme& t = THEMES[theme]; int lo = fr.lo, hi = fr.hi; fr.clean(); if (hi < lo) return;
+  if (lo < 2) {
+    cv.fillRect(0, 0, W, DY, c16(t.back)); cv.setTextSize(1); cv.setFont(&fonts::Font2);
+    for (int i = 0; i < 12; i++) seg(33 + i * 35, 6, 26, 44, 5, fr.digit(i), c16(t.num), c16(t.off), fr.digit(i) & 0x80);
+    group(t, 33, 12, 4, "BPM"); group(t, 175, 17, 2, "kHz"); group(t, 270, 20, 2, "SONG"); group(t, 365, 23, 2, "BANK"); show(0, DY);
+  }
+  if (hi < 2) return;
+  if (lo < 2) lo = 2;
+  int y0 = DY + (lo - 2) * ZY, h = (hi - lo + 1) * ZY; cv.fillRect(0, y0, W, h, c16(t.back));
   uint16_t d[4]; for (int i = 0; i < 4; i++) d[i] = c16(t.dot[i]);
-  for (int y = 0; y < Frame::H; y++) for (int x = 0; x < Frame::W; x++) if (fr.dot(x, y)) cv.fillRect(DX + x * Z, DY + y * Z, Z, Z, d[fr.tag(x, y)]);
-  cv.pushSprite(0, 0);
+  for (int y = lo - 2; y <= hi - 2; y++) for (int x = 0; x < Frame::W; x++) if (fr.dot(x, y)) cv.fillRect(DX + x * ZX, DY + y * ZY, ZX, ZY, d[fr.tag(x, y)]);
+  show(y0, h);
 }
+static void redraw() { cv.fillScreen(c16(THEMES[theme].back)); show(0, H); tft.fillRect(0, 0, W, VIS_Y, c16(THEMES[theme].back)); tft.fillRect(0, VIS_Y + H, W, 320 - VIS_Y - H, c16(THEMES[theme].back)); fr.all(); }
 static void drawTest() {                             // each line must have been both high and low
   cv.fillScreen(0); cv.setFont(&fonts::Font0); cv.setTextSize(2); cv.setTextColor(0xFFFF); cv.drawString("WIRE TEST", 8, 6);
   uint32_t o = tap::ones, z = tap::zeros;
@@ -50,13 +58,13 @@ static void drawTest() {                             // each line must have been
   cv.setTextSize(1); cv.setTextColor(0xFFFF);
   cv.drawString(String("writes ") + tap::writes + "  pictures " + fr.frames + "  lost " + tap::lost + "  other chip " + tap::foreign, 8, 96);
   cv.drawString(String("shortest pulse: ") + (tap::writes ? String(tap::shortest) : String("-")) + " samples (2 or more is good)", 8, 112);
-  cv.drawString("green = moves, yellow = has not moved yet, red = no contact", 8, 126); cv.pushSprite(0, 0);
+  cv.drawString("green = moves, yellow = has not moved yet, red = no contact", 8, 126); show(0, H);
 }
 static void drawWait() {
   cv.fillScreen(c16(0x07030F)); cv.setFont(&fonts::Font0); cv.setTextSize(3); cv.setTextColor(c16(0xC79BFF)); cv.drawString("ROSETTA OS", 8, 30);
-  cv.setTextSize(2); cv.setTextColor(c16(0x5CFF9A)); cv.drawString("waiting for the SP-808", 8, 76); cv.pushSprite(0, 0);
+  cv.setTextSize(2); cv.setTextColor(c16(0x5CFF9A)); cv.drawString("waiting for the SP-808", 8, 76); show(0, H);
 }
-static void nextTheme() { theme = (theme + 1) % NTHEMES; pref.putUChar("theme", theme); fr.dirty = true; }
+static void nextTheme() { theme = (theme + 1) % NTHEMES; pref.putUChar("theme", theme); redraw(); }
 static void numbers() {
   Serial.printf("writes %u pictures %u lost %u other %u shortest %u theme %s heap %u\n", (unsigned)tap::writes, (unsigned)fr.frames, (unsigned)tap::lost,
     (unsigned)tap::foreign, (unsigned)tap::shortest, THEMES[theme].name, (unsigned)ESP.getFreeHeap());
@@ -66,23 +74,23 @@ static void serial() {
   switch (Serial.read()) {
     case 'F': { uint8_t b[Frame::ROWS * Frame::COLS]; if (Serial.readBytes(b, sizeof b) != sizeof b) { Serial.println("short"); break; }
       for (int r = 0; r < Frame::ROWS; r++) { fr.write(false, 0x20); fr.write(false, 0x80 | r); for (int c = 0; c < Frame::COLS; c++) fr.write(true, b[r * Frame::COLS + c]); }
-      fed = millis() | 1; uint32_t t0 = micros(); drawPicture(); fr.dirty = false; Serial.printf("ok, drawn in %u us\n", (unsigned)(micros() - t0)); break; }
+      fed = millis() | 1; uint32_t t0 = micros(); fr.all(); drawPicture(); Serial.printf("ok, drawn in %u us\n", (unsigned)(micros() - t0)); break; }
     case 'T': nextTheme(); numbers(); break;
-    case 'W': test = !test; fr.dirty = true; break;
+    case 'W': test = !test; redraw(); break;
     case '?': numbers(); break;
   }
 }
 static void button() {
   static uint32_t down = 0; static bool done = false; bool p = !digitalRead(PIN_BUTTON);
   if (p && !down) { down = millis() | 1; done = false; }
-  if (p && down && !done && millis() - down > 1000) { done = true; test = !test; fr.dirty = true; }
+  if (p && down && !done && millis() - down > 1000) { done = true; test = !test; redraw(); }
   if (!p && down) { if (!done && millis() - down > 30) nextTheme(); down = 0; }
 }
 void setup() {
   Serial.setRxBufferSize(2048); Serial.begin(115200); pinMode(PIN_BUTTON, INPUT_PULLUP);
   pref.begin("sp808"); theme = pref.getUChar("theme", 0) % NTHEMES;
   tft.init(); tft.setRotation(TFT_ROTATION); tft.setBrightness(200);
-  cv.setColorDepth(16); cv.setPsram(false); if (!cv.createSprite(428, 142)) { cv.setPsram(true); cv.createSprite(428, 142); }
+  cv.setColorDepth(16); cv.setPsram(true); cv.createSprite(W, H);
   drawWait(); tap::begin();
 }
 void loop() {
@@ -91,7 +99,7 @@ void loop() {
   serial(); button(); uint32_t now = millis();
   if (test) { if (now - shown > 250) { shown = now; drawTest(); } return; }
   bool on = fed || (last && now - last < 2000);      // the SP-808 went quiet = it is off
-  if (on != live) { live = on; fr.dirty = true; if (!on) drawWait(); }
-  if (on && fr.dirty && now - shown > 25) { shown = now; fr.dirty = false; drawPicture(); }
+  if (on != live) { live = on; if (on) redraw(); else drawWait(); }
+  if (on && fr.dirty() && now - shown > 25) { shown = now; drawPicture(); }
   delay(1);
 }

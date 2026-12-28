@@ -1,7 +1,13 @@
 // SP-808 colour screen: pins and settings. Board: ESP32-S3-DevKitC-1 N16R8.
 #pragma once
 #include <Arduino.h>
-// ---- screen: NV3007 2.79" 142x428, SPI, 3.3 V. Same order as its pads (SCL SDA RES DC CS BL), nothing crosses
+// ---- screen, 480 x 320 over SPI, 3.3 V signals. 1 = 4.0" ST7796S (83.5 x 55.7 mm), 0 = 3.5" ILI9488 (73.4 x 49.0 mm)
+#ifndef SCREEN_40
+#define SCREEN_40     1
+#endif
+// The window is lower than the screen: only VIS_H lines are used, from VIS_Y on. 45 mm = 258 lines on the 4.0", 294 on the 3.5"
+#define VIS_H         256
+#define VIS_Y         32
 #define PIN_TFT_SCL   14
 #define PIN_TFT_SDA   13
 #define PIN_TFT_RST   12

@@ -1,6 +1,6 @@
 # SP-808 colour screen: wiring
 
-An ESP32-S3 (N16R8) listens to the wires of the old LCD and draws the same picture on a 2.79" 428 x 142 colour screen (NV3007).
+An ESP32-S3 (N16R8) listens to the wires of the old LCD and draws the same picture on a 4.0" 480 x 320 SPI colour screen (ST7796S). `build.ps1 -Small` = a 3.5" ILI9488 instead.
 **The old LCD stays plugged in:** the boot ROM waits for its busy bit without a time limit, so without an LCD the SP-808 does not start.
 
 State: protocol proven in the emulator, firmware not tried on a real SP-808 yet. Check every pin with a meter first.
@@ -32,9 +32,12 @@ The bus is 5 V. **Every signal goes through 2.2k to the ESP pin, with 3.3k from 
 
 ## Screen
 
-| screen | SCL | SDA | RES | DC | CS | BL | VCC | GND |
+| screen | SCK | SDI (MOSI) | RESET | DC/RS | CS | LED | VCC | GND |
 |---|---|---|---|---|---|---|---|---|
 | ESP32-S3 | 14 | 13 | 12 | 11 | 10 | 9 | 3V3 | GND |
+
+SDO, touch and SD card: not connected. The picture area is 83.5 x 55.7 mm, higher than the window (about 112 x 45 mm, worked out from a photo:
+measure it), so the firmware uses 256 of the 320 lines: `VIS_Y` and `VIS_H` in config.h move the picture. The board of a 4.0" module is about 108 x 62 mm: check the room behind the panel.
 
 ## First power-up
 
