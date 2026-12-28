@@ -10,6 +10,7 @@
 !/LOOPER_DESIGN.md
 !/tools/
 !/assets/
+!/hw/
 !/how-to-reverse-engineer/
 
 # derived from Roland's code
@@ -26,3 +27,7 @@ tools/build_looptest_wip.py
 *.mid
 *.zip
 *.bak
+
+# ESP builds
+hw/colour_screen/firmware/build/
+hw/colour_screen/firmware/sp808_panel/build/
