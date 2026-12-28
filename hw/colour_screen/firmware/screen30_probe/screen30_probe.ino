@@ -1,4 +1,4 @@
-// Bench test for the red 3.0" parallel touch screen (16 pins). No SP-808 needed. It draws nothing: it checks the wires, asks the screen which
+// Bench test for the OPEN-SMART 3.0" parallel touch screen (R61509V, 16 pins, LED pin to GND = backlight on). No SP-808 needed. It draws nothing: it checks the wires, asks the screen which
 // chip it has and reads the touch film. ESP32-S3 N16R8, 3.3 V only. Serial monitor 115200: any key = run again.
 #include <Arduino.h>
 enum { DB0, DB1, DB2, DB3, DB4, DB5, DB6, DB7, CS, RS, WR, RD, RST, N };
@@ -21,7 +21,7 @@ static void ask(const uint8_t* cmd, int nc, uint8_t mode, uint8_t* b, int n) {
   digitalWrite(PIN[CS], 1); data(INPUT);
 }
 static bool chip() {                                 // read twice, with pull-ups and with pull-downs: a line nobody drives follows the pull
-  static const struct { uint8_t c[2]; int n; const char* what; } Q[] = {{{0x00, 0x00}, 2, "reg 0000 (ILI932x, R6150x style)"}, {{0x04}, 1, "04"}, {{0x09}, 1, "09"},
+  static const struct { uint8_t c[2]; int n; const char* what; } Q[] = {{{0x00, 0x00}, 2, "reg 0000 (R61509V: B5 09)"}, {{0x04}, 1, "04"}, {{0x09}, 1, "09"},
     {{0xA1}, 1, "A1"}, {{0xBF}, 1, "BF"}, {{0xD3}, 1, "D3"}, {{0xD4}, 1, "D4"}, {{0xEF}, 1, "EF (ILI9327)"}, {{0xDA}, 1, "DA"}, {{0xDB}, 1, "DB"}, {{0xDC}, 1, "DC"}};
   out(RST, 0); delay(20); out(RST, 1); delay(150); bool any = false;
   for (auto& q : Q) {

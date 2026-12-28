@@ -39,15 +39,15 @@ The bus is 5 V. **Every signal goes through 2.2k to the ESP pin, with 3.3k from 
 SDO, touch and SD card: not connected. The picture area is 83.5 x 55.7 mm, higher than the window (about 112 x 45 mm, worked out from a photo:
 measure it), so the firmware uses 256 of the 320 lines: `VIS_Y` and `VIS_H` in config.h move the picture. The board of a 4.0" module is about 108 x 62 mm: check the room behind the panel.
 
-## Chosen screen: 3.0" parallel touch, red board, 16 pins (chip not known yet)
+## Chosen screen: 3.0" parallel touch, OPEN-SMART, red board, 16 pins, chip R61509V (printed on the back)
 
-3.3 V only. Test it first with `firmware/screen30_probe` (wires, chip number, touch); `sp808_panel` does not drive this screen yet.
+400 x 240, 3.3 V only, 150 mA at most, 8080 bus with 8 bits. Test it first with `firmware/screen30_probe` (wires, chip number, touch); `sp808_panel` does not drive this screen yet.
 
 | screen | GND | 3V3 | CS | RS (X-) | WR (Y+) | RD | RST | LED | DB0 | DB1 | DB2 | DB3 | DB4 | DB5 | DB6 (X+) | DB7 (Y-) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ESP32-S3 | GND | 3V3 | 9 | 10 | 11 | 12 | 13 | 100 ohm to 3V3 | 42 | 41 | 40 | 39 | 38 | 48 | 47 | 1 |
+| ESP32-S3 | GND | 3V3 | 9 | 10 | 11 | 12 | 13 | **GND** | 42 | 41 | 40 | 39 | 38 | 48 | 47 | 1 |
 
-GPIO 14 is kept free for dimming the backlight. None of these clash with the 11 tap pins above.
+LED is the minus side of the backlight: to GND = on (the seller says so). GPIO 14 is kept free for dimming it later through a small N-MOSFET. None of these clash with the 11 tap pins above.
 
 ## Fit (measured in the SP-808EX service notes, p. 2 top view and p. 3 exploded view; the old "112 x 45 mm" from a photo was wrong)
 
