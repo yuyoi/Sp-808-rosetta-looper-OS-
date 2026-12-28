@@ -205,7 +205,7 @@ def map_pic(back):
         row(50 + (k > 8) * 440, y + 50 + ((k - 1) % 8) * 46, k, c, f'{n}: {hole(*a)} to ' + (f'{hole(*b)} (GND)' if n == 'LED' else f'{hole(*b)} (pin {t})'))
     for m, (k, c, pin, i) in enumerate(AUDIO): row(960, y + 50 + m * 46, k, c, f'pin {pin} {hole(*pin50(pin))} to {hole(RCOL[k], 8)}, {hole(RCOL[k], 12)} to {hole(32, 25 + i)} (pin {LEFT[i]})')
     row(960, y + 50 + 4 * 46, 21, 'black', f'pin 44 {hole(*pin50(44))} to {hole(31, 17)}, on to {hole(32, 46)} (GND)')
-    for m, t in enumerate(('2.2k: row 8 to 12. 3.3k: row 13 to 17.', 'Join 12 and 13: wire goes on that joint. Join row 17.')): d.text((960, y + 292 + m * 42), t, font=F(26), fill='#111')
+    for m, t in enumerate(('2.2k: row 8 to 12. 3.3k: row 13 to 17.', 'Join 12 and 13, the wire goes there.', 'Join all four in row 17 = ground.')): d.text((960, y + 285 + m * 38), t, font=F(26), fill='#111')
     im.save(f'{OUT}/wiring_{5 if back else 4}_map_{"solder" if back else "parts"}.png')
 
 
