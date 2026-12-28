@@ -4,39 +4,22 @@
 
 # SP-808 Rosetta Looper OS
 
-> **NEW: plain CF cards instead of the Zip (October 2026).** A cheap IDE-to-CF adapter (tested: StarTech
-> 35BAYCF2IDE, card in the master slot) replaces the dying Iomega Zip drive. **Works on hardware with Roland's stock
-> OS 1.05 + CF and with the SP-808EX OS 1.001 + CF** (shows as 1.002): it boots, samples, saves, keeps everything over
-> a power-cycle and an OS update, and is **faster than a ZuluIDE**. The boot ROM already drives ATA cards; the OS only
-> stalled on two Zip-only commands (about a second each, every disk check), and `tools/cf_patch.py` skips them on CF
-> (a Zip behaves as before). It is also an option in Rosetta Patcher ("CF card support (beta)"), for Rosetta or for
-> Roland's stock OS. **No Zip drive at all?** Both install over MIDI: see [CF cards](#cf-cards-no-zip-needed). Rosetta
-> + CF works on hardware too. Reports welcome on [Discord](https://discord.gg/R3CQkFdRtf).
-> **SD cards work too (December 2026).** The SD adapter **SD35VC0** works on a real SP-808 since v2.09: songs and samples are still there
-> after switching off and on, with a 512 MB and a 4 GB card. That adapter gives out its own ID data instead of the card after every
-> power-on, until sector 0 is written. When Rosetta sees exactly that fault, it writes the partition table back as the unit's own FORMAT
-> makes it. Other cards and Zip disks never get that write. **With this adapter, only use cards formatted in the SP-808:** a card
-> partitioned on a PC would lose its table. In any case **keep a copy of your songs.**
-> **v2.10 (December 2026, works on hardware):** the SD adapter wakes up right after the first bad read, so the unit starts faster, and FORMAT
-> makes partitions of 1 GB instead of 512 MB, four at most. In v2.10 the unit only opens the first one:
-> 1 GB, about 4 h 28 min of sample time. Cards you already have stay as they are until you format them, and
-> **formatting erases the card.** A card up to 2 GB with read trouble now shows "no disk" instead of asking to format.
-> **v2.11 (December 2026, works on hardware): LAB > PARTITIONS** opens partition 2, 3 or 4 too, about 16.5 hours on a 4 GB card. It asks to
-> save the song, then loads the other partition like a new disk, and makes the song files on an empty one. After power off it starts on partition 1.
-> **If your unit suddenly asks to format a card that worked, don't: copy the card first.** Also: MFX slots 2 / 3 are audible, and a looper overdub ends by itself.
+Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
+SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Current version: **v2.11** (December 2026).
 
-> **Runs on real hardware.** Custom firmware boots on a real Roland SP-808(EX) and installs straight from a Zip or
-> ZuluIDE SD card: Roland-chan boot animation, own home menu, MPC-style pad sampling, and **KEYS: an 8-voice pitched
-> sampler running as our own program in the FX DSP**, on top of the 4 stock voices, with **DDS-DSP** oscillators
-> (saw / pulse / triangle / detuned unison) layered on every voice. See [Status](#status-2026-10-15).
+**New**
+- **SD and CF cards work instead of the Zip drive**, on hardware. CF works with Roland's own OS too. How to: [CF cards](#cf-cards-no-zip-needed).
+- **Up to four 1 GB partitions** (LAB > PARTITIONS), about 16.5 hours of samples on a 4 GB card. Works on hardware.
+- **WAVs from the PC onto the pads:** [SP-808 Disk Studio](https://github.com/yuyoi/sp-808-disk-studio). Works on hardware.
 
-> **Preview, work in progress (October 2026).** This is published as-is so people can see the menus, the tooling and
-> how far the reverse engineering got, and expand it if they want. KEYS and DDS-DSP (v1.81) are confirmed on a real
-> unit; the old looper (v0.9b) is on the card but not tested yet, and Looper v2 is planned (`LOOPER_DESIGN.md`). The code is working-state, not cleaned up: one patch script
-> per version, long notes, no packaging. Start with [Use](#use), `NOTES.md` and `tools/build_v10.py`.
-> The disk side (takes to/from WAV, R-DAC codec, ZuluIDE tool) lives in
-> [sp-808-disk-studio](https://github.com/yuyoi/sp-808-disk-studio).
-> Questions, hardware reports and ideas: **[Discord](https://discord.gg/R3CQkFdRtf)**.
+**In the works: colour touch screen, separate tracks and file transfer over Wi-Fi.** Two ESP32-S3 boards inside the SP-808.
+Idea and hardware design by yuyoi. The first board is being built, nothing is tested on hardware yet, so please don't copy it yet:
+[plans and code](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/lane/colour/hw/colour_screen).
+
+> **Keep a copy of your songs.** If your unit suddenly asks to format a card that worked, don't: copy the card first. Formatting erases it.
+
+Questions, hardware reports and ideas: **[Discord](https://discord.gg/R3CQkFdRtf)**. Want to work on it? Start with [Use](#use), `NOTES.md` and
+`tools/build_v10.py`. The code is working-state: one patch script per version, long notes.
 
 Goal: turn the Roland SP-808 Groove Sampler into a **guitar looper / MPC-style sampler**. The groove/song UI comes
 out, the sampler stays, and three modes get their own buttons: **MPC** (pad sampling), **Looper** (layers, overdub,
@@ -102,10 +85,11 @@ Part of the Rosetta family, after [Rosetta ROM](https://github.com/yuyoi/Rompler
 | Roland-chan boot, home menu, MPC page, record / take-done screens, 7-seg ticker (v0.8) | works on hardware |
 | KEYS: 8 + 4 voices, MIDI keyboard, velocity, S-EDIT filter / attack / release / reverse / loop, PAD BANK (v1.72) | works on hardware |
 | DDS-DSP: saw / pulse + PW / triangle / detuned unison per voice, layered with the sample (v1.81) | works on hardware |
-| looper: pad layers, overdub, undo / clear on PAD SAMPLING (v0.9b) | on the card since v1.8, **hw test pending** |
+| SD / CF cards, up to four 1 GB partitions (v2.09-v2.11) | works on hardware |
+| looper: pad layers, overdub, undo / clear on PAD SAMPLING | first layer works on hardware; an overdub ends by itself since v2.01, emulator-tested |
 | DDS-DSP tabs LA / ENV, Classic Mac menus, looper stopgap keys (v1.9) | emulator-tested, not on hw yet |
 | ROUTING (Roland's mixer + FX location, presets), LAB (live ADC bars, buttons, LED show), MFX (3 FX insert slots, engine, controls), held keys on the pad LEDs (v1.91) | emulator-tested; menus, LAB BUTTONS / LED SHOW / LCD ICONS / PAD VU and MFX slot select work on hardware (v1.96) |
-| MFX effects per slot: FILTER / DRIVE + CRUSH / DELAY / MOD (v1.97) | slot 1 FILTER / DELAY / MOD **work on hardware**; slots 2/3 silent on the unit, being debugged |
+| MFX effects per slot: FILTER / DRIVE + CRUSH / DELAY / MOD (v1.97) | slot 1 FILTER / DELAY / MOD **work on hardware**; slots 2 / 3 were silent, fixed in v2.01, emulator-tested |
 | KEYS synth only: SAMPLE 0 plays at once, no source pad (v1.98) | emulator-tested, not on hw yet |
 | H8S disassembler / xref / assembler / emulator, ESP2 DSP decoder and simulator | work, used for all of the above |
 
@@ -120,8 +104,6 @@ Open points for whoever picks it up:
 - Recording into a used pad skips the stock "Overwrite?", so the old wave may be orphaned (stock CLEANUP DISK).
 - LCD width: 132 or 136 px (the stock logo is centred on 136).
 
-<p align="center"><img src="assets/sp808ex_ad.jpg" width="640" alt="The SP-808EX with Rosetta OS in a glitchy fan-made ad"></p>
-
 ## Use
 
 You must supply Roland's **own update file** (`SP808v1050.zip`, SP-808 OS v1.05). It is Roland's copyrighted code
@@ -132,7 +114,7 @@ and is not in this repo.
 **Easiest: Rosetta Patcher (Windows).** Download `RosettaPatcher.exe` from the
 [Releases](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/releases) page and run it: no Python needed. Or, with
 Python 3 (`pip install numpy pillow`), double-click
-`tools/Rosetta_Patcher.bat` (or run `python tools/rosetta_patcher.py`). Pick your `SP808v1050.zip`, an output
+`tools/Rosetta_Patcher.bat` (the way to get v2.11: the exe on the Releases page is older; or run `python tools/rosetta_patcher.py`). Pick your `SP808v1050.zip`, an output
 folder and, optionally, your Zip / ZuluIDE disk image. It builds `SP808.PRG` and can put it straight into the image
 (a `.bak` is made first, and the file is read back to check it). Command line:
 `python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img]`.
@@ -140,6 +122,16 @@ CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zi
 (the EX build is for SP-808EX units only). See [CF cards](#cf-cards-no-zip-needed).
 
 ### CF cards (no Zip needed)
+
+A cheap IDE-to-CF adapter replaces the Zip drive and is faster than a ZuluIDE. The boot ROM already drives ATA cards; the OS only stalled on
+two Zip-only commands, and `tools/cf_patch.py` skips them on a card (a Zip behaves as before).
+
+- **SD adapter SD35VC0 (v2.09 and later): only use cards formatted in the SP-808.** The adapter gives out its own ID data after every power-on
+  until sector 0 is written. When Rosetta sees exactly that fault, it writes the partition table back as the unit's own FORMAT makes it, so a
+  card partitioned on a PC would lose its table. Other cards and Zip disks never get that write.
+- **Partitions:** since v2.10 FORMAT makes partitions of 1 GB, four at most, about 4 h 28 min of samples each. LAB > PARTITIONS (v2.11) opens
+  partition 2, 3 or 4: it asks to save the song, loads the other partition like a new disk, and makes the song files on an empty one. After
+  power off the unit starts on partition 1. Cards you already have stay as they are until you format them.
 
 1. **Card:** write an SP-808 disk image raw onto the CF card (Win32 Disk Imager / HDD Raw Copy, not a Windows
    format), or format it in the unit once the patch is in.
@@ -192,7 +184,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8sdis.py`, `tools/xref.py`, `tools/q.py` | H8S disassembler, xref builder (`xref.py image.bin tools/xref.pkl`), "who references this address" |
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
-| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v1.98; v0.7b-e are LCD diagnostics) |
+| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.11; v0.7b-e are LCD diagnostics) |
 | `tools/esp.py`, `tools/dspdump.py`, `tools/fxcapture.py` | ESP2 DSP decoder / disassembler / cycle simulator; DSP programs out of the image; live FX programs captured by running the stock loader in the emulator |
 | `tools/keysdsp.py`, `tools/test_v10.py` | our DSP1 sampler program (+ model test) and the KEYS end-to-end test |
 | `tools/mixmap.py` | runs Roland's mixer API in the emulator and maps every parameter onto DSP0 words |
@@ -217,7 +209,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
   No Roland code or data is distributed here.
 - MIT licensed (see `LICENSE`).
 
-## Status (2026-10-15)
+## History (v0.3 to v1.98, October 2026)
 
 Confirmed on a real SP-808EX with a ZuluIDE (Zip drive emulator):
 - Disk install of a modified OS.
@@ -248,10 +240,10 @@ Also fixed on the way: since v0.4 our RAM sat inside the stock 2000-record event
   silent in the model: idle voices now also freeze their oscillators, and the synth's scratch cells moved out of IRAM
   0xB0-0xEF, which no Roland DSP1 program uses. 7-segment R and M redrawn.
 
-On the card, not tested yet:
+Not tested at the time:
 - **v0.9b looper:** PAD SAMPLING tap = REC / PLAY / DUB, double tap = stop, hold = undo / clear; layers are pads.
 
-Built and emulator-tested, waiting for the card:
+Built and emulator-tested first:
 - **v1.9:** DDS-DSP in a Classic Mac style (submode menu with full names), LA sampled attack, decay / sustain,
   filter envelope; looper stopgap keys on the LOOP page.
 - **v1.91:** `tools/mixmap.py` mapped Roland's whole mixer onto DSP0 (NOTES "DSP0 mixer map"), which turned up
@@ -265,7 +257,7 @@ Built and emulator-tested, waiting for the card:
 - **v1.93:** arpeggiator (UP / DOWN / UP+DOWN / RANDOM, 60-240 BPM 1/16 steps, gate, 1-3 octaves).
 - **v1.94:** voice modes POLY / MONO (legato, last-note priority, glide) / UNISON (4 detuned voices a note).
 
-On the card:
+Then on the unit:
 - **v1.95, menus confirmed on the unit 2026-10-15:** v1.94 showed blank values in every menu. The H8S ignores
   address bit 0 on word reads, and a string table had landed on an odd address. The assembler now aligns tables at
   layout time, and the emulator models the H8S (it reproduced the bug and logs any odd access).
@@ -277,9 +269,9 @@ On the card:
   only changed DSP words written. The delay RAM is split between the slots set to DELAY. Emulator: low-pass 200 Hz
   1.08 / 4 kHz 0.02, echo at the set time, two DELAY slots split the RAM, tremolo 0.22..1.0, KEYS round trip clean.
   **On the unit 2026-10-15:** slot 1 FILTER, DELAY and MOD work ("FX work"; a 6-minute jam through LINE IN), the synth
-  "sounds amazing, like virtual analog, fatter than hell". Slot 2 makes no difference yet (being debugged).
+  "sounds amazing, like virtual analog, fatter than hell". Slot 2 made no difference (fixed in v2.01).
 
-Built, waiting for the card:
+Last of October:
 - **v1.98:** KEYS synth only: with DDS-DSP SAMPLE 0 the KEYS page plays at once (no source pad to pick first); raising
   SAMPLE then picks one with the next pad. The MPC and MFX pages no longer share a cursor byte. MFX gains CHORUS /
   FLANGER / PHASER (the DSP program list-scheduled to fit). MIDI remote keys: a note on channel 16 = an SP-808 key
