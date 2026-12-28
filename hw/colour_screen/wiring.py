@@ -147,4 +147,78 @@ def board_pic():
     im.save(f'{OUT}/wiring_1_board.png')
 
 
-board_pic(); screen_pic(); audio_pic()
+HOLES = [chr(65 + i) for i in range(26)] + [chr(65 + i) * 2 for i in range(11)]       # AA = the second A on the board
+hole = lambda c, n: f'{HOLES[c]}{n}'
+# number, colour, name, from (letter 0-36, number 1-55), to. Header C = row 18 from B on; ESP 1 = E and O, ESP 2 = W and GG, 25 = the antenna end
+SCREEN = [('GND', 'black', 'L', 21), ('3V3', 'red', 'L', 0), ('CS', 'orange', 'L', 14), ('RS', 'yellow', 'L', 15), ('WR', 'green', 'L', 16), ('RD', 'blue', 'L', 17), ('RST', 'violet', 'L', 18), ('LED', 'grey', None, 0),
+          ('DB0', 'brown', 'R', 5), ('DB1', 'red', 'R', 6), ('DB2', 'orange', 'R', 7), ('DB3', 'yellow', 'R', 8), ('DB4', 'green', 'R', 9), ('DB5', 'blue', 'R', 15), ('DB6', 'violet', 'R', 16), ('DB7', 'grey', 'R', 3)]
+WIRES = [(k + 1, c, n, (1 + k, 18), (1, 18) if side is None else (14 if side == 'L' else 4, 25 + i), 'GND pin of C' if side is None else (LEFT if side == 'L' else RIGHT)[i]) for k, (n, c, side, i) in enumerate(SCREEN)]
+RCOL = {17: 22, 18: 25, 19: 28, 20: 31}                # the column of each resistor pair: 2.2k from 8 to 12, 3.3k from 13 to 17, 12 and 13 joined
+AUDIO = [(17, 'green', 39, 4), (18, 'yellow', 41, 3), (19, 'blue', 45, 5), (20, 'violet', 46, 6)]
+pin50 = lambda n: (6 + (n - 1) // 2, 4 if n % 2 else 5)
+
+
+def map_pic(back):
+    im, d = canvas(1500, 2420, '5. Wire map, SOLDER side (mirrored)' if back else '4. Wire map, parts side', 'Same number + same colour = one wire. AA to KK = the second A to K.')
+    s = 36; x0, y0 = 120, 205; X = lambda c: x0 + (36 - c if back else c) * s; Y = lambda n: y0 + (47 - n) * s
+    d.rounded_rectangle((30, 165, X(0 if back else 36) + 50, Y(1) + 70), 10, fill='#c9b27a' if back else '#0f7d68'); ink = '#222' if back else 'white'
+    for c in range(37):
+        for n in range(1, 48): d.ellipse((X(c) - 5, Y(n) - 5, X(c) + 5, Y(n) + 5), fill='#a8743a' if back else '#0a4c40')
+        d.text((X(c), Y(1) + 42), HOLES[c], font=F(20), fill=ink, anchor='mm')
+    for n in range(1, 48):
+        if n == 1 or n % 5 == 0: d.text((66, Y(n)), str(n), font=F(26), fill=ink, anchor='mm')
+
+    def box(c0, c1, n0, n1, t, pad=20):
+        a, b = sorted((X(c0), X(c1))); r = (a - pad, Y(n1) - pad, b + pad, Y(n0) + pad)
+        d.rounded_rectangle(r, 10, fill=None if back else '#22262c', outline='#555' if back else '#22262c', width=3)
+        if t: d.text(((a + b) / 2, (Y(n0) + Y(n1)) / 2), t, font=F(36), fill=ink, anchor='mm')
+    box(4, 14, 25, 46, 'ESP 1'); box(22, 32, 25, 46, 'ESP 2'); box(1, 16, 18, 18, ''); box(6, 30, 4, 5, '')
+    for c0 in (4, 22): d.text((X(c0 + 5), Y(44.5)), 'USB end', font=F(26), fill=ink, anchor='mm'); d.text((X(c0 + 5), Y(26)), 'antenna end', font=F(26), fill=ink, anchor='mm')
+    for c in (4, 14, 22, 32):
+        for n in range(25, 47): d.ellipse((X(c) - 8, Y(n) - 8, X(c) + 8, Y(n) + 8), fill='#b9a24e')
+    for c in range(1, 17): d.ellipse((X(c) - 8, Y(18) - 8, X(c) + 8, Y(18) + 8), fill='#b9a24e')
+    for n in range(1, 51): c, h = pin50(n); d.ellipse((X(c) - 8, Y(h) - 8, X(c) + 8, Y(h) + 8), fill='#b9a24e')
+    d.text((X(8.5), Y(16.4)), 'C: screen', font=F(28), fill=ink, anchor='mm'); d.text((X(17), Y(2.6)), 'A: grey cable', font=F(28), fill=ink, anchor='mm')
+    a = X(6) + (26 if back else -26); d.rectangle((a - 7, Y(5) - 20, a + 7, Y(4) + 20), fill='#e02020')
+    # resistors and their ground row
+    d.line((X(22), Y(17), X(31), Y(17)), fill='#111', width=9)
+    for c in RCOL.values():
+        d.line((X(c), Y(8), X(c), Y(17)), fill='#666', width=5)
+        for n0, n1, t in ((9, 11, '2.2k'), (14, 16, '3.3k')): d.rounded_rectangle((X(c) - 30, Y(n1) - 4, X(c) + 30, Y(n0) + 4), 10, fill='#8fc4de', outline='#333', width=3); d.text((X(c), (Y(n0) + Y(n1)) / 2), t, font=F(24), fill='#111', anchor='mm')
+        d.ellipse((X(c) - 9, Y(12.5) - 9, X(c) + 9, Y(12.5) + 9), fill='#111')
+
+    def dot(pos, n, c, dx=0):
+        x, y = X(pos[0]) + dx, Y(pos[1]); d.ellipse((x - 18, y - 18, x + 18, y + 18), fill=C[c], outline='white' if c != 'white' else '#111', width=2)
+        d.text((x, y - 1), str(n), font=F(22), fill='#111' if c in ('yellow', 'orange', 'white', 'grey') else 'white', anchor='mm')
+    for k, c, n, a, b, t in WIRES:
+        dot(a, k, c)
+        if n != 'LED': dot(b, k, c)
+    for k, c, pin, i in AUDIO:
+        dot(pin50(pin), k, c); dot((RCOL[k], 8), k, c); dot((RCOL[k], 12), k, c, 34 * (-1 if back else 1)); dot((32, 25 + i), k, c)
+    dot(pin50(44), 21, 'black'); dot((31, 17), 21, 'black'); dot((32, 46), 21, 'black')
+    # the list
+    y = Y(1) + 110; d.text((50, y), 'SCREEN: header C to ESP 1', font=F(32), fill='#111'); d.text((960, y), 'AUDIO: header A to ESP 2', font=F(32), fill='#111')
+
+    def row(x, y, n, c, t):
+        d.ellipse((x, y, x + 40, y + 40), fill=C[c], outline='#111', width=2); d.text((x + 20, y + 19), str(n), font=F(23), fill='#111' if c in ('yellow', 'orange', 'white', 'grey') else 'white', anchor='mm'); d.text((x + 52, y + 20), t, font=F(26, False), fill='#111', anchor='lm')
+    for k, c, n, a, b, t in WIRES:
+        row(50 + (k > 8) * 440, y + 50 + ((k - 1) % 8) * 46, k, c, f'{n}: {hole(*a)} to ' + (f'{hole(*b)} (GND)' if n == 'LED' else f'{hole(*b)} (pin {t})'))
+    for m, (k, c, pin, i) in enumerate(AUDIO): row(960, y + 50 + m * 46, k, c, f'pin {pin} {hole(*pin50(pin))} to {hole(RCOL[k], 8)}, {hole(RCOL[k], 12)} to {hole(32, 25 + i)} (pin {LEFT[i]})')
+    row(960, y + 50 + 4 * 46, 21, 'black', f'pin 44 {hole(*pin50(44))} to {hole(31, 17)}, on to {hole(32, 46)} (GND)')
+    for m, t in enumerate(('2.2k: row 8 to 12. 3.3k: row 13 to 17.', 'Join 12 and 13: wire goes on that joint. Join row 17.')): d.text((960, y + 292 + m * 42), t, font=F(26), fill='#111')
+    im.save(f'{OUT}/wiring_{5 if back else 4}_map_{"solder" if back else "parts"}.png')
+
+
+def check():
+    """the map must say the same as the two programs"""
+    import re; here = os.path.dirname(os.path.abspath(__file__)); g = lambda f: open(os.path.join(here, 'firmware', f), encoding='utf-8').read()
+    cfg, tap = g('sp808_panel/config.h'), g('audio_tap/audio_tap.ino'); at = {n: t for _, _, n, _, _, t in WIRES}
+    for n in ('CS', 'RS', 'WR', 'RD', 'RST'): assert at[n] == re.search(rf'PIN_TFT_{n}\s+(\d+)', cfg)[1], n
+    db = re.search(r'PIN_TFT_DB\[8\] = \{([^}]*)', cfg)[1].split(','); assert [at[f'DB{i}'] for i in range(8)] == [v.strip() for v in db]
+    want = {41: 'BCK', 39: 'WS', 45: 'A', 46: 'B'}
+    for _, _, pin, i in AUDIO: assert LEFT[i] == re.search(rf'PIN_{want[pin]} = GPIO_NUM_(\d+)', tap)[1], pin
+    used = [w[3] for w in WIRES] + [w[4] for w in WIRES if w[2] != 'LED'] + [pin50(a[2]) for a in AUDIO] + [(32, 25 + a[3]) for a in AUDIO] + [(RCOL[a[0]], r) for a in AUDIO for r in (8, 12, 13, 17)] + [pin50(44), (32, 46)]
+    assert len(used) == len(set(used)), 'a hole is used twice'; print('map = firmware, no hole used twice')
+
+
+check(); board_pic(); screen_pic(); audio_pic(); map_pic(False); map_pic(True)

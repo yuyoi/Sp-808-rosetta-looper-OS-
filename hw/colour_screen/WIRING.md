@@ -108,3 +108,5 @@ CN6 also carries plain CPU port pins, meant for the option board's digital-audio
 
 The SP-808 sets the pace in software, so no latches are needed. Estimate: 40 to 60 kB/s, not measured. Needs Rosetta code.
 The latch version on the data bus (CS4) stays possible if that is too slow.
+
+Wire by wire with hole numbers: `wiring_4_map_parts.png` and `wiring_5_map_solder.png` (mirrored). Ribbon: 10-way rainbow, 28 AWG, black white grey violet blue green yellow orange red brown. `wiring.py` checks the map against the pins in the firmware.
