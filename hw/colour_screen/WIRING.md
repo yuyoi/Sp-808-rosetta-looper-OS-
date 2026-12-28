@@ -95,3 +95,16 @@ Pictures: `wiring_1_board.png` (hole by hole, parts side up), `wiring_2_screen.p
 `firmware/sp808_panel` now drives the 3.0" R61509V at 400 x 240 only (the 4.0" / 3.5" SPI versions and their pins are in the git history).
 The SP-808's 138 x 32 dots fill 396 x 128, the number line sits above. Serial: `R` turns / mirrors the picture and remembers it.
 `test/panel_test.cpp` runs the same drawing and screen code on a PC against a model of the chip. Not run on a real screen yet.
+
+## File transfer without extra chips (plan, not built)
+
+CN6 also carries plain CPU port pins, meant for the option board's digital-audio chips. On the main board schematic these three go nowhere else:
+
+| CN6 pin | CPU pin | Use | How |
+|---|---|---|---|
+| 4 | P24 (the OS drives it) | clock to the ESP | 2.2k / 3.3k divider |
+| 6 | P25 (the OS drives it) | data to the ESP | 2.2k / 3.3k divider |
+| 2 | P22 (the OS reads it, 10k pull-up R202) | data from the ESP, inverted | 2N7000: drain to pin 2, source to GND, gate to the ESP |
+
+The SP-808 sets the pace in software, so no latches are needed. Estimate: 40 to 60 kB/s, not measured. Needs Rosetta code.
+The latch version on the data bus (CS4) stays possible if that is too slow.

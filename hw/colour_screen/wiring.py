@@ -138,7 +138,7 @@ def board_pic():
     d.text((X(1) - 12, Y(19.4)), 'GND', font=F(22), fill='white', anchor='lm'); d.text((X(16) + 12, Y(19.4)), 'DB7', font=F(22), fill='white', anchor='rm'); tag(X(18), Y(18), 'C')
     d.rounded_rectangle((X(1), Y(15.5), X(17), Y(8)), 12, outline='#9fd8cb', width=3); d.rounded_rectangle((X(1), Y(54.5), X(35), Y(49.5)), 12, outline='#9fd8cb', width=3)
     for k, t in enumerate(('keep free:', 'old LCD resistors')): d.text((X(9), Y(12.7) + k * 40), t, font=F(27 - k, k == 0), fill='#c9efe6', anchor='mm')
-    d.text((X(18), Y(52)), 'keep free: file transfer chips', font=F(27), fill='#c9efe6', anchor='mm')
+    d.text((X(18), Y(52)), 'free space', font=F(27), fill='#c9efe6', anchor='mm')
     lx = X(36) + 65
     for k, (n, a) in enumerate((('A', ('Grey cable', '2 x 25', 'MALE pins')), ('B', ('Each ESP', '2 x (1 x 22)', 'FEMALE', '4 strips in all')), ('C', ('Screen', '1 x 16', 'MALE pins', 'same order as', 'the screen')))):
         y = 260 + k * 330; tag(lx + 28, y, n)
