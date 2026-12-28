@@ -89,3 +89,9 @@ From the schematics and the OS code, not yet measured on a unit.
 - Still open: what the DSP puts on A / B / C, and whether the Direct Out setting has to be on.
 
 Pictures: `wiring_1_board.png`, `wiring_2_screen.png`, `wiring_3_audio.png` (drawn by `wiring.py`). Two ESPs on one 10x15 cm perfboard.
+
+## Firmware for the 3.0" screen
+
+`firmware/sp808_panel` now drives the 3.0" R61509V at 400 x 240 only (the 4.0" / 3.5" SPI versions and their pins are in the git history).
+The SP-808's 138 x 32 dots fill 396 x 128, the number line sits above. Serial: `R` turns / mirrors the picture and remembers it.
+`test/panel_test.cpp` runs the same drawing and screen code on a PC against a model of the chip. Not run on a real screen yet.
