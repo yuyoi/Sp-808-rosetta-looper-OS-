@@ -39,6 +39,13 @@ The bus is 5 V. **Every signal goes through 2.2k to the ESP pin, with 3.3k from 
 SDO, touch and SD card: not connected. The picture area is 83.5 x 55.7 mm, higher than the window (about 112 x 45 mm, worked out from a photo:
 measure it), so the firmware uses 256 of the 320 lines: `VIS_Y` and `VIS_H` in config.h move the picture. The board of a 4.0" module is about 108 x 62 mm: check the room behind the panel.
 
+## Fit (measured in the SP-808EX service notes, p. 2 top view and p. 3 exploded view; the old "112 x 45 mm" from a photo was wrong)
+
+- The top view is to scale: the LCD in it measures 69.0 x 25.0 mm, the same as the printed spec. DISPLAY COVER: 106 mm wide, 41.4 mm flat + a 4.5 mm slope at the bottom.
+- 3.5": 256 lines = 39.2 mm, fits the flat part. 4.0": 256 lines = 44.5 mm and a board of 108 mm, does not fit without cutting the top panel.
+- DISPLAY COVER (02126834) is a loose flat part on the front. The frame behind it, with the LCD's clips, is moulded into the TOP CASE (02121978).
+- The PANEL BOARD has a cut-out behind the display. Depth not given. Check all of this with a caliper on the real unit.
+
 ## First power-up
 
 1. Meter, SP-808 on, ESP not connected: each divider's middle point must stay under 3.3 V.
