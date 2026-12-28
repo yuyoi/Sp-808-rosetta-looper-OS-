@@ -30,6 +30,10 @@ The bus is 5 V. **Every signal goes through 2.2k to the ESP pin, with 3.3k from 
 
 11 signals = 11 x 2.2k + 11 x 3.3k. GND of the ESP and of the SP-808 must be joined.
 
+Where to solder (SP-808EX main board 71676878, label seen on the user's unit): CN8 is a 16-way flat cable socket, Molex 52030-1610, at the left edge under the MIDI plug.
+The LCD lines pass 100 ohm class series parts right next to it: RA2 = DB7-DB4 (pins 1-4), RA3 = DB3-DB0, RA4 = RD, WR, CS (pins 1-3), R30 = RESET. D/I (CN8 pin 4) has none.
+Take the signals at CN8's own pins on the back of the board if they come through, otherwise at the CN8 side of RA2-RA4. Check each point against CN8 with a meter.
+
 ## Screen
 
 | screen | SCK | SDI (MOSI) | RESET | DC/RS | CS | LED | VCC | GND |
