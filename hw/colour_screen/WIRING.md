@@ -67,3 +67,23 @@ LED is the minus side of the backlight: to GND = on (the seller says so). GPIO 1
 3. Press BOOT: next colour theme.
 
 SCSI is no way in here: the SCSI chip sits on the SP808-OP1 option board, not on the main board. CN6 (50 pins) is the 5 V CPU bus to that board.
+
+## Audio tap: the option-slot outputs over USB or Wi-Fi (second ESP32-S3)
+
+From the schematics and the OS code, not yet measured on a unit.
+
+| CN6 pin | Signal | ESP pin |
+|---|---|---|
+| 41 | EBCK, bit clock | 4 |
+| 39 | ELRCK, sample clock, high = left | 5 |
+| 45 | EDA0, pair A | 6 |
+| 46 | EDA1, pair B | 7 |
+| 44 | GND | GND |
+| 47 | EDA2, pair C | not read yet |
+
+- 5 V lines: 2.2k from each line to the ESP pin, 3.3k from that pin to GND, as on the LCD lines.
+- The clocks also run the main converter IC23, so they should be there without an option board.
+- PF1 (CN6 50) releases the option board's converters. The OS sets it at start-up (0x1008EE), no board check seen there.
+- Data: 20 bit, right justified (the OP1 board's AK4324 straps, DIF = 001).
+- Firmware: `firmware/audio_tap`. PC side: `audio_rec.py`, writes one stereo WAV per pair.
+- Still open: what the DSP puts on A / B / C, and whether the Direct Out setting has to be on.
