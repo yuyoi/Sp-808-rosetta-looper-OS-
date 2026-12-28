@@ -37,7 +37,7 @@ def esp(d, x, y, w, step, used, name):
 
 
 def screen_pic():
-    im, d = canvas(1500, 1640, '2. Screen to ESP 1', 'Two 10-wire ribbons. Red X = leave empty.')
+    im, d = canvas(1500, 1640, '2. Screen to ESP 1', 'Header C has the same order as the screen. Red X = leave empty. ESP drawn antenna up.')
     step = 50; ex, ey, ew = 560, 250, 380
     L = [('GND', 'black', 21), ('3V3', 'red', 0), ('CS', 'orange', 14), ('RS', 'yellow', 15), ('WR', 'green', 16), ('RD', 'blue', 17), ('RST', 'violet', 18), ('LED', 'grey', 21)]
     R = [('DB0', 'brown', 5), ('DB1', 'red', 6), ('DB2', 'orange', 7), ('DB3', 'yellow', 8), ('DB4', 'green', 9), ('DB5', 'blue', 15), ('DB6', 'violet', 16), ('DB7', 'grey', 3)]
@@ -67,13 +67,13 @@ def resistor(d, a, b, text):
 
 
 def audio_pic():
-    im, d = canvas(1500, 1750, '3. Grey cable to ESP 2 (audio)', 'Red X = leave empty. ESP 2 gets power from USB only for this test.')
+    im, d = canvas(1500, 1750, '3. Grey cable to ESP 2 (audio)', 'Red X = leave empty. Power from USB only. ESP drawn antenna up.')
     step = 50; ex, ey, ew = 1080, 560, 360
     sig = [('39', 'sample clock', 'green', 4), ('41', 'bit clock', 'yellow', 3), ('45', 'audio A', 'blue', 5), ('46', 'audio B', 'violet', 6)]
     p = esp(d, ex, ey, ew, step, {('L', s[3]) for s in sig} | {('L', 21)}, 'ESP 2|AUDIO +|WI-FI')
-    # header, seen from above, red wire end on the left
+    # header, parts side up, red wire end on the left (as in picture 1)
     hx, hy, g = 60, 250, 62; col = [1, 3, 5] + [None] + list(range(39, 50, 2)); at = {}
-    d.text((60, 175), '50-pin header on the perfboard, seen from above', font=F(34), fill='#111')
+    d.text((60, 175), '50-pin header, parts side up (as in picture 1)', font=F(34), fill='#111')
     d.rounded_rectangle((hx, hy, hx + 60 + len(col) * g * 1.27, hy + 170), 12, fill='#22262c'); d.rectangle((hx - 14, hy, hx + 4, hy + 170), fill='#e02020')
     for i, o in enumerate(col):
         x = hx + 60 + i * g * 1.27
@@ -83,7 +83,7 @@ def audio_pic():
             if on: cc = {39: 'green', 41: 'yellow', 44: 'black', 45: 'blue', 46: 'violet'}[n]; d.ellipse((x - 33, y - 33, x + 33, y + 33), fill=C[cc], outline='white', width=4)
             d.text((x, y), str(n), font=F(32 if on else 24), fill=('#111' if n == 41 else 'white') if on else '#8b9098', anchor='mm')
             if not on: d.line((x - 18, y - 18, x + 18, y + 18), fill='#ff4040', width=3)
-    for i, t in enumerate(('RED edge of the grey cable', 'goes at the pin 1 and 2 end', '(the red bar, left)')): d.text((950, 270 + i * 44), t, font=F(32), fill='#c01818')
+    for i, t in enumerate(('RED edge of the grey cable', 'goes at the pin 1 and 2 end', '(the red bar)')): d.text((950, 270 + i * 44), t, font=F(32), fill='#c01818')
     # one lane per signal: 2.2k in line, 3.3k down to ground
     rail = 1690 - 60; rows = {'41': 620, '39': 815, '45': 1010, '46': 1205}
     d.line((330, rail, 940, rail), fill=C['black'], width=14)
@@ -104,29 +104,46 @@ def audio_pic():
 
 
 def board_pic():
-    im, d = canvas(1500, 1210, '1. Your perfboard, 55 x 37 holes', 'Seen from the side with the letters. Same way round as your photo.')
-    s = 25; x0, y0 = 95, 235; X = lambda c: x0 + (c - 1) * s; Y = lambda r: y0 + r * s; names = [chr(65 + i) for i in range(26)] + [chr(65 + i) for i in range(11)]
-    d.rounded_rectangle((25, 170, 1480, Y(36) + 40), 10, fill='#0f7d68')
-    for c in range(1, 56):
-        for r in range(37): d.ellipse((X(c) - 4, Y(r) - 4, X(c) + 4, Y(r) + 4), fill='#0a4c40')
-        if c == 1 or c % 5 == 0: d.text((X(c), 198), str(c), font=F(22), fill='white', anchor='mm')
-    for r in range(37): d.text((55, Y(r)), names[r], font=F(18), fill='white', anchor='mm')
-    for r, t, u in ((2, 'ESP 1  SCREEN', 'colour screen + old LCD lines'), (20, 'ESP 2  AUDIO + WI-FI', 'grey cable')):
-        d.rounded_rectangle((X(3), Y(r) - 22, X(27), Y(r + 9) + 22), 12, fill='#22262c')
-        for k in (0, 9):
-            for c in range(4, 26): d.rectangle((X(c) - 8, Y(r + k) - 8, X(c) + 8, Y(r + k) + 8), fill='#e8c34a')
-        d.rounded_rectangle((X(2) - 8, Y(r + 3), X(4), Y(r + 6)), 6, fill='#cfd3d8'); d.text((X(3) - 6, Y(r + 4.5)), 'USB', font=F(22), fill='#111', anchor='mm')
-        d.text((X(15), Y(r + 3.6)), t, font=F(38), fill='white', anchor='mm'); d.text((X(15), Y(r + 5.6)), u, font=F(26, False), fill='white', anchor='mm')
-    for r in (2, 20):
-        d.text((X(4) - 6, Y(r + 1.2)), 'GND', font=F(22), fill='#ffd76a', anchor='lm'); d.text((X(25) + 8, Y(r + 1.2)), '3V3', font=F(22), fill='#ffd76a', anchor='rm'); d.text((X(14.5), Y(r + 1.2)), 'side with 4, 5, 6, 7', font=F(22, False), fill='#ffd76a', anchor='mm')
-    d.rounded_rectangle((X(51), Y(5), X(54), Y(31)), 8, fill='#22262c'); d.rectangle((X(51), Y(5) - 14, X(54), Y(5) + 4), fill='#e02020')
+    """His layout (photo 2026-12-28): parts side up, number 55 at the top, USB up, grey cable in from below with the red wire on the left."""
+    im, d = canvas(1500, 1790, '1. Your perfboard, as in your photo', 'Parts side up. Numbers go up, letters go right.')
+    s = 27; x0, y0 = 95, 215; X = lambda c: x0 + c * s; Y = lambda n: y0 + (55 - n) * s; names = [chr(65 + i) for i in range(26)] + [chr(65 + i) for i in range(11)]
+    d.rounded_rectangle((25, 175, X(36) + 40, Y(1) + 70), 10, fill='#0f7d68')
+    for c in range(37):
+        for n in range(1, 56): d.ellipse((X(c) - 4, Y(n) - 4, X(c) + 4, Y(n) + 4), fill='#0a4c40')
+        d.text((X(c), Y(1) + 42), names[c], font=F(20), fill='white', anchor='mm')
+    for n in range(1, 56):
+        if n == 1 or n % 5 == 0: d.text((57, Y(n)), str(n), font=F(22), fill='white', anchor='mm')
+
+    def tag(x, y, n):
+        d.ellipse((x - 27, y - 27, x + 27, y + 27), fill='#ffffff', outline='#111', width=4); d.text((x, y - 1), n, font=F(34), fill='#111', anchor='mm')
+    for c0, t in ((4, ('ESP 1', 'SCREEN')), (22, ('ESP 2', 'AUDIO +', 'WI-FI'))):
+        cx = X(c0 + 5); d.rectangle((cx - 95, Y(24) - 10, cx + 95, Y(22) + 6), fill='#4a4f56'); d.text((cx, Y(23) + 4), 'antenna', font=F(24), fill='white', anchor='mm')
+        d.rounded_rectangle((X(c0) - 16, Y(46) - 22, X(c0 + 10) + 16, Y(25) + 22), 10, fill='#22262c')
+        for u in (-50, 50): d.rounded_rectangle((cx + u - 40, Y(46) - 32, cx + u + 40, Y(44)), 8, fill='#cfd3d8'); d.text((cx + u, Y(45) - 4), 'USB', font=F(24), fill='#111', anchor='mm')
+        for k in (0, 10):
+            for n in range(25, 47): d.rectangle((X(c0 + k) - 9, Y(n) - 9, X(c0 + k) + 9, Y(n) + 9), fill='#e8c34a')
+        for k, l in enumerate(t): d.text((cx, Y(39) + k * 46), l, font=F(38), fill='white', anchor='mm')
+        for n, l in ((46, 'GND'), (28, '4'), (29, '5'), (30, '6'), (31, '7'), (25, '3V3')): d.text((X(c0 + 10) + 22, Y(n)), l, font=F(22), fill='#ffe9a8', anchor='lm')
+        tag(cx, Y(33), 'B')
     pins = {39: 'green', 41: 'yellow', 44: 'black', 45: 'blue', 46: 'violet'}
+    d.rounded_rectangle((X(6) - 22, Y(5) - 22, X(30) + 22, Y(4) + 22), 8, fill='#22262c'); d.rectangle((X(6) - 34, Y(5) - 22, X(6) - 18, Y(4) + 22), fill='#e02020')
     for n in range(1, 51):
-        c, r = (52 if n % 2 else 53), 6 + (n - 1) // 2; q = C[pins[n]] if n in pins else '#e8c34a'
-        d.ellipse((X(c) - 10, Y(r) - 10, X(c) + 10, Y(r) + 10), fill=q, outline='white', width=2 if n in pins else 0)
-    d.text((X(50) - 8, Y(4.6)), 'red wire end, pin 1', font=F(28), fill='#ffd0d0', anchor='rm'); d.text((X(50) - 8, Y(8)), '50-pin header', font=F(30), fill='white', anchor='rm'); d.text((X(50) - 8, Y(9.6)), 'for the grey cable', font=F(26, False), fill='white', anchor='rm')
-    d.rounded_rectangle((X(30), Y(21), X(46), Y(29)), 12, outline='white', width=4); d.text((X(38), Y(24)), '8 resistors', font=F(34), fill='white', anchor='mm'); d.text((X(38), Y(26)), 'for the audio lines', font=F(26, False), fill='white', anchor='mm')
-    d.rounded_rectangle((X(29), Y(11), X(48), Y(18.5)), 12, outline='#9fd8cb', width=3); d.text((X(38.5), Y(14)), 'keep free for later:', font=F(28), fill='#c9efe6', anchor='mm'); d.text((X(38.5), Y(15.8)), 'LCD resistors, file transfer chips', font=F(24, False), fill='#c9efe6', anchor='mm')
+        c, h = 6 + (n - 1) // 2, (4 if n % 2 else 5); q = C[pins[n]] if n in pins else '#e8c34a'
+        d.ellipse((X(c) - 10, Y(h) - 10, X(c) + 10, Y(h) + 10), fill=q, outline='white', width=2 if n in pins else 0)
+    tag(X(3), Y(4.5), 'A'); d.text((X(5), Y(6.5)), 'RED wire end, pin 1', font=F(26), fill='#ffd0d0', anchor='lm'); d.text((X(18), Y(2.6)), 'holes G4-G5 to E4-E5 (second E)', font=F(24), fill='white', anchor='mm')
+    d.rounded_rectangle((X(20), Y(18), X(35), Y(8)), 12, outline='white', width=4)
+    for k, t in enumerate(('8 resistors', 'for the audio lines')): d.text((X(27.5), Y(13.6) + k * 46), t, font=F(34 if k == 0 else 26, k == 0), fill='white', anchor='mm')
+    d.rounded_rectangle((X(1) - 18, Y(18) - 18, X(16) + 18, Y(18) + 18), 8, fill='#22262c')
+    for c in range(1, 17): d.ellipse((X(c) - 10, Y(18) - 10, X(c) + 10, Y(18) + 10), fill='#e8c34a')
+    d.text((X(1) - 12, Y(19.4)), 'GND', font=F(22), fill='white', anchor='lm'); d.text((X(16) + 12, Y(19.4)), 'DB7', font=F(22), fill='white', anchor='rm'); tag(X(18), Y(18), 'C')
+    d.rounded_rectangle((X(1), Y(15.5), X(17), Y(8)), 12, outline='#9fd8cb', width=3); d.rounded_rectangle((X(1), Y(54.5), X(35), Y(49.5)), 12, outline='#9fd8cb', width=3)
+    for k, t in enumerate(('keep free:', 'old LCD resistors')): d.text((X(9), Y(12.7) + k * 40), t, font=F(27 - k, k == 0), fill='#c9efe6', anchor='mm')
+    d.text((X(18), Y(52)), 'keep free: file transfer chips', font=F(27), fill='#c9efe6', anchor='mm')
+    lx = X(36) + 65
+    for k, (n, a) in enumerate((('A', ('Grey cable', '2 x 25', 'MALE pins')), ('B', ('Each ESP', '2 x (1 x 22)', 'FEMALE', '4 strips in all')), ('C', ('Screen', '1 x 16', 'MALE pins', 'same order as', 'the screen')))):
+        y = 260 + k * 330; tag(lx + 28, y, n)
+        for m, t in enumerate(a): d.text((lx + 72, y + m * 44), t, font=F(34 if m < 3 else 28, m < 3), fill='#111', anchor='lm')
+    for m, t in enumerate(('ESP pin rows:', '10 holes apart', 'ESP 1: E and O', 'ESP 2: W and G', '(second G)', 'numbers 25 to 46')): d.text((lx + 2, 1270 + m * 42), t, font=F(30, m == 0), fill='#111', anchor='lm')
     im.save(f'{OUT}/wiring_1_board.png')
 
 
