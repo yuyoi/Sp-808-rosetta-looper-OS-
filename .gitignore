@@ -37,3 +37,4 @@ hw/colour_screen/firmware/screen30_probe/build/
 hw/colour_screen/firmware/build_audio/
 hw/colour_screen/firmware/**/secrets.h
 __pycache__/
+hw/colour_screen/firmware/audio_tap/build/

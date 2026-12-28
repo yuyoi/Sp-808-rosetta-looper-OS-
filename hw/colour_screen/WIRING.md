@@ -87,3 +87,5 @@ From the schematics and the OS code, not yet measured on a unit.
 - Data: 20 bit, right justified (the OP1 board's AK4324 straps, DIF = 001).
 - Firmware: `firmware/audio_tap`. PC side: `audio_rec.py`, writes one stereo WAV per pair.
 - Still open: what the DSP puts on A / B / C, and whether the Direct Out setting has to be on.
+
+Pictures: `wiring_1_board.png`, `wiring_2_screen.png`, `wiring_3_audio.png` (drawn by `wiring.py`). Two ESPs on one 10x15 cm perfboard.
