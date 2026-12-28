@@ -104,7 +104,7 @@ def audio_pic():
 
 
 def board_pic():
-    """His layout (photo 2026-12-28): parts side up, number 55 at the top, USB up, grey cable in from below with the red wire on the left."""
+    """The layout: parts side up, number 55 at the top, USB up, grey cable in from below with the red wire on the left."""
     im, d = canvas(1500, 1790, '1. Your perfboard, as in your photo', 'Parts side up. Numbers go up, letters go right.')
     s = 27; x0, y0 = 95, 215; X = lambda c: x0 + c * s; Y = lambda n: y0 + (55 - n) * s; names = [chr(65 + i) for i in range(26)] + [chr(65 + i) for i in range(11)]
     d.rounded_rectangle((25, 175, X(36) + 40, Y(1) + 70), 10, fill='#0f7d68')
