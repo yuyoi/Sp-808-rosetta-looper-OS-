@@ -1345,6 +1345,13 @@ Repeat structure, found by comparing opcode bytes:
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
+### OS update without the card, over Wi-Fi or MIDI (2026-12-29, yuyoi's idea; the format is done, the receiver in the OS is NOT built yet)
+- `tools/wu_pack.py` = format, packer and a reference receiver in one file, `--test old.PRG new.PRG` checks it. Only what changed is sent: v2.15 -> v2.16 = 55 frames, 12 KB;
+  v2.14 -> v2.16 = 83 frames, 18.5 KB. Frames are at most 231 bytes: the boot ROM's MIDI queue holds 256.
+- The new image is built at 0x440000 (sample RAM) from the running flash + the blocks, then its CRC-32 is checked. Nothing goes to flash before that. YES is pressed on the unit.
+- An older SP808.PRG on the card does no harm: the start-up check (0x14865C) asks only if the card's version (0x426CBC) is higher than the running one (0x426CB4), or with HOLD.
+- Still a risk, as with a card update: a power cut WHILE the flash is written. The way back is the boot ROM's MIDI update.
+
 ### v2.16 (2026-12-29): the disk after an update, second try (emulator only)
 - **Cause, likely but not proven:** the updater's eject (0x1486BE -> ROM 0x1228: allow removal, START STOP UNIT eject), then flash and restart. The ZuluIDE stays "ready" with
   that command's registers and answers no bus reset (see v2.14, "ran its full minute"). After a power-off its signature is there at once (00, 01 01 14 EB).
