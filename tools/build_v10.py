@@ -4319,10 +4319,11 @@ def build():
     a.label('lp_clock')                                         # LPHASE += elapsed ms * 441 / 160, mod LLEN
     a.btst_abs(0, LRUN); a.bne('lc_run'); a.rts()
     a.label('lc_run')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LCLK_LAST, 1); a.mov_l_to_abs(0, LCLK_LAST)
+    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LCLK_LAST, 1)
     a.sub_l(1, 0)
-    a.cmp_l_imm(20000, 0); a.bcs('lc_dt'); a.mov_l_imm(20000, 0)
+    a.cmp_l_imm(20000, 0); a.bcs('lc_dt'); a.mov_l_imm(20000, 0)    # long away on a stock screen: in steps (v2.12, the rest was lost)
     a.label('lc_dt')
+    a.add_l_rr(0, 1); a.mov_l_to_abs(1, LCLK_LAST)
     a.mov_w_imm(441, 1); a.mulxu_w(1, 0)
     a.mov_w_from_abs(LACC, 1); a.extu_l(1); a.add_l_rr(1, 0)
     a.mov_w_imm(160, 1); a.divxu_w(1, 0); a.mov_w_rr(8, 1); a.mov_w_to_abs(1, LACC)
@@ -4331,7 +4332,9 @@ def build():
     a.label('lc_wrap')
     a.cmp_l_rr(0, 1); a.bcs('lc_done'); a.sub_l(0, 1); a.bra('lc_wrap')
     a.label('lc_done')
-    a.mov_l_to_abs(1, LPHASE); a.rts()
+    a.mov_l_to_abs(1, LPHASE)
+    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LCLK_LAST, 1); a.sub_l(1, 0); a.bne16('lc_run')
+    a.rts()
 
     # start pending layers: layer 1 starts the clock; layer n starts when the clock reaches its phase
     a.label('lp_sched')

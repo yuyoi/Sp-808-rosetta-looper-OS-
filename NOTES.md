@@ -1333,9 +1333,14 @@ Repeat structure, found by comparing opcode bytes:
   (0x135B10) reads the same byte 0x43B629. No pinning of voices to mixer groups is needed (the older plan).
   `lp_levels` runs at the end of every `lp_sched` and writes only on a change. A voice is left alone when its owner
   (0x43B631) is not our pad, or when its callback is not 0x14F432 (Roland's click-free stop is fading it).
-- A voice start sets the multiplier back to 0x80 (0x14F3F4), so it is set again right after each loop start.
+- A voice start sets the multiplier back to 0x80 (0x14F3F4), so it is set again right after each PLAY (the pads loop by
+  themselves, a loop is started only once). Clock, mutes and faders work only on screen 5 and the looper's take screen;
+  on stock screens the loops play on with the last levels.
 - A fader counts only after it moved more than 3 of 127 since the loop was made, so a new loop always starts at full level.
 - RAM (loop lane): 0x43D025 mute bits, 0x43D026-29 fader at the start, 0x43D02A "fader moved" bits.
 - Tests: `tools/test_loop_keys.py`. The level path also ran in Roland's own code from a memory snapshot, with a voice set
   up by hand: mute -> mixer level 0, unmute -> 99, fader 30 -> 23, fader 0 -> 0.
-- **To check on a unit:** a blip when a muted loop starts again, clicks on mute, and the direction of the faders.
+- **Loop clock fix:** `lp_clock` clamps a step to 20 s (16-bit divide) and threw the rest away, so after a longer stay on a
+  stock screen the position was wrong and the next overdub would land off. Now it takes as many steps as it needs. In v2.11
+  and older too.
+- **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
