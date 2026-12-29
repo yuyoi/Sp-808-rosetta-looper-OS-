@@ -87,7 +87,7 @@ Part of the Rosetta family, after [Rosetta ROM](https://github.com/yuyoi/Rompler
 | KEYS: 8 + 4 voices, MIDI keyboard, velocity, S-EDIT filter / attack / release / reverse / loop, PAD BANK (v1.72) | works on hardware |
 | DDS-DSP: saw / pulse + PW / triangle / detuned unison per voice, layered with the sample (v1.81) | works on hardware |
 | SD / CF cards, up to four 1 GB partitions (v2.09-v2.11) | works on hardware |
-| looper: pad layers, overdub, undo / clear on PAD SAMPLING | first layer works on hardware; an overdub ends by itself since v2.01, emulator-tested |
+| looper: pad layers, overdub, PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, undo, clear | first layer works on hardware; an overdub ends by itself since v2.01 and the new keys (v2.12) are emulator-tested |
 | DDS-DSP tabs LA / ENV, Classic Mac menus, looper stopgap keys (v1.9) | emulator-tested, not on hw yet |
 | ROUTING (Roland's mixer + FX location, presets), LAB (live ADC bars, buttons, LED show), MFX (3 FX insert slots, engine, controls), held keys on the pad LEDs (v1.91) | emulator-tested; menus, LAB BUTTONS / LED SHOW / LCD ICONS / PAD VU and MFX slot select work on hardware (v1.96) |
 | MFX effects per slot: FILTER / DRIVE + CRUSH / DELAY / MOD (v1.97) | slot 1 FILTER / DELAY / MOD **work on hardware**; slots 2 / 3 were silent, fixed in v2.01, emulator-tested |
@@ -285,7 +285,7 @@ Last of October:
 - [x] 7-segment line: "ROSETTA OS", version, MB left - v0.8.
 - [ ] Assignable record button (sampling and looper).
 - [x] Looper v1 (v0.9/v0.9b, hw test pending): pad layers, overdub + undo/clear, all on PAD SAMPLING (footswitch).
-- [ ] Looper next: MIDI control, the footswitch jack (ADC ch 11), tempo/click, save loops to disk.
+- [ ] Looper next: see [ROADMAP.md](ROADMAP.md).
 - [x] Keyboard mode (v1.0-v1.72, works on hw): 8 + 4 voices, MIDI keyboard, velocity, S-EDIT filter / attack /
   release / reverse / loop / THRU, PAD BANK.
 - [ ] Keyboard next: resample the keys' output, stock FX back after KEYS, longer samples, MIDI channel setting.

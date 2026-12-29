@@ -1322,3 +1322,20 @@ Repeat structure, found by comparing opcode bytes:
 1. Load raw.bin at 0x100000 in Ghidra/IDA as H8S/2xxx (big-endian).
 2. Find string xrefs → menu/UI code → map the button, LCD and MIDI handlers.
 3. Solve the checksum, then a harmless test mod (e.g. a boot string) to flash over MIDI.
+
+### v2.12 (1212, 2026-12-29): looper keys and loop levels (emulator only, not on a unit yet)
+- **LOOP page keys** (hooks g3 = group 3 transport, g6 = group 6 STATUS): PLAY 0x31 = all loops from the top, also while
+  playing; STOP 0x32 = stop all (on other Rosetta pages too, stock gets the key as well), in a take = cancel + stop;
+  STATUS A-D 0x60-0x63 = mute loop 1-4; PAD SAMPLING when stopped = start all + record the next loop; EXIT = home, the
+  loops keep playing. LEFT = undo, DOWN = clear when stopped (as before).
+- **Loop level = Roland's per-voice multiplier** 0x43B6C4 + voice (0x80 = full), recomputed by 0x14F56E and pushed with
+  0x135882(voice, strip @0x43B649 + voice, e0 = 0x1000). It scales the pad's own level and fader 5, and the effect send
+  (0x135B10) reads the same byte 0x43B629. No pinning of voices to mixer groups is needed (the older plan).
+  `lp_levels` runs at the end of every `lp_sched` and writes only on a change. A voice is left alone when its owner
+  (0x43B631) is not our pad, or when its callback is not 0x14F432 (Roland's click-free stop is fading it).
+- A voice start sets the multiplier back to 0x80 (0x14F3F4), so it is set again right after each loop start.
+- A fader counts only after it moved more than 3 of 127 since the loop was made, so a new loop always starts at full level.
+- RAM (loop lane): 0x43D025 mute bits, 0x43D026-29 fader at the start, 0x43D02A "fader moved" bits.
+- Tests: `tools/test_loop_keys.py`. The level path also ran in Roland's own code from a memory snapshot, with a voice set
+  up by hand: mute -> mixer level 0, unmute -> 99, fader 30 -> 23, fader 0 -> 0.
+- **To check on a unit:** a blip when a muted loop starts again, clicks on mute, and the direction of the faders.

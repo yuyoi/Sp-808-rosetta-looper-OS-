@@ -1,0 +1,43 @@
+# Rosetta for the SP-808: where it is going
+
+Goal (yuyoi): as complete as Rosetta on the Akai S2000, but built around what an SP-808 is good at: **looping, sampling and playing with effects.**
+
+One OS, two ways to use it. **Legacy** = the stock screen and buttons. **[Neo](https://github.com/yuyoi/sp-808-rosetta-neo)** = the same OS plus a colour touch screen and Wi-Fi.
+Every feature has to work with the stock buttons first. Neo then gives it a bigger, faster page.
+
+Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ ]` not built.
+
+## 1. A real looper
+- [x] Loop 1: record, close, play
+- [e] Overdub that ends by itself after one loop
+- [e] PLAY / STOP keys, STATUS A-D mute a loop while it keeps its place, EXIT goes home while the loops play (v2.12)
+- [ ] Loop 1 starts without a gap after the closing tap (needs timing on the unit)
+- [e] Faders A-D = levels of loops 1-4 (v2.12)
+- [ ] Redo after undo, replace one loop
+- [ ] Loops of 2x and 4x the length
+- [ ] Bounce: all loops + the input into one new loop
+- [ ] Count-in, tempo from the loop, loop length to whole bars
+- [ ] Each control assignable, footswitch included
+
+## 2. Effects as an instrument
+- [x] MFX slot 1: filter, delay, mod
+- [e] Three slots in a row, drive, chorus, flanger, phaser, vocoder, narrator
+- [ ] Hold a pad = effect on, let go = off
+- [ ] An effect printed into one loop while it records
+- [ ] Stock effects always come back after KEYS
+
+## 3. Sampling
+- [x] MPC page: record to a pad, 4 record modes
+- [x] KEYS: one sound over 16 pads and MIDI
+- [ ] Resample: what you hear goes to a pad
+- [ ] Chop a take over the pads
+
+## 4. Settings that stay
+- [ ] Rosetta settings kept after power-off
+
+## 5. Neo pages
+- [x] Live picture, pads over Wi-Fi, tracks A and B over Wi-Fi
+- [ ] Live values from the OS to the screen: tempo, loops, meters, mutes
+- [ ] Looper page: four big loops with position, mute and level
+- [ ] Effects page: XY pad
+- [ ] Samples in and out over Wi-Fi
