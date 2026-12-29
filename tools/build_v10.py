@@ -2273,7 +2273,7 @@ def build():
         a.label(on_); a.mov_w_imm(0x10 + p_, 0); a.jsr(LED_ON)
         a.label(nx_)
     a.rts()
-    # Roland's "Please Insert Zip Disk" screen checks the drive again and again, up to 5 s dead each time; we skip that screen, so
+    # Roland's "Please Insert Zip Disk" screen checks the drive again and again, dead for up to 16 resets (some 20 s) each time; we skip that screen, so
     # a drive that was not ready at power-on stayed lost until a power cycle. Here: read its registers only, now and then reset it,
     # and call Roland's check once it shows the signature of a drive that is there.
     a.label('disk_watch')

@@ -1348,12 +1348,20 @@ Repeat structure, found by comparing opcode bytes:
 ### v2.14 (2026-12-29): a disk that comes up late is found without a power cycle
 - **Seen on hardware (2 of 2 updates, Zip-type ZuluIDE):** after the OS's own restart at the end of an update there is no disk. Read
   with no pad touched: 0x40F446 = 0, 0x401000 = 0, 0x401001 (drive present) = 0, 0x40101E = 0, and 1 about 5 s later. That 1 with
-  present = 0 means the boot ROM's detection (0xF30: 16 resets, about 5 s in all) never saw the signature of a drive.
+  present = 0 comes from the boot ROM's detection (0xF30: 16 resets, one look each): it did not see the signature of a drive.
 - For comparison, a cold start of the same v2.13 (times from the screen board's power-on): 4.5 s present 0, error 0; 10.0 s present 1;
   12.8 s volume 0x0C7E; 14.2 s bank loaded, pads lit. The error word stays 0 all the way.
 - **What the update does:** 0x1486BE sends an eject to the drive, 0x1486C2 flashes, then the ROM jumps to its reset entry (0x8DF6). The
   adapter keeps its power and its state. Its log also shows "STATUS stuck at busy for 16 seconds, resetting to zero" at other times.
-  Likely, NOT proven: it is busy for longer than the 5 s the detection waits. The eject or the reset could be the trigger.
+- **Corrected after the first run of v2.14 on the unit:** the detection does NOT take 5 s. One try = 3400 delay units (0x946C) with one look
+  80 ms or so after the reset; 16 tries come to roughly 15-25 s (calculated, not measured). The error word turns 1 at the first look
+  that finds BSY clear and no signature (0x1FA4), the tries go on after that. This fits Neo's log: error 1 at most 5.5 s after the first
+  reading, menu code (screen FF) about 20 s later; on a cold start that part takes about 1.4 s. So the start screens are not idle, the
+  ROM is resetting the drive all that time, and "the adapter is just busy for a few seconds" does not explain it.
+- Not explained: by its source (read 2026-12-29, tag v2024.08.20) the ZuluIDE writes the signature after every SRST, eject or not.
+  Needed: the registers themselves (0x60001C, 0x600004-0A) while the disk is missing.
+- **v2.14 on the unit, run 1: not proven.** Home menu for about 8-10 s, then power off by hand. The watch does its first drive reset at its
+  3rd look (6 s) and reads the result at the 4th (8 s).
 - **Why it stayed lost is ours:** Roland's "Please Insert Zip Disk" screen (0x14821A, event 6) runs the whole check again and again until a
   disk is there. Rosetta skips that screen since v1.99b, so nobody looked again.
 - **Fix, `disk_watch`** (from `keys_idle`): on the home menu, every 2 s for one minute, it reads the drive's registers (0x60001C, 0x600004-0A).

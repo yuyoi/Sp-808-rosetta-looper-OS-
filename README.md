@@ -5,7 +5,7 @@
 # SP-808 Rosetta Legacy OS
 
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
-SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.14** (December 2026): a disk that is not ready at power-on is found from the home menu, **tested in the emulator only so far**. v2.13 (KEYS no longer hangs without a disk) runs on a real SP-808; its new looper controls are not tried on one yet. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
+SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.14** (December 2026): a disk that is not ready at power-on is found from the home menu, **works in the emulator, not proven on hardware yet**. v2.13 (KEYS no longer hangs without a disk) runs on a real SP-808; its new looper controls are not tried on one yet. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
 
 **New**
 - **SD and CF cards work instead of the Zip drive**, on hardware. CF works with Roland's own OS too. How to: [CF cards](#cf-cards-no-zip-needed).
