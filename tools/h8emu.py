@@ -31,6 +31,7 @@ class Emu:
         self.steps = 0
         self.on_step = None                                  # f(emu) after every instruction (e.g. a clock)
         self.code_lo, self.code_hi = 0x16B000, 0x1C0000     # where we really execute (others need a stub)
+        self.native = []                                     # + these ranges of Roland's code (lo, hi)
 
     # ---------- memory ----------
     def rb(self, a):
@@ -109,10 +110,12 @@ class Emu:
             if self.on_step: self.on_step(self)
             if self.steps > limit: raise RuntimeError('step limit at %06X' % self.pc)
 
+    def runs(self, t): return self.code_lo <= t < self.code_hi or any(lo <= t < hi for lo, hi in self.native)
+
     def goto_sub(self, target, ret):
         if target in self.stubs:
             self.stubs[target](self); self.pc = ret
-        elif self.code_lo <= target < self.code_hi:
+        elif self.runs(target):
             self.push32(ret); self.pc = target
         else:
             raise RuntimeError('call to %06X (no stub) from %06X' % (target, self.pc))
@@ -254,7 +257,7 @@ class Emu:
         if b0 == 0x5A:
             t = (b1 << 16) | self.rw(pc + 2)
             if t in self.stubs: self.stubs[t](self); self.pc = self.pop32()
-            elif self.code_lo <= t < self.code_hi: self.pc = t
+            elif self.runs(t): self.pc = t
             else: raise RuntimeError('jmp %06X' % t)
             return
         if b0 == 0x59:

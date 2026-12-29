@@ -10,9 +10,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import h8emu, ui_gfx, gfxlib
 import importlib
 bm = importlib.import_module(os.environ.get('LOOPER_BUILD', 'build_v09b'))
+if not hasattr(bm, 'ticks'): bm.ticks = int              # (the old builds read the counter as ms)
 
 DOTS = 0x4018AA
 UNITS_PER_MS = 44.1 / 16
+WAVES, CHAIN = 0x4227B6, 0x411B7E       # Roland's wave table (8 B: flags, bit 15 = mono; first block ...) and block chain
 EMPTY = b'\xff\xff' + bytes(2) + b'\xff\xff' + bytes(2) + b'\xff\xff' + bytes(2) + b'\xff\xff' + bytes(18)
 
 
@@ -33,6 +35,9 @@ class Sim:
         for v, x in ((bm.PAD_PLAY_SET, 0), (bm.LOOP_SET, 0), (bm.AUTO_TRIM_SET, 1), (bm.TRIG_MODE, 3)): e.wb(v, x)
         self.handlers = {bm.SCREEN: labels['menu'], bm.SCR_RECORD: labels['w22'], bm.SCR_DONE: labels['w23']}
         s = e.stubs
+        self.blk, self.mono = 100, True
+        if hasattr(bm, 'POS2UNITS'): e.native += [(0x14D462, 0x14D65A), (0x1504DC, 0x15053E)]     # the position math is Roland's own
+        e.ww(0x403312, 1000); e.wb(0x4225B2, 1)              # VARI off, 44.1 kHz
         def note(what):
             return lambda e: self.log.append((round(self.t, 1), what, e.g16(0)))
         s[bm.PAD_NOTE_ON] = note('on'); s[bm.STOP_PAD] = note('stop')
@@ -60,7 +65,31 @@ class Sim:
         self.pending = e.g16(0); e.s16(0, 1)
     def clock(self, e):
         old = int(self.t); self.t += 1 / 2000
-        if int(self.t) != old: e.wl(bm.TICK_MS, int(self.t))
+        if int(self.t) != old: e.wl(bm.TICK_MS, bm.ticks(self.t))
+
+    def units_per_ms(self):                              # at the song's rate and VARI
+        return (44.1 if self.e.rb(0x4225B2) == 1 else 32) / 16 * self.e.rw(0x403312) / 1000
+    def new_wave(self, wave, units, start=0):            # a wave on scattered blocks -> packed (start, end), as Roland writes them
+        e, size = self.e, 12 if self.mono else 24; per = 0x8000 // size; n = max(1, -(-(start + units) // per))
+        blocks = [self.blk + 3 * i if i & 1 else self.blk + 3 * i + 1 for i in range(n)]; self.blk += 3 * n + 2
+        for b, nx in zip(blocks, blocks[1:] + [0xFFFF]): e.ww(CHAIN + 2 * b, nx)
+        e.ww(WAVES + 8 * wave, 0x8000 if self.mono else 0); e.ww(WAVES + 8 * wave + 2, blocks[0])
+        def pos(u, end):
+            b, o = divmod(u, per)
+            if end and u and not o: b, o = b - 1, per
+            return blocks[b] << 16 | o * size
+        return pos(start, 0), pos(start + units, 1)
+    def units(self, p):                                  # pad p: (start, end, loop point) in units, by the chain
+        s, en, lp, w = struct.unpack('>IIIH', bytes(self.pads[p][:14])); e = self.e
+        size = 12 if e.rw(WAVES + 8 * w) & 0x8000 else 24; per = 0x8000 // size
+        def u(x):
+            b, n = e.rw(WAVES + 8 * w + 2), 0
+            while b != x >> 16:
+                b, n = e.rw(CHAIN + 2 * b), n + per
+                assert b != 0xFFFF, 'position %08X is not in wave %d' % (x, w)
+            assert (x & 0xFFFF) % size == 0 and (x & 0xFFFF) <= per * size, 'odd position %08X' % x
+            return n + (x & 0xFFFF) // size
+        return u(s), u(en), u(lp)
 
     def pad_get(self, e):
         p = (e.g16(0) >> 8) & 15
@@ -87,8 +116,8 @@ class Sim:
         if e.g16(0) == 2:                                # write the take into SMP_PAD
             self.lock(1)
             if self.lost: return                         # still waiting for the signal: stock keeps nothing (0x13CBB4)
-            start = 5000 + 100000 * self.wave
-            ent = struct.pack('>IIIHBB', start, start + int(self.take_ms * UNITS_PER_MS), start, self.wave, 0x05, 100)
+            start, end = self.new_wave(self.wave, int(self.take_ms * self.units_per_ms()))
+            ent = struct.pack('>IIIHBB', start, end, start, self.wave, 0x05, 100)
             self.pads[e.rb(bm.SMP_PAD)] = bytearray(ent + bytes(16)); self.wave += 1
 
     # ---- screen engine ----
@@ -110,7 +139,7 @@ class Sim:
             self.commit()
             if self.stuck: self.e.wb(bm.SIG_STAT, 1)
             self.call(self.handlers[self.screen], 6)
-            self.t += 10; self.e.wl(bm.TICK_MS, int(self.t))
+            self.t += 10; self.e.wl(bm.TICK_MS, bm.ticks(self.t))
         self.commit()
     def key(self, code):
         self.e.ww(bm.KEY_EVENT, code)
@@ -136,7 +165,7 @@ def main(image_path, out):
     sim.run(2000); shots.append(('REC layer 1 (2 s)', sim.shot()))
     sim.tap(); print('tap 2    ', sim.state(), 'take %.0f ms' % sim.take_ms)
     sim.run(50)
-    s, en, lp, w, fl, lv = sim.entry(0)
+    s, en, lp = sim.units(0); w, fl, lv = sim.entry(0)[3:]
     llen, llen_ms = e.rl(bm.LLEN), e.rw(bm.LLEN_MS)
     print('layer 1   pad 1 len %d units = %d ms, loop pt %s, flags %02X | state %s, settings back %d %d %d'
           % (en - s, llen_ms, lp == s, fl, sim.state(), e.rb(bm.PAD_PLAY_SET), e.rb(bm.LOOP_SET), e.rb(bm.TRIG_MODE)))
@@ -146,7 +175,7 @@ def main(image_path, out):
     print('tap 3     DUB starts at phase %.0f ms (expected %.0f)' % (ph_ms, (sim.t - t0) % llen_ms))
     sim.run(1000); shots.append(('DUB layer 2', sim.shot()))
     sim.run(llen_ms + 400)
-    s2, en2 = sim.entry(1)[:2]
+    s2, en2 = sim.units(1)[:2]
     print('layer 2   len %d units (loop %d) | state %s, pending %02X' % (en2 - s2, llen, sim.state(), e.rb(bm.LPEND)))
     sim.run(llen_ms + 100)
     t2 = [t for t, what, p in sim.log if what == 'on' and p == 1]

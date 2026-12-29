@@ -50,7 +50,7 @@ def main(image_path, out):
     e.wl(bm.V_CB, bm.V_CB_NONE); e.wb(bm.V_OWNER, 0x15); sim.run(50); check(e.rb(bm.V_MULT) == 0, 'a voice that now plays another pad is left alone')
     e.wb(bm.V_OWNER, 0x10); e.wb(bm.ADC_TAB, 255); sim.run(50); check(e.rb(bm.V_MULT) == 0x80, 'and comes back when it is ours')
     u0, c0 = e.rl(bm.LPHASE), e.rl(bm.LCLK_LAST)            # the clock's own time stamp: position is right for that moment
-    sim.t += 65317; e.wl(bm.TICK_MS, int(sim.t)); sim.run(20); c1, U = e.rl(bm.LCLK_LAST), e.rl(bm.LLEN)
+    sim.t += 65317; e.wl(bm.TICK_MS, bm.ticks(sim.t)); sim.run(20); c1, U = e.rl(bm.LCLK_LAST), e.rl(bm.LLEN)
     d = (e.rl(bm.LPHASE) - u0 - (c1 - c0) * test_v09.UNITS_PER_MS) % U; d = min(d, U - d) / test_v09.UNITS_PER_MS
     check(d < 2 and int(sim.t) - c1 < 60, '65 s on a stock screen: the position is right again (%.1f ms off)' % d)
     t = sim.t; press(bm.K_STATUS + 2); check(not stops(t, 2) and e.rb(bm.LMUTE) == 0, 'STATUS C without a loop 3: nothing')

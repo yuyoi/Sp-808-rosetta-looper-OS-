@@ -59,8 +59,8 @@ class KeysSim(test_v09.Sim):
         s[bm.LED_ON], s[bm.LED_OFF] = led(1), led(0)
         for p in range(16): self.pads[p] = bytearray(test_v09.EMPTY)
         import struct
-        start = 100000; n_units = int(0.6 * FS / 16)         # pad 3 holds a 0.6 s sample
-        self.pads[2] = bytearray(struct.pack('>IIIHBB', start, start + n_units, start, 7, 0x05, 100) + bytes(16))
+        start, end = self.new_wave(7, int(0.6 * FS / 16))    # pad 3 holds a 0.6 s sample
+        self.pads[2] = bytearray(struct.pack('>IIIHBB', start, end, start, 7, 0x05, 100) + bytes(16))
 
     # ---- DSP host port stubs ----
     def dsp_load(self, e):
@@ -109,7 +109,7 @@ class KeysSim(test_v09.Sim):
             self.commit()
             self.call(self.handlers[self.screen], 6)
             self.dsp_ms()
-            self.t += 1; self.e.wl(bm.TICK_MS, int(self.t))
+            self.t += 1; self.e.wl(bm.TICK_MS, bm.ticks(self.t))
         self.commit()
     def key(self, code):                                     # dispatch like the OS: key groups, then the screen
         e = self.e; e.ww(bm.KEY_EVENT, code); base = code & 0xFF
@@ -215,7 +215,7 @@ def main(image_path, out):
     sim.pad(4); sim.pad(4, False); sim.run(50); print('hit empty pad 5 ->', sim.kstate())
     import struct
     other = {p: bytearray(test_v09.EMPTY) for p in range(16)}
-    other[5] = bytearray(struct.pack('>IIIHBB', 100000, 100000 + int(0.4 * FS / 16), 100000, 9, 0x05, 100) + bytes(16))
+    s9, e9 = sim.new_wave(9, int(0.4 * FS / 16)); other[5] = bytearray(struct.pack('>IIIHBB', s9, e9, s9, 9, 0x05, 100) + bytes(16))
     sim.banks[4] = other                                      # bank 5, pad 6 holds a 0.4 s sample
     for _ in range(4): sim.key(bm.K_RIGHT)
     sim.run(5); print('dial x4 -> bank', e.rb(bm.KBANK) + 1, '(machine still on', e.rb(bm.CUR_BANK) + 1, ')')

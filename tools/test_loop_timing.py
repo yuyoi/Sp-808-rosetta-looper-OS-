@@ -13,7 +13,7 @@ import h8emu
 
 _goto = h8emu.Emu.goto_sub
 def _goto_sub(self, target, ret):                               # unknown stock call: no-op returning 0
-    if target in self.stubs or self.code_lo <= target < self.code_hi: return _goto(self, target, ret)
+    if target in self.stubs or self.runs(target): return _goto(self, target, ret)
     self.s16(0, 0); self.pc = ret
 h8emu.Emu.goto_sub = _goto_sub
 

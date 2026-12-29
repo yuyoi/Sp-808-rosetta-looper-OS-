@@ -910,8 +910,8 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
 - **Behaviour and engine:** see the docstring of tools/build_v09.py. Emulator session test:
   `python -I tools/test_v09.py build_v09/sp808_v09.bin art/v09_emu.png` (fakes the screen engine, the pad
   table and the stock 0x22/0x23 handlers; checks trim, start phases, double tap, hold, clear).
-- **Pad entry (32 bytes):** +0 start, +4 end, +8 loop point (longs, units of 16 samples = one compressed
-  block: 24 bytes stereo / 12 mono; disk address -> units 0x14D584), +12 wave (table 0x4227B6, 8 bytes per
+- **Pad entry (32 bytes):** +0 start, +4 end, +8 loop point (longs, PACKED DISK POSITIONS in RAM: 32 KB block << 16 |
+  byte offset, not units, see v2.15; position -> units 0x14D584, units -> position 0x14D498), +12 wave (table 0x4227B6, 8 bytes per
   wave: +0 flags (0x80 mono), +2 first block), +14 flags, +15 level, +16/+20 recorded start/end
   (0x13CC64 copies them at the end of a take). Only +0..+15 go to the voice (0x14EA28 -> 0x43B670 + 16 * ch).
 - **Flags +14:** bits 0-1 loop OFF / ON(S-E) / ON(L-E), bits 2-3 pad play GATE 0 / TRIG 4 / DRUM 8 (DRUM
@@ -925,8 +925,8 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
 - **Take:** 0x13CAEC arms/starts (0x14F0C6 record channel @0x4032D4), 0x13CB54 stops and finalizes the take
   entry 0x4277D8 (wave @0x4277E4); waiting/empty take: 0x122C1A frees the wave, 0x122642 empties the entry.
   0x137B5A(bank) at the stop reloads pads only if the bank changed.
-- **Timing:** 8-bit timer 1 at phi/64, TCORA 0xEE -> ~1 ms (0x40185E). Loop clock in 16-sample units:
-  ms * 441 / 160.
+- **Timing:** 8-bit timer 1 at phi/64, TCORA 0xEE -> one count per 0.7648 ms (0x40185E), NOT 1 ms, see v2.15. Loop clock in
+  16-sample units: ms * 441 / 160 at 44.1 kHz with VARI off.
 
 ## v0.8 (2026-10-13, WORKS on hw: "real awesome"): own record / take-done screens, 7-seg ticker
 - **User asked:** record/result screens in our graphics (big timer, live meter, waveform); the 7-segment
@@ -1344,6 +1344,31 @@ Repeat structure, found by comparing opcode bytes:
   stock screen the position was wrong and the next overdub would land off. Now it takes as many steps as it needs. In v2.11
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
+
+### v2.15 (2026-12-29): the loop length is right, and a millisecond is a millisecond
+Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %): 9 of 9 takes got a wrong length (2.5 s became 34 s,
+4 s and more became 60 s). Two separate faults, both ours, both in since v0.9:
+- **A pad's start / end / loop point in RAM are packed disk positions**: high word = 32 KB block number, low word = byte offset in it. We
+  subtracted them as if they were units. (On the disk, in the VS2 files, they ARE units.) Roland's converters, now used in both directions:
+  - 0x14D584 (r0 = wave, long on the stack = position) -> er0 = units from the start of the wave, 0xFFFFFFFF if it is not in it. Walks the
+    block chain at 0x411B7E (word per block, 0xFFFF = end). 2730 units per block mono (12 bytes each), 1365 stereo (24 bytes).
+  - 0x14D498 (r0 = 0 for a start / 1 for an end, e0 = wave, er1 = units, long on the stack = pointer to the result). An end exactly on a
+    block edge stays in the block before it.
+  - Check: end - start of three takes was 29831 / 81855 / 93939 -> 2485 / 4089 / 5096 units = 1.29 / 2.12 / 2.64 s; the last one was
+    heard repeating every 2.65 s.
+  - The old 60 s limit then wrote an end position that does not exist for takes over about 2.5 blocks. That may be the silent 6 s take.
+  - KEYS read the source pad's length the same wrong way: a source over one block recorded for too long (up to the full 1.48 s).
+- **The counter at 0x40185E counts every 0.7648 ms, not every 1 ms** (20 MHz / 64 / 239 = 1307.5 per second). Measured: the loop position
+  of a "60 s" loop took 45.88 s. So everything we timed ran 31 % fast: record time, looper clock, arp, LFO, envelopes, glide, KEYS
+  crossfades. All reads now go through `now_msN` (count * 50122 >> 16 = real ms). Roland's own code reads the raw counter as before.
+  The disk watch of v2.14 looked every 1.5 s for 46 s on the unit; it is 2 s and 60 s now.
+- **Song rate and VARI:** the looper clock and all length <-> ms conversions use the real sample rate: 44.1 or 32 kHz (0x4225B2) times the
+  word at 0x403312 (per mille, 1000 = VARI off; the one the clock routine 0x100630 uses). 0x43B326 holds the same number as a LONG.
+- **Why the tests missed it:** the fake pads held units too, and the fake clock was 1 ms. The looper sims now build real block chains, run
+  Roland's converters, and drive the counter at its real speed. New: `tools/test_loop_len.py`.
+- **Known limit:** change VARI while loops run and the loops and the clock both follow it, but only from the next pass of the main loop on.
+- **Not explained:** 1 of 9 closing taps did nothing. The looper changes state at once when a press reaches it and it did not, so that press
+  was lost before our code (it was sent over Wi-Fi and MIDI).
 
 ### v2.14 (2026-12-29): a disk that comes up late is found without a power cycle
 - **Seen on hardware (2 of 2 updates, Zip-type ZuluIDE):** after the OS's own restart at the end of an update there is no disk. Read

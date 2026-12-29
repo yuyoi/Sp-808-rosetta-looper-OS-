@@ -32,12 +32,12 @@ Engine:
 - Layers = up to 4 free pads of the current bank, recorded with the stock sampler forced to Pad Play TRIG
   (0x4277CB = 1), Loop ON(S-E) (0x4277CC = 1), no auto trim/divide (0x4277CD/CE), overdubs INSTANT
   (0x4277C9 = 0); the user's settings are restored after each take.
-- Pad entry (32 bytes, 0x4225B4 + 32 * pad): +0 start, +4 end, +8 loop point (longs, in 16-sample units:
-  Roland's compressed blocks, 24 bytes stereo / 12 mono per unit; 0x14D584), +12 wave, +14 flags
+- Pad entry (32 bytes, 0x4225B4 + 32 * pad): +0 start, +4 end, +8 loop point (longs, packed disk positions:
+  32 KB block << 16 | byte offset, 24 bytes stereo / 12 mono per 16-sample unit; 0x14D584 / 0x14D498), +12 wave, +14 flags
   (bits 0-1 loop OFF/S-E/L-E, bits 2-3 pad play GATE 0 / TRIG 4 / DRUM 8, bit 7 mono; table 0x166012),
   +15 level, +16/+20 the recorded start/end. 0x122642 empties an entry, 0x122C1A frees a wave.
 - Layer 1 sets the loop length LLEN (units). Every overdub is trimmed to exactly LLEN, so all layers loop
-  sample-locked. The loop clock is LPHASE in units, advanced from the 1 ms counter (ms * 441 / 160, the
+  sample-locked. The loop clock is LPHASE in units, advanced from the time in ms (now_ms) at the song's sample rate and VARI (the
   remainder carried). An overdub starts at once (phase S) and later starts playing when the clock passes S
   again (spin-wait on the 1 ms counter for the last <= 60 ms). Restart: layer 1 at phase 0, the others at S.
 - Pads keep playing while a looper take records: the stock "all pads off" (0x1371F4 @0x13C9D6) and the pad
@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1214, '2.14'              # 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1215, '2.15'              # 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -238,11 +238,18 @@ TAKE_ENTRY, TAKE_WAVE = 0x4277D8, 0x4277E4
 PATCH_VT, PATCH_OFF = (0x13C99E, 0x13CE62, 0x13CDFE), (0x13C9D6,)     # jsr 0x13704A / jsr 0x1371F4 sites
 MAX_LAYERS, DTAP_MS, HOLD_MS, DUB_MARGIN_MS = 4, 400, 1200, 150
 TRIG_WIN = 165                              # units (60 ms): spin-wait window for a layer start
-MIN_UNITS, MAX_UNITS = 276, 165375          # 100 ms .. 60 s
+# v2.15: a pad entry's start / end / loop point in RAM are packed disk positions (32 KB block << 16 | byte offset), not units
+POS2UNITS, UNITS2POS = 0x14D584, 0x14D498   # (r0 wave, stack: position) -> er0 units from the take's start, -1 = none / the way back
+SONG_44K, VARI_PM = 0x4225B2, 0x403312      # byte 1 = 44.1 kHz song, else 32; word: sample clock in per mille (1000 = VARI off)
+LRATE_44, LRATE_32 = (round(fs / 16000 * 8192) for fs in (44100, 32000))            # units per ms << 13
+MIN_MS, MAX_MS2 = 100, 30000                                                        # loop length: 100 ms .. 2 x 30 s
 LS_EMPTY, LS_REC1, LS_BUSY, LS_PLAY, LS_DUB, LS_STOP = range(6)
 PAD_NOTE_ON, BOOT_PAD = 0x13735E, 15        # note-on (r0 = pad 0-15, r1l = velocity); pad 16 = boot sound
 CODE_BASE = 0x16B000
-TICK_MS = 0x40185E                          # boot ROM 1 ms counter (32-bit)
+TICK_MS = 0x40185E                          # boot ROM counter (32-bit). NOT ms: timer 1 at 20 MHz / 64 / 239 = 1 per 0.7648 ms
+MS_TICK = 50122                             # (measured on the unit: 45.88 s where 60 were expected). now_msN = the time in real ms
+def ticks(ms): return -(-(int(ms) << 16) // MS_TICK)            # for the tests: the counter at which now_ms gives ms
+def tick_ms(t): return t * MS_TICK >> 16
 SEG_POS, SEG_PUT, SEG_MASK = 0x4003DC, 0x4003E4, 0x3C003C00   # 7-seg: set digit r0l / write er0 under mask er1
 SEG_DIGITS, SEG_PAGE_MS = 12, 2500          # the stock time counter digits 0-11
 LVL_L, LVL_R = 0x427838, 0x42783E           # input meter records, byte +0 = level 0-127
@@ -864,7 +871,7 @@ def build():
     set_byte(BOOTSND, 1)
     a.mov_w_imm(BOOT_PAD, 0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
     a.bsr16('pads_take'); set_byte(BLSTEP, 1)                                  # v1.94: a light sweep over the pads
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, BLT)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, BLT)
     a.label('id_dial')                            # VALUE dial: turn it into arrow keys
     a.mov_w_from_abs(ENC_DELTA, 0); a.beq16('done')
     a.mov_b_from_abs(PAGE, 'r1l')
@@ -1474,7 +1481,7 @@ def build():
         k_since(var); a.cmp_l_rr(2, 0); a.bcs16(skip)
         a.divxu_w(2, 0)                                                                # r0 = steps, e0 = remainder
         a.mov_w_rr(8, 1); a.extu_l(1); a.push_l(0)
-        a.mov_l_from_abs(TICK_MS, 0); a.sub_l(1, 0); a.mov_l_to_abs(0, var); a.pop_l(0)  # var = now - remainder
+        a.jsr('now_ms0'); a.sub_l(1, 0); a.mov_l_to_abs(0, var); a.pop_l(0)  # var = now - remainder
         a.cmp_w_imm(48, 0); a.bcs(skip + '_c1'); a.mov_w_imm(48, 0)
         a.label(skip + '_c1')
         if inc_table:
@@ -1511,9 +1518,9 @@ def build():
         a.jsr('own_coef')
     def wait_ms(ms):
         lp = uniq('wt')
-        a.mov_l_from_abs(TICK_MS, 1); a.add_l_imm(ms, 1)
-        a.label(lp); a.mov_l_from_abs(TICK_MS, 0); a.cmp_l_rr(1, 0); a.bcs(lp)
-    def k_since(var): a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(var, 1); a.sub_l(1, 0)
+        a.jsr('now_ms1'); a.add_l_imm(ms, 1)
+        a.label(lp); a.jsr('now_ms0'); a.cmp_l_rr(1, 0); a.bcs(lp)
+    def k_since(var): a.jsr('now_ms0'); a.mov_l_from_abs(var, 1); a.sub_l(1, 0)
     def on_keys_page(lbl_no):                  # branch to lbl_no unless the KEYS page is on screen
         a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_KEYS, 'r0l'); a.bne16(lbl_no)
         a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne16(lbl_no)
@@ -1691,9 +1698,8 @@ def build():
     a.label('kls_xf'); a.mov_w_to_abs(5, LP_XF)                                      # r5 = XF
     a.mov_w_rr(2, 0); a.sub_w_rr(5, 0); a.mov_w_to_abs(0, LP_FIRST)                  # first handoff at LE - XF
     a.mov_w_rr(3, 0); a.sub_w_rr(5, 0); a.mov_w_rr(0, 4)                             # r4 = S = LS - XF (ms)
-    a.extu_l(0); a.mov_w_imm(88, 1); a.mulxu_w(1, 0); a.mov_l_rr(0, 5)                # er5 = S * 88
-    a.mov_w_rr(4, 0); a.extu_l(0); a.mov_w_imm(5, 1); a.divxu_w(1, 0); a.extu_l(0)
-    a.add_l_rr(0, 5)                                                                 # er5 = S * 88.2 = half samples
+    a.bsr16('lp_rate'); a.mov_w_rr(4, 5); a.mulxu_w(2, 5)                            # er5 = S in half samples (88.2 per ms
+    for _ in range(4): a.shlr_l2(5)                                                  # at 44.1 kHz), at the real sample rate
     for nm, sh, mask in (('soff_a', 12, 0xFF), ('soff_b', 6, 0x3F), ('soff_c', 0, 0x3F)):
         a.mov_l_rr(5, 0); [a.shlr_l(0) for _ in range(sh)]; a.and_w_imm(mask, 0)
         a.mov_b_rr('r0l', 'r0h'); a.mov_b_imm(keysdsp.shsel(DSP_PROG, DSP_PARAMS, nm), 'r0l'); a.mov_w_rr(0, 8)
@@ -1718,10 +1724,10 @@ def build():
     a.cmp_b_imm(5, 'r0l'); a.beq16('kl_fd'); a.cmp_b_imm(6, 'r0l'); a.beq16('kl_fd')
     a.cmp_b_imm(2, 'r0l'); a.bcs16('kl_next')                                        # 0 idle, 1 waiting
     ld_b(VXF, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne16('kl_next')                      # already handing over
-    ld_l(VLX, 0); a.sub_l_imm(3, 0); a.mov_l_from_abs(TICK_MS, 1); a.cmp_l_rr(0, 1); a.bcs16('kl_next')
+    ld_l(VLX, 0); a.sub_l_imm(3, 0); a.jsr('now_ms1'); a.cmp_l_rr(0, 1); a.bcs16('kl_next')
     a.bsr16('kl_prep'); a.bra16('kl_next')
     a.label('kl_s7')
-    ld_l(VXS, 0); a.mov_l_from_abs(TICK_MS, 1); a.cmp_l_rr(0, 1); a.bcs16('kl_next')
+    ld_l(VXS, 0); a.jsr('now_ms1'); a.cmp_l_rr(0, 1); a.bcs16('kl_next')
     a.bsr16('kl_start'); a.bra16('kl_next')
     a.label('kl_fd'); a.bsr16('kl_fade')
     a.label('kl_next')
@@ -1775,7 +1781,7 @@ def build():
     a.label('kl_start')                        # continuation n = r6l: go, and its old voice starts fading out
     dsp_voice_coef('g', 64)
     a.mov_b_imm(6, 'r0l'); st_b('r0l', VSTATE)
-    a.mov_l_from_abs(TICK_MS, 4); st_l(4, VXS)
+    a.jsr('now_ms4'); st_l(4, VXS)
     a.mov_b_rr('r6l', 'r5l')
     ld_b(VLINK, 'r0l'); a.mov_b_rr('r0l', 'r6l')
     ld_b(VSTATE, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bcs('kls_back'); a.cmp_b_imm(5, 'r0l'); a.bcc('kls_back')
@@ -1786,7 +1792,7 @@ def build():
     a.label('kls_back'); a.mov_b_rr('r5l', 'r6l'); set_byte(KDIRTY, 1); a.rts()
 
     a.label('kl_fade')                         # r6l in state 5 (out) or 6 (in): level from elapsed / duration
-    a.mov_l_from_abs(TICK_MS, 0); ld_l(VXS, 1); a.sub_l(1, 0)                        # er0 = elapsed
+    a.jsr('now_ms0'); ld_l(VXS, 1); a.sub_l(1, 0)                        # er0 = elapsed
     ld_w(VXD, 4); a.extu_l(4)
     a.cmp_l_rr(4, 0); a.bcc16('klf_done')
     ld_b(VSTATE, 'r2l'); a.cmp_b_imm(5, 'r2l'); a.bne('klf_in')
@@ -1834,7 +1840,7 @@ def build():
 
     a.label('keys_knobs')                      # PARA-A cutoff, PARA-B resonance, PARA-C attack (every 10 ms)
     k_since(KNOB_T); a.cmp_l_imm(10, 0); a.bcs16('knb_out')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KNOB_T)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KNOB_T)
     for i, (ch, fn) in enumerate(((6, 'keys_set_cut'), (7, 'keys_set_res'), (8, 'keys_set_att'))):
         nx = uniq('kn')
         a.mov_w_imm(ch, 0); a.jsr(KNOB_READ)
@@ -1873,7 +1879,7 @@ def build():
     a.mov_l_imm(KEYS_MAX_MS, 0); a.mov_l_to_abs(0, KREC_MS)                          # any length: nothing reads it
     voices_silent()
     set_byte(KSTATE, KS_PLAY)
-    dsp_coef('age_e_g', 0); set_byte(KAEP, 1); a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KAE_T)
+    dsp_coef('age_e_g', 0); set_byte(KAEP, 1); a.jsr('now_ms0'); a.mov_l_to_abs(0, KAE_T)
     a.bsr16('keys_loop_setup')
     a.bsr16('keys_thru_apply')
     a.rts()
@@ -1892,11 +1898,11 @@ def build():
     set_byte(MSG, 4); a.mov_w_imm(0, 0); a.pop_l(4); a.rts()
     a.label('bkl_go')
     a.extu_w(0); a.jsr(BANK_START)
-    a.mov_l_from_abs(TICK_MS, 4)
+    a.jsr('now_ms4')
     a.label('bkl_lp')
     a.jsr(BANK_STEP); a.mov_w_rr(0, 0); a.beq16('bkl_ok')
     a.jsr(DISK_SERVICE)
-    a.mov_l_from_abs(TICK_MS, 0); a.sub_l(4, 0)                                      # er0 = ms so far
+    a.jsr('now_ms0'); a.sub_l(4, 0)                                      # er0 = ms so far
     a.cmp_l_imm(BANK_LIMIT_MS, 0); a.bcc('bkl_late')
     a.cmp_l_imm(300, 0); a.bcs('bkl_key')
     a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(6, 'r0l'); a.beq('bkl_key')
@@ -1925,14 +1931,16 @@ def build():
     a.label('ks_bank_ok')
     a.mov_b_from_abs(KSRC, 'r0l'); a.and_w_imm(0x000F, 0); a.jsr(PAD_USED); a.mov_w_rr(0, 0); a.beq16('ks_out')
     a.mov_b_from_abs(KSRC, 'r0h'); a.mov_b_from_abs(CUR_BANK, 'r0l'); a.mov_l_imm(SAVED, 1); a.jsr(PAD_GET)
-    a.mov_l_from_abs(SAVED + 4, 0); a.mov_l_from_abs(SAVED, 1); a.sub_l(1, 0)         # units
+    a.mov_l_imm(SAVED, 0); a.bsr16('pad_units')                                       # er0 = length in units, 0 = unknown
+    a.beq('ks_max'); a.cmp_l_imm(16384, 0); a.bcc('ks_max')                           # (6 s: longer than the buffer anyway)
     a.bsr16('u2ms')
-    a.cmp_l_imm(KEYS_MAX_MS, 0); a.bcs('ks_len'); a.mov_l_imm(KEYS_MAX_MS, 0)
+    a.cmp_l_imm(KEYS_MAX_MS, 0); a.bcs('ks_len')
+    a.label('ks_max'); a.mov_l_imm(KEYS_MAX_MS, 0)
     a.label('ks_len'); a.add_l_imm(40, 0); a.mov_l_to_abs(0, KREC_MS)
     voices_silent()
     dsp_coef('thru_l', THRU); dsp_coef('thru_r', THRU)
     dsp_eram('rec_w0', 0x10, 0); dsp_eram('rec_w1', 0x10, 0x10000)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KREC_T0)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KREC_T0)
     set_byte(KNOSMP, 0)                                                              # a real source from now
     set_byte(KSTATE, KS_WAIT)
     a.mov_b_from_abs(KSRC, 'r0l'); a.extu_w(0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
@@ -1949,8 +1957,8 @@ def build():
     a.mov_b_from_abs(TREMF, 'r0h'); a.xor_b_imm(64, 'r0h'); a.or_b_rr('r0h', 'r0l'); a.beq16('lt_x')   # put back once
     set_byte(LFO_V, 0); a.bra16('lt_apply')
     a.label('lt_on')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LFO_T, 1); a.sub_l(1, 0)                     # er0 = ms since last
-    a.mov_l_from_abs(TICK_MS, 1); a.mov_l_to_abs(1, LFO_T)
+    a.jsr('now_ms0'); a.mov_l_from_abs(LFO_T, 1); a.sub_l(1, 0)                     # er0 = ms since last
+    a.jsr('now_ms1'); a.mov_l_to_abs(1, LFO_T)
     a.cmp_l_imm(200, 0); a.bcs('lt_dt'); a.mov_l_imm(200, 0)
     a.label('lt_dt')
     a.mov_b_from_abs(KLFR, 'r1l'); a.extu_w(1); a.extu_l(1); a.add_l_rr(1, 1); a.mov_l_imm('lfo_inc', 2); a.add_l_rr(1, 2)
@@ -1974,7 +1982,7 @@ def build():
     a.push_w(0)
     a.mov_b_rr('r1l', 'r0l'); a.extu_w(0); a.extu_l(0); a.add_l_rr(0, 0); a.mov_l_imm('dec_ms', 1); a.add_l_rr(0, 1)
     a.mov_w_ld(1, 1)                                                                          # r1 = delay ms
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LFO_NT, 2); a.sub_l(2, 0)                  # er0 = ms since note-on
+    a.jsr('now_ms0'); a.mov_l_from_abs(LFO_NT, 2); a.sub_l(2, 0)                  # er0 = ms since note-on
     a.extu_l(1); a.cmp_l_rr(1, 0); a.bcc('lt_full')                                           # past the delay
     a.shll_l(0); a.shll_l(0); a.shll_l(0); a.shll_l(0); a.shll_l(0); a.shll_l(0)               # e * 64
     a.divxu_w(1, 0)                                                                           # r0 = 64 * e / d
@@ -1985,9 +1993,9 @@ def build():
     a.bra('lt_nd')
     a.label('lt_full'); a.pop_w(0)
     a.label('lt_nd'); a.mov_b_to_abs('r0l', LFO_V)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LFO_U, 1); a.sub_l(1, 0); a.cmp_l_imm(15, 0); a.bcs16('lt_x')   # 15 ms
+    a.jsr('now_ms0'); a.mov_l_from_abs(LFO_U, 1); a.sub_l(1, 0); a.cmp_l_imm(15, 0); a.bcs16('lt_x')   # 15 ms
     a.label('lt_apply')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LFO_U)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LFO_U)
     a.mov_b_from_abs(LFO_V, 'r4l'); a.add_b_imm(64, 'r4l')                                     # r4l = u = v + 64 (0..127)
     def depth(var, shift, sub):                # r0l = ((u * depth) >> shift) - depth * sub   (signed result)
         a.mov_b_rr('r4l', 'r0l'); a.mov_b_from_abs(var, 'r1l'); a.mulxu_b('r1l', 0)
@@ -2031,7 +2039,7 @@ def build():
     a.label('ao_put'); a.mov_b_rr('r4h', 'r1l'); a.extu_w(1); a.extu_l(1); a.add_l_imm(AHELD, 1); a.mov_b_st('r0l', 1)
     a.inc_b('r4l'); a.mov_b_to_abs('r4l', AN)
     a.cmp_b_imm(1, 'r4l'); a.bne('ao_x')                                         # the first key: step at once
-    a.mov_l_from_abs(TICK_MS, 0); a.sub_l_imm(10000, 0); a.mov_l_to_abs(0, AT)
+    a.jsr('now_ms0'); a.sub_l_imm(10000, 0); a.mov_l_to_abs(0, AT)
     set_byte(AIDX, 0xFF); set_byte(ADIR, 0)
     a.label('ao_x'); a.pop_l(5); a.pop_l(4); a.pop_l(2); a.rts()
     a.label('arp_off')                         # r0l = key: ARP off -> straight off; else out of the list
@@ -2063,7 +2071,7 @@ def build():
     a.push_l(4); a.push_l(5)
     a.mov_b_from_abs(KARR, 'r1l'); a.extu_w(1); a.extu_l(1); a.add_l_rr(1, 1); a.mov_l_imm('arp_step', 2); a.add_l_rr(2, 1)
     a.mov_w_ld(1, 5); a.extu_l(5)                                                # er5 = step ms
-    a.mov_l_from_abs(TICK_MS, 4); a.mov_l_from_abs(AT, 0); a.sub_l(0, 4)         # er4 = ms into the step
+    a.jsr('now_ms4'); a.mov_l_from_abs(AT, 0); a.sub_l(0, 4)         # er4 = ms into the step
     a.mov_b_from_abs(AOFF, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('at_ng')         # gate: the note ends early
     a.mov_b_from_abs(KARG, 'r1l'); a.cmp_b_imm(len(ARP_GATE) - 1, 'r1l'); a.beq('at_ng')   # 100 %: legato
     a.extu_w(1); a.extu_l(1); a.add_l_rr(1, 1); a.mov_l_imm('arp_gt', 2); a.add_l_rr(2, 1); a.mov_w_ld(1, 0)   # r0 = gate %
@@ -2075,7 +2083,7 @@ def build():
     a.cmp_l_rr(5, 4); a.bcs16('at_out')                                          # step not over yet
     a.mov_l_from_abs(AT, 0); a.add_l_rr(5, 0); a.mov_l_to_abs(0, AT); set_byte(AOFF, 0)   # next step: no drift
     a.sub_l(5, 4); a.cmp_l_rr(5, 4); a.bcs('at_ok')                              # more than a step behind: catch up
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, AT)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, AT)
     a.label('at_ok')
     a.mov_b_from_abs(ACUR, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.beq('at_nx')      # legato: the last one off now
     a.bsr16('vm_off'); set_byte(ACUR, 0xFF)
@@ -2177,7 +2185,7 @@ def build():
     for _ in range(4): a.add_w_rr(0, 0)                                                     # x16
     a.mov_w_from_abs(GOFF, 1); a.add_w_rr(1, 0)                                             # + where the glide was
     a.mov_w_to_abs(0, GOFF); a.mov_w_to_abs(0, GSTART)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, GT)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, GT)
     a.bra16('voice_repitch')
     a.label('mh_remove')                       # r4l out of the MONO held list
     a.mov_b_from_abs(MHN, 'r5l'); a.mov_b_imm(0, 'r5h')
@@ -2209,7 +2217,7 @@ def build():
     a.push_l(4); a.push_l(5); a.push_l(6)
     a.mov_b_from_abs(KGL, 'r0l'); a.extu_w(0); a.extu_l(0); a.add_l_rr(0, 0); a.mov_l_imm('la_ms', 1); a.add_l_rr(0, 1)
     a.mov_w_ld(1, 5); a.extu_l(5)                                                            # er5 = glide ms
-    a.mov_l_from_abs(TICK_MS, 4); a.mov_l_from_abs(GT, 0); a.sub_l(0, 4)                     # er4 = ms gone
+    a.jsr('now_ms4'); a.mov_l_from_abs(GT, 0); a.sub_l(0, 4)                     # er4 = ms gone
     a.mov_w_imm(0, 0); a.cmp_l_rr(5, 4); a.bcc('gt_set')                                    # over (or GLIDE off): 0
     a.mov_l_rr(5, 0); a.sub_l(4, 0)                                                          # er0 = ms left
     a.mov_w_from_abs(GSTART, 1); a.mov_b_imm(0, 'r6h'); a.mov_w_rr(1, 1); a.bpl('gt_pos')
@@ -2250,8 +2258,8 @@ def build():
     a.label('boot_lights')                                      # a 3-pad comet from pad 1 to 16, 30 ms a step
     a.mov_b_from_abs(BLSTEP, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('bl_x')
     a.mov_b_from_abs(KACTIVE, 'r1l'); a.cmp_b_imm(0, 'r1l'); a.bne('bl_end')      # KEYS took the pads meanwhile
-    a.mov_l_from_abs(TICK_MS, 1); a.mov_l_from_abs(BLT, 2); a.sub_l(2, 1); a.cmp_l_imm(30, 1); a.bcs16('bl_x')
-    a.mov_l_from_abs(TICK_MS, 1); a.mov_l_to_abs(1, BLT)
+    a.jsr('now_ms1'); a.mov_l_from_abs(BLT, 2); a.sub_l(2, 1); a.cmp_l_imm(30, 1); a.bcs16('bl_x')
+    a.jsr('now_ms1'); a.mov_l_to_abs(1, BLT)
     a.cmp_b_imm(19, 'r0l'); a.bcc('bl_done')
     a.inc_b('r0l'); a.mov_b_to_abs('r0l', BLSTEP); a.add_b_imm(0xFE, 'r0l')        # pads n-3 .. n-1 (bits)
     a.extu_w(0); a.extu_l(0); a.add_l_rr(0, 0); a.mov_l_imm('bl_tab', 1); a.add_l_rr(0, 1); a.mov_w_ld(1, 0)
@@ -2281,9 +2289,9 @@ def build():
     a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.bne16('dwa_off')
     a.mov_b_from_abs(DISK_STATE, 'r0l'); a.bne16('dwa_off')
     a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('dwa_off')     # left home: maybe sampling without a disk,
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(DWT, 1); a.sub_l(1, 0); a.cmp_l_imm(DW_MS, 0); a.bcs16('dwa_x')
+    a.jsr('now_ms0'); a.mov_l_from_abs(DWT, 1); a.sub_l(1, 0); a.cmp_l_imm(DW_MS, 0); a.bcs16('dwa_x')
     a.cmp_l_imm(3 * DW_MS, 0); a.bcc16('dwa_off')                                                  # (or was on a stock screen): never load over that
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, DWT)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, DWT)
     a.mov_b_from_abs(DWN, 'r1l'); a.add_b_imm(0xFF, 'r1l'); a.mov_b_to_abs('r1l', DWN)
     a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('dwa_rst')                       # busy
     a.mov_b_from_abs(ATA_REG + 4, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')                 # after a reset: 1, 1 and
@@ -2323,14 +2331,14 @@ def build():
     k_since(KDRAW_T); a.cmp_l_imm(250, 0); a.bcc('ki_pdraw')
     a.mov_b_from_abs(KDIRTY, 'r1l'); a.cmp_b_imm(0, 'r1l'); a.beq('ki_pout')
     a.cmp_l_imm(30, 0); a.bcs('ki_pout')
-    a.label('ki_pdraw'); set_byte(KDIRTY, 0); a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KDRAW_T); a.bsr16('draw')
+    a.label('ki_pdraw'); set_byte(KDIRTY, 0); a.jsr('now_ms0'); a.mov_l_to_abs(0, KDRAW_T); a.bsr16('draw')
     a.label('ki_pout'); a.rts()
     a.label('ki_np')
     a.mov_b_from_abs(KSTATE, 'r0l')            # monitor line: redraw 4x a second, except while waiting for the onset
     a.cmp_b_imm(KS_WAIT, 'r0l'); a.beq('ki_st'); a.cmp_b_imm(KS_REC0, 'r0l'); a.beq('ki_st')
     on_keys_page('ki_st')
     k_since(KDRAW_T); a.cmp_l_imm(250, 0); a.bcs('ki_st')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KDRAW_T); a.bsr16('draw')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KDRAW_T); a.bsr16('draw')
     a.label('ki_st')
     a.mov_b_from_abs(KSTATE, 'r0l')
     a.cmp_b_imm(KS_WAIT, 'r0l'); a.beq('ki_wait')
@@ -2344,17 +2352,17 @@ def build():
     a.bsr16('keys_rec_stop'); set_byte(KSTATE, KS_IDLE); a.bra16('ki_redraw')
     a.label('ki_sig')
     dsp_coef('age_g', 0)                                                             # age := 0 (held one pass)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KTICK)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KTICK)
     set_byte(KSTATE, KS_REC0); a.rts()
     a.label('ki_rec0')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(KTICK, 1); a.cmp_l_rr(1, 0); a.beq16('ki_out')   # next ms
+    a.jsr('now_ms0'); a.mov_l_from_abs(KTICK, 1); a.cmp_l_rr(1, 0); a.beq16('ki_out')   # next ms
     dsp_coef('age_g', 64)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KREC_T0)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KREC_T0)
     set_byte(KSTATE, KS_REC); a.bra16('ki_redraw')
     a.label('ki_rec')
     k_since(KREC_T0); a.mov_l_from_abs(KREC_MS, 1); a.cmp_l_rr(1, 0); a.bcs16('ki_out')
     a.bsr16('keys_rec_stop'); set_byte(KSTATE, KS_PLAY)                              # pads + tracks keep playing:
-    dsp_coef('age_e_g', 0); set_byte(KAEP, 1); a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KAE_T)   # AGE_E := 0 (reverse)
+    dsp_coef('age_e_g', 0); set_byte(KAEP, 1); a.jsr('now_ms0'); a.mov_l_to_abs(0, KAE_T)   # AGE_E := 0 (reverse)
     a.bsr16('keys_loop_setup')
     a.bsr16('keys_thru_apply')                                                       # 4 disk voices + 8 KEYS voices
     a.label('ki_redraw')
@@ -2415,7 +2423,7 @@ def build():
     for v in range(NV):                        # sample ran out: stop (past the end the delay RAM holds old takes)
         nx = uniq('ke')
         a.mov_b_from_abs(VSTATE + v, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bcs16(nx)       # 0 idle, 1 not started yet
-        a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(VEND + 4 * v, 1); a.cmp_l_rr(1, 0); a.bcs16(nx)
+        a.jsr('now_ms0'); a.mov_l_from_abs(VEND + 4 * v, 1); a.cmp_l_rr(1, 0); a.bcs16(nx)
         dsp_coef('v%d_t' % v, 0); set_byte(VLVL + v, 0); set_byte(VSTATE + v, 0); set_byte(VPAD + v, 0xFF)
         set_byte(KDIRTY, 1)
         a.label(nx)
@@ -2450,7 +2458,7 @@ def build():
     a.mov_b_from_abs(KDEC, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_imm('dec_per', 2); a.add_l_rr(0, 2)
     a.mov_b_ld(2, 'r2l'); a.extu_w(2); a.extu_l(2)
     a.mov_w_rr(2, 2); a.bne('kve_d')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KDEC_T); a.bra16('kve_la')          # off: keep its clock fresh
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KDEC_T); a.bra16('kve_la')          # off: keep its clock fresh
     a.label('kve_d')
     ramp_steps(KDEC_T, None, None, 'kve_la')                                           # r2l = levels to drop
     for v in range(NV):                        # held voices step their target down to VSUS (state 6 fades in to it)
@@ -2471,7 +2479,7 @@ def build():
         nx, cut, wr = uniq('kl'), uniq('klc'), uniq('klw')
         a.mov_b_from_abs(VLAS + v, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne16(nx)
         a.mov_b_from_abs(VSTATE + v, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16(nx)
-        a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(VSEND + 4 * v, 1); a.cmp_l_rr(1, 0); a.bcc16(cut)
+        a.jsr('now_ms0'); a.mov_l_from_abs(VSEND + 4 * v, 1); a.cmp_l_rr(1, 0); a.bcc16(cut)
         a.mov_l_from_abs(VLAT + 4 * v, 1); a.cmp_l_rr(1, 0); a.bcs16(nx)               # not yet
         a.sub_l(1, 0)                                                                  # er0 = ms into the fade
         a.mov_b_from_abs(KLAF, 'r1l'); a.extu_w(1); a.extu_l(1); a.add_l_rr(1, 1)
@@ -2638,7 +2646,7 @@ def build():
     a.label('smsg_k')
     a.mov_w_from_abs(KEY_EVENT, 0); a.cmp_w_imm(K_EXIT, 0); a.bne('smsg_x')
     a.label('smsg_go'); set_byte(DISKLESS, 1); set_byte(DWN, DW_LOOKS)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, DWT)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, DWT)
     a.mov_w_imm(SCREEN, 0); a.jsr(FORCE_SCREEN)            # EXIT = diskless: our home menu
     a.label('smsg_x'); a.mov_w_imm(0, 0); a.rts()
     a.label('rk_on'); a.push_l(1)                                                   # r0l = 14 / 15 (MIDI ch 15 / 16)
@@ -2694,12 +2702,12 @@ def build():
         a.mov_w_ld(5, 8); a.adds1(5); a.adds1(5)                                     # e0 = value; er5 += 2
         dsp_voice_coef(tab)
     dsp_voice_coef('t', 0); dsp_voice_coef('g', 0)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KTICK)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KTICK)
     a.mov_b_rr('r4l', 'r0l'); a.extu_w(0); a.extu_l(0); a.add_l_rr(0, 0)            # er0 = 2 * key
     a.mov_l_imm('inv_ratio', 1); a.add_l_rr(0, 1); a.mov_w_ld(1, 1)                  # r1 = 4096 / ratio
     a.mov_l_from_abs(KREC_MS, 0); a.mulxu_w(1, 0)                                    # er0 = ms * r1
     for _ in range(6): a.shlr_l2(0)                                                  # >> 12
-    a.mov_l_from_abs(TICK_MS, 1); a.add_l_rr(1, 0); a.add_l_imm(3, 0)                # + now + start delay
+    a.jsr('now_ms1'); a.add_l_rr(1, 0); a.add_l_imm(3, 0)                # + now + start delay
     a.mov_b_rr('r6l', 'r1l'); a.extu_w(1); a.extu_l(1); a.shll_l2(1); a.add_l_imm(VEND, 1); a.mov_l_st(0, 1)
     a.add_l_imm(VSEND - VEND, 1); a.mov_l_st(0, 1)                                   # (kept for LA)
     a.mov_b_rr('r6l', 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_rr(0, 6)            # er6 = voice (zero-extended)
@@ -2708,15 +2716,15 @@ def build():
     a.bsr16('keys_osc_note')                                                         # DDS oscillators
     a.mov_l_imm(0xFFFFFFFF, 0); st_l(0, VLX)                                         # no handoff (loop off)
     a.bsr16('la_reset')                                                              # its sample level back if LA faded it
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LFO_NT)                          # LFO DELAY counts from here
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LFO_NT)                          # LFO DELAY counts from here
     a.mov_b_from_abs(KFENV, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('kn_nofe')            # filter env: retrigger (paraphonic)
     a.shll_b('r0l'); a.shll_b('r0l'); a.shll_b('r0l'); a.mov_b_to_abs('r0l', KFE_CUR)   # amount x 8 knob units
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, KFE_T)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, KFE_T)
     a.label('kn_nofe')
     a.mov_b_from_abs(KMXS, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('kn_nola')          # synth only: nothing to fade
     a.mov_b_from_abs(KLAA, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('kn_nola')
     a.extu_w(0); a.extu_l(0); a.add_l_rr(0, 0); a.mov_l_imm('la_ms', 1); a.add_l_rr(0, 1); a.mov_w_ld(1, 0)
-    a.extu_l(0); a.mov_l_from_abs(TICK_MS, 1); a.add_l_rr(1, 0); a.add_l_imm(3, 0); st_l(0, VLAT)   # fade start
+    a.extu_l(0); a.jsr('now_ms1'); a.add_l_rr(1, 0); a.add_l_imm(3, 0); st_l(0, VLAT)   # fade start
     a.mov_b_imm(1, 'r0l'); st_b('r0l', VLAS)
     a.mov_b_from_abs(KMXS, 'r0l'); a.shll_b('r0l'); a.shll_b('r0l'); st_b('r0l', VLAC)
     a.mov_l_imm(0xFFFFFFFF, 0); st_l(0, VEND); a.bra16('kn_noloop')                 # the oscillators carry it: no end, no loop
@@ -2738,7 +2746,7 @@ def build():
     a.mov_l_imm('inv_ratio', 1); a.add_l_rr(0, 1); a.mov_w_ld(1, 1)                  # r1 = 4096 / ratio
     a.mov_w_from_abs(LP_FIRST, 0); a.extu_l(0); a.mulxu_w(1, 0)
     for _ in range(6): a.shlr_l2(0)
-    a.mov_l_from_abs(TICK_MS, 1); a.add_l_rr(1, 0); a.add_l_imm(3, 0); st_l(0, VLX)  # first handoff (crossfade start)
+    a.jsr('now_ms1'); a.add_l_rr(1, 0); a.add_l_imm(3, 0); st_l(0, VLX)  # first handoff (crossfade start)
     a.label('kn_noloop')
     set_byte(KDIRTY, 1)
     a.label('kn_out'); a.pop_l(6); a.pop_l(5); a.pop_l(4); a.pop_l(2); a.rts()
@@ -3228,7 +3236,7 @@ def build():
     def puts_ram(s, ptr=1):
         for ch in s: putc(ch, ptr)
     def since(var):                                             # er0 = now - @var (ms)
-        a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(var, 1); a.sub_l(1, 0)
+        a.jsr('now_ms0'); a.mov_l_from_abs(var, 1); a.sub_l(1, 0)
     def emit_meter(y0):                                         # 4 lit rows from y0, baseline, peak mark (uses r3l)
         nx = uniq('mt')
         a.mov_b_from_abs(METER_N, 'r3l'); a.mov_b_rr('r3l', 'r0l'); a.add_b_rr('r0l', 'r3l'); a.add_b_rr('r0l', 'r3l')
@@ -3248,7 +3256,7 @@ def build():
         a.mov_b_st('r0h', 1); a.adds1(1); a.mov_b_st('r0l', 1); a.adds1(1); putc('\0')
 
     a.label('rec_init')                                         # after stock enter
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, REC_T0); a.mov_l_to_abs(0, LAST_DRAW)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, REC_T0); a.mov_l_to_abs(0, LAST_DRAW)
     a.sub_l(0, 0); a.mov_l_to_abs(0, REC_MS)
     for v in (PEAK, PEAK_HOLD, METER_N, HIST_N, HIST_CNT, HIST_MAX, HIST): a.mov_b_to_abs('r0l', v)
     set_byte(HIST_DIV, 1)
@@ -3264,7 +3272,7 @@ def build():
     a.bclr_abs(2, SIG_WAIT_LO)                                  # it came: "Now Sampling" (as stock)
     a.mov_l_imm(TXT_NOW_SAMPLING, 0); a.mov_l_to_abs(0, REC_TXT_PTR)
     a.label('ri_wait')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, REC_T0)    # the timer starts with the signal
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, REC_T0)    # the timer starts with the signal
     a.label('ri_rec')
     since(REC_T0); a.mov_l_to_abs(0, REC_MS)
     a.btst_abs(0, LOOPTAKE); a.beq16('ri_frame')
@@ -3277,7 +3285,7 @@ def build():
     a.mov_w_from_abs(LLEN_MS, 0); a.extu_l(0); a.add_l_imm(DUB_MARGIN_MS, 0)       # overdub: one loop + margin
     a.bra('ri_lim')
     a.label('ri_rec1')
-    a.mov_l_imm(MAX_UNITS * 160 // 441 + DUB_MARGIN_MS, 0)                          # first layer: 60 s max
+    a.mov_l_imm(2 * MAX_MS2 + DUB_MARGIN_MS, 0)                                  # first layer: 60 s max
     a.label('ri_lim')
     a.mov_l_from_abs(REC_MS, 1); a.cmp_l_rr(0, 1); a.bcs('ri_frame')
     set_byte(LSTATE, LS_BUSY); trace('S', lambda: a.mov_w_imm(2, 0))
@@ -3289,7 +3297,7 @@ def build():
     a.label('ri_fr100')
     a.cmp_l_imm(FRAME_MS, 0); a.bcs('ri_out')
     a.label('ri_fr')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LAST_DRAW)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LAST_DRAW)
     a.bsr16('rec_frame'); a.bsr16('take_draw')
     a.label('ri_out')
     a.mov_w_imm(0, 0); a.rts()
@@ -3602,24 +3610,24 @@ def build():
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne('lbi_off')
     a.mov_b_from_abs(LTAB, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('lbi_nl')
     a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('lbi_x')          # LED SHOW: the chase
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LEDT, 1); a.sub_l(1, 0); a.cmp_l_imm(90, 0); a.bcs16('lbi_x')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LEDT)
+    a.jsr('now_ms0'); a.mov_l_from_abs(LEDT, 1); a.sub_l(1, 0); a.cmp_l_imm(90, 0); a.bcs16('lbi_x')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LEDT)
     a.mov_b_imm(1, 'r1l'); a.bsr16('led_step'); a.bra16('draw')
     a.label('lbi_off'); a.bsr16('seg_restore'); a.bsr16('vu_release'); a.bra16('led_restore')   # off: all back
     a.label('lbi_nl'); a.bsr16('led_restore')
     a.mov_b_from_abs(LTAB, 'r0l'); a.cmp_b_imm(3, 'r0l'); a.beq16('lbi_x'); a.bsr16('seg_restore')   # off ICONS
     a.mov_b_from_abs(LTAB, 'r0l'); a.cmp_b_imm(4, 'r0l'); a.beq16('lbi_vu'); a.bsr16('vu_release')  # off PAD VU
     a.mov_b_from_abs(LTAB, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne16('lbi_x')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LABT, 1); a.sub_l(1, 0); a.cmp_l_imm(40, 0); a.bcs16('lbi_x')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LABT)
+    a.jsr('now_ms0'); a.mov_l_from_abs(LABT, 1); a.sub_l(1, 0); a.cmp_l_imm(40, 0); a.bcs16('lbi_x')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LABT)
     a.bra16('draw')
     a.label('lbi_x'); a.rts()
     a.label('lbi_vu')                                           # PAD VU: pads every 30 ms, the numbers every 150 ms
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(VUT, 1); a.sub_l(1, 0); a.cmp_l_imm(30, 0); a.bcs('lbi_vx')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, VUT)
+    a.jsr('now_ms0'); a.mov_l_from_abs(VUT, 1); a.sub_l(1, 0); a.cmp_l_imm(30, 0); a.bcs('lbi_vx')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, VUT)
     a.bsr16('vu_frame')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LABT, 1); a.sub_l(1, 0); a.cmp_l_imm(150, 0); a.bcs('lbi_vx')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LABT); a.bra16('draw')
+    a.jsr('now_ms0'); a.mov_l_from_abs(LABT, 1); a.sub_l(1, 0); a.cmp_l_imm(150, 0); a.bcs('lbi_vx')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LABT); a.bra16('draw')
     a.label('lbi_vx'); a.rts()
     a.label('row_str')                                          # copy the string at er2 to er1 (er1 ends at its end)
     a.mov_b_ldinc(2, 'r0l'); a.beq('rs_e'); a.mov_b_st('r0l', 1); a.adds1(1); a.bra('row_str')
@@ -4330,7 +4338,7 @@ def build():
     a.label('seg_tick')
     a.push_l(4); a.push_l(6)
     since(SEG_T); a.cmp_l_imm(SEG_PAGE_MS, 0); a.bcs('sg_show')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, SEG_T)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, SEG_T)
     a.mov_b_from_abs(SEG_PG, 'r0l'); a.inc_b('r0l'); a.cmp_b_imm(3, 'r0l'); a.bcs('sg_pg'); a.mov_b_imm(0, 'r0l')
     a.label('sg_pg'); a.mov_b_to_abs('r0l', SEG_PG)
     a.label('sg_show')
@@ -4390,29 +4398,62 @@ def build():
     a.label('lp_off')
     a.btst_abs(0, LOOPTAKE); a.bne('lpv_skip'); a.jmp(ALL_PADS_OFF)
 
-    a.label('u2ms')                                             # er0 units -> er0 ms (units < 180000); uses er1, r2
-    a.mov_l_rr(0, 1); a.shl32(1, 5); a.shl32(0, 7); a.add_l_rr(1, 0)           # * 160
-    a.mov_w_imm(441, 2); a.divxu_w(2, 0); a.extu_l(0); a.rts()
+    for rn in (0, 1, 4):                                      # ern = the time in ms, nothing else changed (v2.15; every clock read goes here)
+        m, k = [x for x in (0, 1, 2, 3) if x != rn][:2]
+        a.label('now_ms%d' % rn); a.push_l(m); a.push_l(k)
+        a.mov_l_from_abs(TICK_MS, rn); a.mov_w_rr(8 + rn, m); a.mov_w_imm(MS_TICK, k)
+        a.mulxu_w(k, m); a.mulxu_w(k, rn); a.mov_w_rr(8 + rn, rn); a.extu_l(rn); a.add_l_rr(m, rn)
+        a.pop_l(k); a.pop_l(m); a.rts()
 
-    a.label('lp_clock')                                         # LPHASE += elapsed ms * 441 / 160, mod LLEN
-    a.btst_abs(0, LRUN); a.bne('lc_run'); a.rts()
+    a.label('lp_rate')                                          # r2 = units per ms << 13 at the sample rate of now (uses er0, er1)
+    a.mov_w_imm(LRATE_44, 1); a.mov_b_from_abs(SONG_44K, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.beq('lpr_44'); a.mov_w_imm(LRATE_32, 1)
+    a.label('lpr_44')
+    a.mov_w_from_abs(VARI_PM, 2); a.mov_w_rr(1, 0); a.mov_w_rr(2, 2); a.beq('lpr_x')
+    a.mulxu_w(2, 0); a.mov_w_imm(1000, 1); a.divxu_w(1, 0)
+    a.label('lpr_x'); a.mov_w_rr(0, 2); a.rts()
+
+    a.label('u2ms')                                             # er0 units (60 s at most) -> er0 ms; uses er1, r2
+    a.push_l(0); a.bsr16('lp_rate'); a.pop_l(0)
+    a.cmp_l_imm(16384, 0); a.bcs('u2_sm')                       # long ones in steps of 4 / 8 ms, else the quotient overflows
+    a.cmp_l_imm(65536, 0); a.bcs('u2_md')
+    a.shl32(0, 10); a.divxu_w(2, 0); a.extu_l(0); a.shl32(0, 3); a.rts()
+    a.label('u2_md')
+    a.shl32(0, 11); a.divxu_w(2, 0); a.extu_l(0); a.shl32(0, 2); a.rts()
+    a.label('u2_sm')
+    a.shl32(0, 13); a.divxu_w(2, 0); a.extu_l(0); a.rts()
+
+    a.label('pad_units')                                        # er0 = pad entry -> er0 = its length, er1 = its start (units from the
+    a.push_l(4); a.push_l(5); a.mov_l_rr(0, 5)                  # take's start); Z and er0 = 0: no such region
+    a.mov_l_ind(5, 0); a.push_l(0); a.mov_w_disp(12, 5, 0); a.jsr(POS2UNITS); a.adds4(7)
+    a.mov_l_rr(0, 4); a.bmi('pu_no')
+    a.mov_l_ld_disp(4, 5, 0); a.push_l(0); a.mov_w_disp(12, 5, 0); a.jsr(POS2UNITS); a.adds4(7)
+    a.mov_l_rr(0, 0); a.bmi('pu_no'); a.sub_l(4, 0); a.bpl('pu_ok')
+    a.label('pu_no'); a.sub_l(0, 0)
+    a.label('pu_ok'); a.mov_l_rr(4, 1); a.pop_l(5); a.pop_l(4); a.mov_l_rr(0, 0); a.rts()
+
+    a.label('lp_clock')                                         # LPHASE += elapsed ms * units per ms, mod LLEN
+    a.btst_abs(0, LRUN); a.bne('lc_go'); a.rts()
+    a.label('lc_go'); a.push_l(2)
     a.label('lc_run')
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LCLK_LAST, 1)
+    a.bsr16('lp_rate')
+    a.jsr('now_ms0'); a.mov_l_from_abs(LCLK_LAST, 1)
     a.sub_l(1, 0)
     a.cmp_l_imm(20000, 0); a.bcs('lc_dt'); a.mov_l_imm(20000, 0)    # long away on a stock screen: in steps (v2.12, the rest was lost)
     a.label('lc_dt')
     a.add_l_rr(0, 1); a.mov_l_to_abs(1, LCLK_LAST)
-    a.mov_w_imm(441, 1); a.mulxu_w(1, 0)
+    a.mulxu_w(2, 0)
     a.mov_w_from_abs(LACC, 1); a.extu_l(1); a.add_l_rr(1, 0)
-    a.mov_w_imm(160, 1); a.divxu_w(1, 0); a.mov_w_rr(8, 1); a.mov_w_to_abs(1, LACC)
-    a.extu_l(0); a.mov_l_from_abs(LPHASE, 1); a.add_l_rr(0, 1)
+    a.mov_w_rr(0, 1); a.and_w_imm(0x1FFF, 1); a.mov_w_to_abs(1, LACC)                # the part below one unit
+    for _ in range(6): a.shlr_l2(0)
+    a.shlr_l(0)
+    a.mov_l_from_abs(LPHASE, 1); a.add_l_rr(0, 1)
     a.mov_l_from_abs(LLEN, 0)
     a.label('lc_wrap')
     a.cmp_l_rr(0, 1); a.bcs('lc_done'); a.sub_l(0, 1); a.bra('lc_wrap')
     a.label('lc_done')
     a.mov_l_to_abs(1, LPHASE)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LCLK_LAST, 1); a.sub_l(1, 0); a.bne16('lc_run')
-    a.rts()
+    a.jsr('now_ms0'); a.mov_l_from_abs(LCLK_LAST, 1); a.sub_l(1, 0); a.bne16('lc_run')
+    a.pop_l(2); a.rts()
 
     # start pending layers: layer 1 starts the clock; layer n starts when the clock reaches its phase
     a.label('lp_sched')
@@ -4421,7 +4462,7 @@ def build():
     a.btst_abs(0, LRUN); a.bne16('ls_run')
     a.btst_imm(0, 'r0l'); a.beq16('ls_out')
     a.sub_l(0, 0); a.mov_l_to_abs(0, LPHASE); a.mov_w_to_abs(0, LACC)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LCLK_LAST)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LCLK_LAST)
     set_byte(LRUN, 1); a.bclr_abs(0, LPEND)
     a.mov_b_from_abs(LAYPAD, 'r0l'); a.extu_w(0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
     trace('N', lambda: a.mov_w_imm(0, 0))                        # layer 1 note-on
@@ -4434,9 +4475,9 @@ def build():
         a.bcc(ok); a.mov_l_from_abs(LLEN, 1); a.add_l_rr(1, 0)
         a.label(ok)
         a.cmp_l_imm(TRIG_WIN, 0); a.bhi16(nx)
-        a.bsr16('u2ms'); a.mov_l_from_abs(TICK_MS, 4); a.add_l_rr(0, 4)              # er4 = start time
+        a.bsr16('u2ms'); a.jsr('now_ms4'); a.add_l_rr(0, 4)              # er4 = start time
         a.label(spin)
-        a.mov_l_from_abs(TICK_MS, 0); a.sub_l(4, 0); a.bmi(spin)
+        a.jsr('now_ms0'); a.sub_l(4, 0); a.bmi(spin)
         a.bclr_abs(i, LPEND)
         a.mov_b_from_abs(LAYPAD + i, 'r0l'); a.extu_w(0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
         trace('N', lambda: a.mov_w_imm(i, 0))                    # layer i+1 note-on
@@ -4489,14 +4530,14 @@ def build():
 
     # PAD SAMPLING / footswitch pressed
     a.label('lp_press')
-    a.push_l(0); a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LV_T0); a.pop_l(0)   # trace ms count from here
+    a.push_l(0); a.jsr('now_ms0'); a.mov_l_to_abs(0, LV_T0); a.pop_l(0)   # trace ms count from here
     trace_b('R', LSTATE)
     a.btst_abs(0, LOOPTAKE); a.beq('lv_pnq')
     trace('Q', lambda: a.mov_w_from_abs(REC_MS + 2, 0))         # a press during a take: its record ms so far
     a.label('lv_pnq')
     set_byte(LMSG, 0); set_byte(LPRESSED, 1)
     a.mov_b_from_abs(LSTATE, 'r0l'); a.mov_b_to_abs('r0l', LST_AT_PRESS)
-    since(LPRESS_T); a.mov_l_from_abs(TICK_MS, 1); a.mov_l_to_abs(1, LPRESS_T)
+    since(LPRESS_T); a.jsr('now_ms1'); a.mov_l_to_abs(1, LPRESS_T)
     a.bra('lpp_single')                                         # v1.9: taps only (EXIT / LEFT / DOWN do the rest)
     a.cmp_l_imm(DTAP_MS, 0); a.bcc('lpp_single')
     a.mov_b_from_abs(LSTATE, 'r0l')                             # double tap
@@ -4676,20 +4717,29 @@ def build():
     a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_GET)
     a.mov_w_rr(0, 0); a.beq16('ld_fail')
     a.mov_w_disp(12, 7, 0); a.cmp_w_imm(0xFFFF, 0); a.beq16('ld_fail')   # no wave: nothing recorded
-    a.mov_l_ind(7, 5); a.mov_l_ld_disp(4, 7, 4); a.sub_l(5, 4)            # er5 = start, er4 = length
+    a.mov_l_rr(7, 0); a.bsr16('pad_units'); a.mov_l_rr(0, 4); a.mov_l_rr(1, 5)       # er4 = length, er5 = start, in units
     trace('D', lambda: a.mov_w_rr(4, 0))
+    a.mov_l_rr(4, 4); a.beq16('ld_short')
+    a.push_l(4)                                                 # the length as recorded
     a.mov_b_from_abs(NLAYER, 'r0l'); a.bne16('ld_dub')
-    a.cmp_l_imm(MIN_UNITS, 4); a.bcs16('ld_short')              # first layer sets the loop (100 ms .. 60 s)
-    a.cmp_l_imm(MAX_UNITS, 4); a.bcs('ld_l1'); a.mov_l_imm(MAX_UNITS, 4)
+    a.bsr16('lp_rate'); a.mov_w_imm(MAX_MS2, 0); a.mulxu_w(2, 0)                   # 60 s at this sample rate
+    for _ in range(6): a.shlr_l2(0)
+    a.cmp_l_rr(0, 4); a.bcs('ld_l1'); a.mov_l_rr(0, 4)
     a.label('ld_l1')
-    a.mov_l_to_abs(4, LLEN); a.mov_l_rr(4, 0); a.bsr16('u2ms'); a.mov_w_to_abs(0, LLEN_MS)
+    a.mov_l_rr(4, 0); a.bsr16('u2ms')                           # first layer sets the loop (100 ms .. 60 s)
+    a.cmp_l_imm(MIN_MS, 0); a.bcc('ld_l2'); a.pop_l(0); a.bra16('ld_short')
+    a.label('ld_l2')
+    a.mov_w_to_abs(0, LLEN_MS); a.mov_l_to_abs(4, LLEN)
     a.sub_l(0, 0); a.mov_l_to_abs(0, LAYPH); set_byte(LRUN, 0)
     a.bra('ld_set')
     a.label('ld_dub')
     a.mov_l_from_abs(LLEN, 0); a.cmp_l_rr(0, 4); a.bcs('ld_set'); a.mov_l_rr(0, 4)   # exactly one loop
     a.label('ld_set')
-    a.mov_l_rr(5, 0); a.add_l_rr(4, 0); a.mov_l_st_disp(0, 4, 7)           # end = start + length
-    a.mov_l_st_disp(5, 8, 7)                                                 # loop point = start
+    a.pop_l(0); a.cmp_l_rr(0, 4); a.beq('ld_keep')              # not cut: the end stays as Roland wrote it
+    a.mov_l_rr(7, 0); a.add_l_imm(4, 0); a.push_l(0)            # end = start + length, as a disk position
+    a.mov_l_rr(5, 1); a.add_l_rr(4, 1); a.mov_w_disp(16, 7, 0); a.mov_w_rr(0, 8); a.mov_w_imm(1, 0); a.jsr(UNITS2POS); a.adds4(7)
+    a.label('ld_keep')
+    a.mov_l_ind(7, 0); a.mov_l_st_disp(0, 8, 7)                 # loop point = start
     a.mov_b_ld_disp(14, 7, 'r0l'); a.and_b_imm(0xF0, 'r0l'); a.or_b_imm(0x05, 'r0l')   # TRIG, loop S-E
     a.mov_b_st_disp('r0l', 14, 7)
     a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_SET)
@@ -4724,7 +4774,7 @@ def build():
     a.mov_b_from_abs(TR_POS, 'r2l'); a.mov_b_imm(3, 'r2h'); a.mulxu_b('r2h', 2); a.extu_l(2); a.add_l_imm(TRACE, 2)
     a.mov_b_st('r1l', 2); a.mov_b_st_disp('r0h', 1, 2); a.mov_b_st_disp('r0l', 2, 2)
     a.push_l(0)                                                 # + ms since the last looper press (max 0xFFFF)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(LV_T0, 2); a.sub_l(2, 0)
+    a.jsr('now_ms0'); a.mov_l_from_abs(LV_T0, 2); a.sub_l(2, 0)
     a.cmp_l_imm(0x10000, 0); a.bcs('lv_tra'); a.mov_l_imm(0xFFFF, 0)
     a.label('lv_tra')
     a.mov_b_from_abs(TR_POS, 'r2l'); a.mov_b_imm(2, 'r2h'); a.mulxu_b('r2h', 2); a.extu_l(2); a.add_l_imm(LV_TRT, 2)
@@ -4767,7 +4817,7 @@ def build():
     putc(' '); a.rts()
     a.label('lp_draw_dbg')
     a.push_l(2); a.push_l(3)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LDRAW_T)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LDRAW_T)
     a.bsr16('gfx_clear')
     a.mov_l_imm(DBGTXT, 1)
     for ch, var in (('M', MSTATE), ('T', LOOPTAKE), ('S', LSTATE), ('N', NLAYER)):
@@ -4800,7 +4850,7 @@ def build():
     a.label('lp_draw')
     a.mov_b_from_abs(LDEBUG, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne16('lp_draw_dbg')
     a.push_l(2); a.push_l(3)
-    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, LDRAW_T)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LDRAW_T)
     a.bsr16('gfx_clear')
     for st, icon, lbl, help_ in LP_STATES:                      # icon + state, help line (or meter)
         nx, nb = uniq('lws'), uniq('lwb')

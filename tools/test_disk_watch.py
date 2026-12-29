@@ -18,7 +18,7 @@ def main(image_path):
     def case(regs, secs=70, needs_reset=False, wake=0, mounts=True, away=None, present=0):
         """regs = what the drive shows from `wake` ms on -> dict(checks, loads, resets, first = ms of the first check)"""
         sim = test_v10.KeysSim(img, labels); e = sim.e; o = dict(checks=0, loads=0, resets=0, first=None); st = dict(need=needs_reset, t0=0)
-        now = lambda: e.rl(bm.TICK_MS) - st['t0']; rb, ww = e.rb, e.ww
+        now = lambda: bm.tick_ms(e.rl(bm.TICK_MS)) - st['t0']; rb, ww = e.rb, e.ww
         def reg(a):
             if now() < wake: return 0x80
             return 0 if st['need'] else regs.get(a, 0)
@@ -34,14 +34,14 @@ def main(image_path):
         e.stubs[bm.DISK_CHECK] = chk; e.stubs[bm.DISK_GO] = lambda e: o.__setitem__('loads', o['loads'] + 1)
         e.stubs[bm.FORCE_SCREEN] = lambda e: None
         e.wb(bm.DRIVE_PRESENT, present); e.wb(bm.DISK_STATE, 0); e.wb(bm.PAGE, bm.P_HOME); e.wb(bm.MSG_INDEX, 0)
-        t = 1000; e.wl(bm.TICK_MS, t); st['t0'] = t; sim.call('scr_msg', 0)          # "Please Insert Zip Disk" -> home
+        t = 1000; e.wl(bm.TICK_MS, bm.ticks(t)); st['t0'] = t; sim.call('scr_msg', 0)          # "Please Insert Zip Disk" -> home
         for i in range(secs * 10):
             t += 100
             if away and away[1] <= i * 100 < away[2]:
                 if away[0] == 'stock': continue
                 e.wb(bm.PAGE, bm.P_MPC)
             else: e.wb(bm.PAGE, bm.P_HOME)
-            sim.t = t; e.wl(bm.TICK_MS, t); sim.call('disk_watch')
+            sim.t = t; e.wl(bm.TICK_MS, bm.ticks(t)); sim.call('disk_watch')
         o['left'] = e.rb(bm.DWN); print('    ', o); return o
     ZIP = {0x60001C: 0, 0x600004: 1, 0x600006: 1, 0x600008: 0x14, 0x60000A: 0xEB}
     CARD = {0x60001C: 0x50, 0x600004: 1, 0x600006: 1}

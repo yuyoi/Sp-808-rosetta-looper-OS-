@@ -19,7 +19,7 @@ def main(image_path, out):
         """-> (r0, ms waited, bank, message)"""
         sim = test_v09.Sim(open(image_path, 'rb').read(), bm.build()[1]); e = sim.e; ms = [0]
         def service(e):
-            ms[0] += 1; sim.t += 1; e.wl(bm.TICK_MS, int(sim.t))
+            ms[0] += 1; sim.t += 1; e.wl(bm.TICK_MS, bm.ticks(sim.t))
             if ready_at is not None and ms[0] >= ready_at: e.wb(bm.DISK_REQ, e.rb(bm.DISK_REQ) & ~2)
             if ms[0] > 20000: raise RuntimeError('still waiting after 20 s')
         def key(e): e.s16(0, bm.K_EXIT if exit_at is not None and ms[0] >= exit_at else 0)
@@ -30,7 +30,7 @@ def main(image_path, out):
         def ask_read(e): e.wb(bm.DISK_REQ, e.rb(bm.DISK_REQ) | 2); e.s16(0, 1)               # 0x1220FC: "read this bank"
         e.stubs[0x1220FC] = ask_read
         lo, e.code_lo = e.code_lo, 0x137000                 # (the sim skips stock calls below code_lo: let these two run)
-        e.wl(bm.TICK_MS, int(sim.t)); t0 = sim.t; r = sim.call('bank_load', bank) & 0xFFFF; e.code_lo = lo; waited = round(sim.t - t0)
+        e.wl(bm.TICK_MS, bm.ticks(sim.t)); t0 = sim.t; r = sim.call('bank_load', bank) & 0xFFFF; e.code_lo = lo; waited = round(sim.t - t0)
         idle = e.rl(bm.BANK_STATE) == bm.BANK_ST_IDLE and not e.rb(bm.BANK_FLAGS + 1) & 0x80 and not e.rb(bm.DISK_REQ) & 2
         sim.call('draw'); shots.append(('bank %d: r0 %d, %d ms' % (bank, r, waited), sim.shot()))
         return r, waited, e.rb(bm.CUR_BANK), e.rb(bm.MSG), idle
