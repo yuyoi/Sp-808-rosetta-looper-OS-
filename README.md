@@ -120,7 +120,7 @@ folder and, optionally, your Zip / ZuluIDE disk image. It builds `SP808.PRG` and
 (a `.bak` is made first, and the file is read back to check it). Command line:
 `python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img]`.
 CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zip` for Roland's own OS + CF only
-(the EX build is for SP-808EX units only). See [CF cards](#cf-cards-no-zip-needed).
+(the EX build is made for the SP-808EX; a tester also runs it on a normal SP-808. It is version 1.002, so coming from Rosetta hold HOLD at power-on). See [CF cards](#cf-cards-no-zip-needed).
 
 ### CF cards (no Zip needed)
 
@@ -311,6 +311,6 @@ Last of October:
   before). It works on Rosetta and on Roland's stock OS 1.05 / SP-808EX 1.001 (Rosetta Patcher option).
   To try it: write an SP-808 disk image raw onto the card, install from the Zip / ZuluIDE first, then swap in the
   adapter (card as master). LAB > DISK INFO shows what the unit detected. Hardware: stock 1.05 + CF boots, samples, saves and survives a
-  power-cycle, and so does EX 1.001 + CF (first card version; the newer card code, v2.01 to v2.11, is in the EX build too but only checked in the emulator there); please report other cards and adapters on Discord.
+  power-cycle, and so does EX 1.001 + CF (on an SP-808EX with the first card version; with the v2.11 card code on a normal SP-808: boots and formats 1 GB partitions, SD35VC0 with an SD card and StarTech with a CF card). The EX OS only opens partition 1; please report other cards and adapters on Discord.
 - [ ] Strip the groove/song screens.
 - [ ] Doom.

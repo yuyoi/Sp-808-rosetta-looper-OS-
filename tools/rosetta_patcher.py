@@ -104,8 +104,8 @@ def run(upd, outdir, disk=None, log=print, stock=False, cf=False):
         'it contains Roland code; share the patcher instead.')
     if cf:
         log('CF beta: install from the Zip / ZuluIDE as usual, then swap in the CF adapter (card as master) with an '
-            'SP-808 disk image written to the card. Works on hardware; please report your card and adapter. An EX OS build is for '
-            'SP-808EX units only.')
+            'SP-808 disk image written to the card. Works on hardware; please report your card and adapter. An EX OS build is made '
+            'for the SP-808EX (a tester also runs it on a normal SP-808).')
     return prg
 
 
