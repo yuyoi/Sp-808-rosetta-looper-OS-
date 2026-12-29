@@ -546,7 +546,7 @@ BTMASK, BTON = RAM_BASE + 0x504, RAM_BASE + 0x506
 # ---- parallel lanes (2026-10-15, PARALLEL.md): RAM 0x000-0x7FF is taken; each lane allocates only inside its block,
 # and puts its power-on values / strings in its own list (one line each, so merges don't collide).
 LANE_RAM = dict(lead=(RAM_BASE + 0x800, RAM_BASE + 0xC00), mfx=(RAM_BASE + 0xC00, RAM_BASE + 0x1000),
-                loop=(RAM_BASE + 0x1000, RAM_BASE + 0x1800))                 # 0x1800-0x1FFF spare, FB at 0x2000
+                loop=(RAM_BASE + 0x1000, RAM_BASE + 0x1800))                 # 0x1800-0x1FEF spare, 0x1FF0-0x1FFF = Neo's patch, FB at 0x2000
 INIT_LEAD = []                                  # (address, byte) set at power-on, lead lane (KEYS / synth)
 INIT_MFX = [(MPX + i, mfxdsp.PX_DEFAULT[i % 3]) for i in range(9)]   # MFX lane (v1.99: P4-P6 per slot)
 # ---- VOICE (v2.0, MFX lane): vocdsp.py = Narrator voice chain + vocoder in DSP1, ENGINE row = OFF / MFX / VOICE ----

@@ -1344,3 +1344,15 @@ Repeat structure, found by comparing opcode bytes:
   stock screen the position was wrong and the next overdub would land off. Now it takes as many steps as it needs. In v2.11
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
+
+### OPEN (2026-12-29): main loop stalls 2-14 s on the DDS-DSP pages after pad hits
+- Seen on hardware (v2.11 + Neo's patch, pads and keys sent over MIDI): 1.9, 2.0, 3.9, 4.0, 8.5, 14 s. The LCD interrupt keeps
+  running, queued keys come out afterwards. One hang after fast chords was already noted for v1.72.
+- Suspects, none proven: every DSP coefficient write calls 0x10985A, which polls busy (0xC00003 bit 7) up to 0x40000 times and
+  then writes anyway; before that it runs the stream service 0x14193E + 0x120C30 if 0x421D8A = 1 and 0x4278B4 != 0. The writers
+  0x1089C6, 0x108A5C and 0x108B64 also poll busy with no limit.
+- 0x1089C6 can write DSP1 (r0 bit 12) and is NOT in our GATES list.
+- v2.11 on the unit: 6 stalls over 1 s in 299 rounds (2 on VOICES, 4 on OSC); the other rounds answered in 54 ms (middle).
+- Next: sample the interrupted PC during a stall (Neo's patch sends it), then `tools/pcwhere.py` names it. The boot ROM sets
+  SYSCR = 0x31, so an interrupt saves EXR, a spare byte, CCR, PC (3 bytes).
+- **Reserved for Neo's patch:** flash 0x1BF800 and up (1052 bytes on 2026-12-29), RAM 0x43DFF0-0x43DFFF.
