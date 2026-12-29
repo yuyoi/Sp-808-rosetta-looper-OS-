@@ -1345,14 +1345,26 @@ Repeat structure, found by comparing opcode bytes:
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
-### OPEN (2026-12-29): main loop stalls 2-14 s on the DDS-DSP pages after pad hits
-- Seen on hardware (v2.11 + Neo's patch, pads and keys sent over MIDI): 1.9, 2.0, 3.9, 4.0, 8.5, 14 s. The LCD interrupt keeps
-  running, queued keys come out afterwards. One hang after fast chords was already noted for v1.72.
-- Suspects, none proven: every DSP coefficient write calls 0x10985A, which polls busy (0xC00003 bit 7) up to 0x40000 times and
-  then writes anyway; before that it runs the stream service 0x14193E + 0x120C30 if 0x421D8A = 1 and 0x4278B4 != 0. The writers
-  0x1089C6, 0x108A5C and 0x108B64 also poll busy with no limit.
-- 0x1089C6 can write DSP1 (r0 bit 12) and is NOT in our GATES list.
-- v2.11 on the unit: 6 stalls over 1 s in 299 rounds (2 on VOICES, 4 on OSC); the other rounds answered in 54 ms (middle).
-- Next: sample the interrupted PC during a stall (Neo's patch sends it), then `tools/pcwhere.py` names it. The boot ROM sets
-  SYSCR = 0x31, so an interrupt saves EXR, a spare byte, CCR, PC (3 bytes).
-- **Reserved for Neo's patch:** flash 0x1BF800 and up (1052 bytes on 2026-12-29), RAM 0x43DFF0-0x43DFFF.
+### v2.13 (2026-12-29): KEYS no longer hangs on a bank that can't be loaded
+- **Seen on hardware** (v2.12 + Neo's patch): dead for minutes after a pad hit on the DDS-DSP pages, LCD interrupt still running.
+  About 100 sampled PCs: 0x137CC2-137DD6, 0x120C30-120F76, 0x1221A6-12220E, 0x122B2A-66, 0x104640-1046BA; stack 0x179D44 (our
+  `keys_sample`) <- 0x137B62 <- 0x137B70.
+- **Cause:** a pad pick whose bank is not the loaded one called Roland's "switch bank and wait" (0x137B5A). It has no time limit, and
+  a read that fails is simply asked again. With no bank loaded (0x40323C = 0xFF) KEYS picks bank 0, so EVERY pad hit went there.
+- **Which failure it was on the unit:** the read call 0x104640 was seen, but never the disk routine under it (0x106198). So it gave up
+  before touching the drive: no volume mounted (0x40F446 = 0) or no valid start cluster for the bank file. The emulator with no
+  volume loops through the same addresses; a drive that hangs in the middle of a read does not (0x401000 stays 0x20 there and
+  the service returns at once). Why the disk was not there after that restart is not known yet.
+- **Fix:** `bank_load` = the same Roland steps (0x137AFA, then 0x120C30 + 0x137D9E until done) with: no volume = NO DISK at once;
+  4 s = BANK NOT LOADED; EXIT leaves; LOADING BANK after 0.3 s. On the way out the request is taken back (0x427578 bit 7, 0x422138
+  bit 1, state 0x4275A6 = idle) and the bank becomes "none", so a later pad hit loads it again. If Roland is still SAVING the
+  old bank at that moment, that part is left alone.
+- **Tested in the emulator:** `tools/test_bank_load.py`, and Roland's own code on a card image: good disk 12 ms with the same pad table
+  as before, no disk, failing reads, a drive that hangs, EXIT. Full suite clean too; Neo's patch and update tests pass on it.
+  Not run on hardware yet.
+- 0x401000 = the disk command that is running (0x20 read, 0x30 write, 0xEC identify; 0 = none).
+- **Still open:** v2.11 stalled too, 1.9-14 s, 6 times in 299 rounds (2 on VOICES, 4 on OSC; the other rounds 54 ms). No PCs were
+  sampled then, so it is not known to be the same thing. Other waits without a limit: 0x10985A (busy up to 0x40000 polls, plus the
+  stream service), 0x1089C6, 0x108A5C, 0x108B64. 0x1089C6 can write DSP1 (r0 bit 12) and is NOT in our GATES list.
+- Tools for the next one: Neo's patch sends the interrupted PC, `tools/pcwhere.py` names it (SYSCR = 0x31: EXR, spare byte, CCR, PC).
+- **Reserved for Neo's patch:** flash 0x1BF800 and up (1130 bytes on 2026-12-29, "COLOUR 3", up to 0x1BFC69), RAM 0x43DFF0-0x43DFFF.

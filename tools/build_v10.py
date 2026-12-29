@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1212, '2.12'              # 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1213, '2.13'              # 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -254,6 +254,10 @@ FRAME_MS, PEAK_HOLD_FR, METER_SEGS = 100, 15, 42
 PAD_GET, PAD_SET, PAD_SET_POST, PAD_REFRESH = 0x122946, 0x1229C2, 0x10B8DC, 0x137BC4
 SMP_BANK, SMP_PAD, CUR_BANK = 0x4277C7, 0x4277C8, 0x40323C
 BANK_SWITCH = 0x137B5A                      # (r0l = bank) 0x137AFA switch + wait until the pads are loaded (disk, blocking)
+BANK_START, BANK_STEP, DISK_SERVICE = 0x137AFA, 0x137D9E, 0x120C30         # its parts: ask, run the state (0 = done), disk work
+BANK_STATE, BANK_ST_IDLE, BANK_ST_LOAD = 0x4275A6, 0x137BF4, 0x137CC0      # state routine
+BANK_FLAGS, DISK_REQ, VOL_CLUSTERS = 0x427578, 0x422138, 0x40F446          # bit 7 = switch asked; bit 1 = read a bank; 0 = no disk
+BANK_LIMIT_MS = 4000
 SMP_FLAGS_LO = 0x4277D1                     # low byte of the sampling flags word 0x4277D0 (word bit 6 = take done)
 ANIM_BASE = 0x1A0000                        # moved from 0x170000: our code area grew past 20 KB
 PAD_NORMAL = 0x137042                       # pad vtable -> normal play (0x1653E8)
@@ -727,7 +731,8 @@ MS_IDLE, MS_ARMED, MS_REC = 0, 1, 2
 
 TILES = [('mpc', 'MPC'), ('loop', 'LOOP'), ('keys', 'KEYS'), ('edit', 'S-EDIT'), ('dds', 'DDS-DSP'), ('route', 'ROUTING'), ('lab', 'LAB'), ('mfx', 'MFX'), ('sys', 'SYS')]   # 4 shown, scrolls
 SMODE_NAMES = ['NEXT FREE', 'CLASSIC', 'TAP', 'HOLD']
-POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED')]   # MSG 1-3
+POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED'),
+          ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK')]   # MSG 1-3; 4-6 on every page (d_flush)
 GRID_X, GRID_Y = 99, 1                      # 4x4 pad map, 6 px pads, 1 px gaps
 
 
@@ -1221,7 +1226,7 @@ def build():
     D.mode(gfxlib.M_INV); fill_r3(1, 1, 4, 4); D.mode(gfxlib.M_SET)
     # ---- message pop-ups ----
     a.label('d_msg')
-    for k, (lbl, s) in enumerate(POPUPS, 1):
+    for k, (lbl, s) in enumerate(POPUPS[:3], 1):
         nx = uniq('pm')
         a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(k, 'r0l'); a.bne16(nx)
         D.popup(lbl, len(s))
@@ -1434,6 +1439,9 @@ def build():
     a.bsr16('gfx_fill'); D.mode(gfxlib.M_SET); a.rts()
 
     a.label('d_flush')
+    for k in (4, 5, 6):                                   # bank messages: over whatever page is open
+        nx = uniq('pf'); a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(k, 'r0l'); a.bne16(nx)
+        D.popup(POPUPS[k - 1][0], len(POPUPS[k - 1][1])); a.label(nx)
     a.bsr16('gfx_flush')
     a.pop_l(3); a.pop_l(2)
     a.rts()
@@ -1871,13 +1879,44 @@ def build():
     dsp_coef('thru_l', THRU); dsp_coef('thru_r', THRU)
     a.rts()
 
+    # v2.13: Roland's "switch bank and wait" (0x137B5A) waits forever: with no disk, or when the read fails, it tries again
+    # and again (hw: dead for minutes). The same steps here, but no disk = out at once, 4 s = out, EXIT = out.
+    a.label('bank_load')                       # r0l = bank -> r0 = 1 loaded, 0 not (MSG tells why)
+    a.push_l(4)
+    a.mov_w_from_abs(VOL_CLUSTERS, 1); a.bne('bkl_go')
+    set_byte(MSG, 4); a.mov_w_imm(0, 0); a.pop_l(4); a.rts()
+    a.label('bkl_go')
+    a.extu_w(0); a.jsr(BANK_START)
+    a.mov_l_from_abs(TICK_MS, 4)
+    a.label('bkl_lp')
+    a.jsr(BANK_STEP); a.mov_w_rr(0, 0); a.beq16('bkl_ok')
+    a.jsr(DISK_SERVICE)
+    a.mov_l_from_abs(TICK_MS, 0); a.sub_l(4, 0)                                      # er0 = ms so far
+    a.cmp_l_imm(BANK_LIMIT_MS, 0); a.bcc('bkl_late')
+    a.cmp_l_imm(300, 0); a.bcs('bkl_key')
+    a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(6, 'r0l'); a.beq('bkl_key')
+    set_byte(MSG, 6); a.bsr16('draw')
+    a.label('bkl_key')
+    a.bsr16('rk_getkey'); a.cmp_w_imm(K_EXIT, 0); a.bne('bkl_lp')
+    set_byte(MSG, 0); a.bra('bkl_drop')
+    a.label('bkl_late'); set_byte(MSG, 5)
+    a.label('bkl_drop')                        # take the request back, or Roland's code tries it again on every pass
+    a.bclr_abs(7, BANK_FLAGS + 1)
+    a.mov_l_from_abs(BANK_STATE, 0); a.cmp_l_imm(BANK_ST_LOAD, 0); a.bne('bkl_no')   # (still saving the old bank: leave that)
+    a.bclr_abs(1, DISK_REQ); a.mov_l_imm(BANK_ST_IDLE, 0); a.mov_l_to_abs(0, BANK_STATE)
+    set_byte(CUR_BANK, 0xFF)                                                         # its pads are empty now: "no bank"
+    a.label('bkl_no'); a.mov_w_imm(0, 0); a.pop_l(4); a.rts()
+    a.label('bkl_ok')
+    a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(6, 'r0l'); a.bne('bkl_o2'); set_byte(MSG, 0)
+    a.label('bkl_o2'); a.mov_w_imm(1, 0); a.pop_l(4); a.rts()
+
     a.label('keys_sample')                     # ENTER: play the source pad through DSP1 and record it there
-    set_byte(KBSEL, 0)
+    set_byte(KBSEL, 0); set_byte(MSG, 0)
     a.mov_b_from_abs(KSTATE, 'r0l'); a.cmp_b_imm(KS_IDLE, 'r0l'); a.beq('ks_go')
     a.cmp_b_imm(KS_PLAY, 'r0l'); a.bne16('ks_out')
     a.label('ks_go')
     a.mov_b_from_abs(KBANK, 'r0l'); a.mov_b_from_abs(CUR_BANK, 'r1l'); a.cmp_b_rr('r1l', 'r0l'); a.beq('ks_bank_ok')
-    a.extu_w(0); a.jsr(BANK_SWITCH)                                                  # stock: save, load, wait
+    a.bsr16('bank_load'); a.mov_w_rr(0, 0); a.beq16('ks_out')                        # v2.13: with a time limit
     a.label('ks_bank_ok')
     a.mov_b_from_abs(KSRC, 'r0l'); a.and_w_imm(0x000F, 0); a.jsr(PAD_USED); a.mov_w_rr(0, 0); a.beq16('ks_out')
     a.mov_b_from_abs(KSRC, 'r0h'); a.mov_b_from_abs(CUR_BANK, 'r0l'); a.mov_l_imm(SAVED, 1); a.jsr(PAD_GET)

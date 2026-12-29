@@ -47,6 +47,8 @@ class KeysSim(test_v09.Sim):
             self.pads = self.banks.get(nb) or {p: bytearray(test_v09.EMPTY) for p in range(16)}
             e.wb(bm.CUR_BANK, nb); self.log.append((round(self.t, 1), 'bank', nb))
         s[bm.BANK_SWITCH] = bank_switch
+        s[bm.BANK_START] = bank_switch; s[bm.BANK_STEP] = lambda e: e.s16(0, 0)     # v2.13: asked and waited for in parts
+        e.ww(bm.VOL_CLUSTERS, 0x3C67)                        # a disk is in
         e.wb(bm.FX_ROUTE_CODE, 0x01)                         # stock: send/return
         self.leds = []                                       # Roland's LED on / off, on the state bits (v1.91)
         def led(on):
