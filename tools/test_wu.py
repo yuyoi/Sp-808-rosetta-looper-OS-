@@ -56,7 +56,7 @@ class Rig:
     def x():
         L = bm.build()[1]
         return dict(now=L['now_ms0'], page=bm.PAGE, home=bm.P_HOME, cur=bm.CUR_SCREEN, screen=bm.SCREEN, busy=(bm.MSTATE, bm.LRUN, bm.KACTIVE), cmd=0x401000, force=bm.FORCE_SCREEN,
-                    state=bm.DISK_STATE, check=bm.DISK_CHECK, go=bm.DISK_GO)
+                    state=bm.DISK_STATE, check=bm.DISK_CHECK, go=bm.DISK_GO, sig=bm.build()[1]['drive_sig'])
     def junk(self, n):                                               # Roland's routines keep er2-er6 only
         self.log.append(n); self.e.er[0], self.e.er[1] = 0xDEADBEE1, 0xBADC0DE3
     def mem(self, a, n): return bytes(self.e.flash[a - 0x100000:a - 0x100000 + n]) if a < 0x400000 else bytes(self.e.ram[a - 0x400000:a - 0x400000 + n])
@@ -206,6 +206,7 @@ def unit(old, new, boot, ram0):
         def __init__(self, power_cut=None):
             super().__init__(old); self.boot = boot; self.ram[:0x40000] = ram0[:0x40000]; self.fl = bytearray(old[:wp.SIZE]) + b'\xff' * 0x40000; self.mode, self.busy, self.last, self.latch = 'read', 0, None, 0
             self.code_lo, self.code_hi = 0, 0x1000000; self.n = 0; self.sent = 0; self.at = 0; self.hist = []; self.wrote = 0; self.cut = power_cut
+            self.ide = {4: 3, 6: 1, 8: 0xFE, 10: 0xFF, 0x1C: 0x50}; self.mode_hi = 0x49; self.before = None      # a ZuluIDE after a command, the gate array in ATAPI mode
         def rb(self, a):
             a &= 0xFFFFFF
             if 0x100000 <= a < 0x200000:
@@ -213,12 +214,14 @@ def unit(old, new, boot, ram0):
                 if a & 1 and self.busy: self.busy -= 1; return 0
                 return 0x80 if a & 1 else 0
             if a < 0x100000: return boot[a]
+            if 0x600000 <= a < 0x600020: return self.ide.get(a - 0x600000, 0)
             if 0x400000 <= a < 0x800000: return self.ram[a - 0x400000] if a - 0x400000 < len(self.ram) else 0
             if a == wu.KEYS: self.held = getattr(self, 'held', 0) + 1; return 8 if self.st() == wp.ASK and self.held > 400 else 0
             if a == wu.SSR: return 0x84
             return self.onchip[a - 0xFFF000] if a >= 0xFFF000 else 0
         def wb(self, a, v):
             a &= 0xFFFFFF; v &= 255
+            if a == 0x60000E and v == 8 and self.mode_hi & 8: self.ide = {4: 1, 6: 1, 8: 0x14, 10: 0xEB, 0x1C: 0}; self.before = self.wrote
             if 0x100000 <= a < 0x200000:
                 if a & 1: self.cmd(a - 1, self.latch << 8 | v)
                 else: self.latch = v
@@ -254,7 +257,7 @@ def unit(old, new, boot, ram0):
         u.stubs[L['crc32']] = crc; u.stubs[L['copy']] = copy
         for a, v in wu.INIT: u.wb(a, v)
         for a in (0x4017EE, 0x4017EF, 0x401F33, bm.DISK_STATE): u.wb(a, 0)                 # all else as the booted unit left it, with its disk mounted
-        u.wb(0x401000, 0xA0); u.wb(bm.DRIVE_PRESENT, 1); u.ww(bm.VOL_CLUSTERS, 0)            # no card in the drive, as read on the unit
+        u.wb(0x401000, 0xA0); u.wb(bm.DRIVE_PRESENT, 1); u.wb(bm.DRIVE_ATAPI, 1); u.ww(bm.VOL_CLUSTERS, 0)            # no card in the drive, as read on the unit
         u.ww(bm.CUR_SCREEN, bm.SCREEN); u.wb(bm.PAGE, bm.P_HOME); u.put(fs[0])
         while u.rw(0x4017EE) >> 8 != u.rw(0x4017EE) & 255: u.steps = 0; u.call(L['midi'])
         step = u.step
@@ -271,6 +274,7 @@ def unit(old, new, boot, ram0):
         except Restart: pass
         return u
     u = go(); check(bytes(u.fl[:wp.SIZE]) == new and u.hist[-1] == wp.WRITE, 'a whole unit with Roland\'s own code: question, YES, blocks, flash written, restart (states %s, %.0f M steps)' % (u.hist, u.n / 1e6))
+    check(u.ide[8] == 0x14 and u.before == 0, 'the drive is back at its power-on registers before the first write to the flash')
     ok = lambda f: f[0] == 0x5A and f[4:12] == b'TS25ESYS' and f[:32] == f[wp.SIZE - 32:wp.SIZE]
     total = u.wrote; r = []
     for part in (.002, .3, .999):

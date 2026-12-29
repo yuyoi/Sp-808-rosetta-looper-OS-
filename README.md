@@ -5,7 +5,7 @@
 # SP-808 Rosetta Legacy OS
 
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
-SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.20** (December 2026): **change the card with the power on** (LAB > CARD > SWAP CARD), tested in the emulator only so far. Since v2.17 **the OS takes its next update over Wi-Fi** or a MIDI cable instead of the card. The first one ran on a real SP-808EX on 2026-12-29: v2.17 to v2.18, 104 bytes, about 50 seconds from YES to the home menu. That was with no disk in; with a disk in (needs v2.18 or newer) and over a MIDI cable it is tested in the emulator only. v2.16 is for a disk that stays missing after an update. v2.15 fixed the loop length, and all times and tempos are real now (they ran 31 % fast): on a real SP-808, takes of 1 to 22 s and an overdub have the right length and stay together. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
+SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.21** (December 2026): a likely fix for **a disk that stays missing after an update** (until then: turn the unit off and on once), tested in the emulator only so far. v2.20 = **change the card with the power on** (LAB > CARD > SWAP CARD), also emulator only. Since v2.17 **the OS takes its next update over Wi-Fi** or a MIDI cable instead of the card. The first one ran on a real SP-808EX on 2026-12-29: v2.17 to v2.18, 104 bytes, about 50 seconds from YES to the home menu. That was with no disk in. With a disk in (needs v2.18 or newer) v2.18 to v2.20 worked on the same unit, 21 KB in about a minute, but the disk was missing after the restart. Over a MIDI cable it is tested in the emulator only. v2.15 fixed the loop length, and all times and tempos are real now (they ran 31 % fast): on a real SP-808, takes of 1 to 22 s and an overdub have the right length and stay together. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
 
 **New**
 - **SD and CF cards work instead of the Zip drive**, on hardware. CF works with Roland's own OS too. How to: [CF cards](#cf-cards-no-zip-needed).
@@ -178,7 +178,7 @@ On the SP-808: power on with the disk in, answer **YES** to "Update System?", th
 the Zip. Hold **HOLD** at power-on to force the prompt. **Back up your disk image first.**
 **With a ZuluIDE: update its own firmware first.** On our unit 2024.08.20 froze the drive for seconds now and then; with 2026.12.28 that has not come back so far.
 **If it restarts by itself after an update:** the disk can be missing at first (no sounds on the pads). Switch it off and on once more.
-With a ZuluIDE you need that **once more when you come from v2.15 or older** (seen on hardware with v2.15 -> v2.17: the disk did not come back by itself). Updates started from v2.16 on don't eject the disk any more, which should end this (not on hardware yet).
+With a ZuluIDE you need that **after every update started from v2.20 or older** (seen on hardware up to v2.18 -> v2.20). v2.21 should find the disk by itself, tested in the emulator only so far.
 
 **Recovery** (built into the boot ROM, the OS can't break it): power on holding [STATUS] + [EFFECTS] above fader A,
 then play Roland's `SP808#1-8.MID` into MIDI IN.
@@ -197,7 +197,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
 | `tools/wu_pack.py` | OS updates over Wi-Fi or a MIDI cable, no card needed: format and packer. `tools/wu_os.py` = the receiver, in the OS from v2.17, works with a disk in from v2.18 and both ways from v2.19 (works on hardware over Wi-Fi, without a disk so far; the sender is part of Neo, still in the works) |
-| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.20; v0.7b-e are LCD diagnostics) |
+| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.21; v0.7b-e are LCD diagnostics) |
 | `tools/esp.py`, `tools/dspdump.py`, `tools/fxcapture.py` | ESP2 DSP decoder / disassembler / cycle simulator; DSP programs out of the image; live FX programs captured by running the stock loader in the emulator |
 | `tools/keysdsp.py`, `tools/test_v10.py` | our DSP1 sampler program (+ model test) and the KEYS end-to-end test |
 | `tools/mixmap.py` | runs Roland's mixer API in the emulator and maps every parameter onto DSP0 words |

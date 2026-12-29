@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1220, '2.20'              # 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1221, '2.21'              # 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -682,6 +682,9 @@ MSG_INDEX = 0x43B3A7                            # which message (table 0x168340)
 DISKLESS = LANE_RAM['lead'][0] + 0x30                                   # 1 = left the disk message with EXIT
 # v2.14 disk watch: no drive found at power-on (seen on hw after an update's own restart) = look again from the home menu
 DWN, DWT = LANE_RAM['lead'][0] + 0x38, LANE_RAM['lead'][0] + 0x3C       # looks left; time of the last one (long)
+IDE_MODE = 0x200010                                                        # gate array, bit 3 of the high byte: the boot ROM sets it for ATAPI (0x1002), clears it for ATA (0x1078) and at every start (0x8E92)
+DRIVE_ATAPI = 0x401014                                                     # 1 = the boot ROM found an ATAPI drive
+DWLOG, DWLOG_N = RAM_BASE + 0x880, 8                                       # v2.21 what the first looks saw, 8 bytes each, to read over MIDI / Wi-Fi: looks left, status, error, count, sector, cylinder low, high, IDE_MODE's high byte
 DW_LOOKS, DW_MS = 30, 2000                                              # one minute, and only while the home menu stays open
 ATA_ALT, ATA_REG, DRIVE_PRESENT, DISK_STATE = 0x60001C, 0x600000, 0x401001, 0x40F937
 DISK_CMD = 0x401000                                                     # the disk command that is running, 0 = none
@@ -2304,29 +2307,58 @@ def build():
     a.cmp_l_imm(3 * DW_MS, 0); a.bcc16('dwa_off')                                                  # (or was on a stock screen): never load over that
     a.jsr('now_ms0'); a.mov_l_to_abs(0, DWT)
     a.mov_b_from_abs(DWN, 'r1l'); a.add_b_imm(0xFF, 'r1l'); a.mov_b_to_abs('r1l', DWN)
+    a.push_l(1); a.push_l(2); a.extu_w(1); a.extu_l(1); a.shll_l2(1); a.add_l_rr(1, 1); a.mov_l_imm(DWLOG + 8 * (DW_LOOKS - 1), 2); a.sub_l(1, 2)
+    a.cmp_l_imm(DWLOG + 8 * DWLOG_N, 2); a.bcc('dwa_nl')
+    a.mov_b_from_abs(DWN, 'r0l'); a.mov_b_st('r0l', 2); a.adds1(2)
+    for r_ in (ATA_ALT, ATA_REG + 2, ATA_REG + 4, ATA_REG + 6, ATA_REG + 8, ATA_REG + 10, IDE_MODE): a.mov_b_from_abs(r_, 'r0l'); a.mov_b_st('r0l', 2); a.adds1(2)
+    a.label('dwa_nl'); a.pop_l(2); a.pop_l(1)
     a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('dwa_rst')                       # busy
     a.mov_b_from_abs(ATA_REG + 4, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')                 # after a reset: 1, 1 and
     a.mov_b_from_abs(ATA_REG + 6, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')
     a.mov_b_from_abs(ATA_REG + 8, 'r0h'); a.cmp_b_imm(0x14, 'r0h'); a.bne('dwa_ata')              # 14 EB = a Zip,
-    a.mov_b_from_abs(ATA_REG + 10, 'r0h'); a.cmp_b_imm(0xEB, 'r0h'); a.beq('dwa_go'); a.bra('dwa_rst')
+    a.mov_b_from_abs(ATA_REG + 10, 'r0h'); a.cmp_b_imm(0xEB, 'r0h'); a.beq16('dwa_go'); a.bra('dwa_rst')
     a.label('dwa_ata'); a.cmp_b_imm(0, 'r0h'); a.bne('dwa_rst')                                   # 00 00 + status 5x = a card
     a.mov_b_from_abs(ATA_REG + 10, 'r0h'); a.cmp_b_imm(0, 'r0h'); a.bne('dwa_rst')
-    a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.beq('dwa_go')
+    a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.beq16('dwa_go')
     a.label('dwa_rst')                         # busy: a bus reset at every 4th look (8 s), read it at the next look
     a.btst_imm(7, 'r0l'); a.beq('dwa_rdy'); a.and_b_imm(3, 'r1l'); a.cmp_b_imm(3, 'r1l'); a.beq('dwa_bus'); a.rts()
     # v2.16: ready, but no signature after the ROM's 16 bus resets (hw: 50 / 03 01 FE FF, what an eject left): at every 2nd look ATAPI DEVICE RESET
     # and a bus reset in turns. A card refuses that command and keeps its registers.
+    # v2.21: both with IDE_MODE's ATAPI bit set (hw: without it the ZuluIDE took 08h for command 00h), the bus reset in turns with and without it (a card)
     a.label('dwa_rdy')
-    a.btst_imm(0, 'r1l'); a.beq('dwa_x'); a.btst_imm(1, 'r1l'); a.bne('dwa_bus')
-    a.mov_w_imm(0xA000, 0); a.mov_w_to_abs(0, ATA_REG + 0x0C); a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_REG + 0x0E); a.rts()
+    a.btst_imm(0, 'r1l'); a.beq16('dwa_x'); a.btst_imm(1, 'r1l'); a.bne('dwa_bus')
+    a.mov_w_from_abs(IDE_MODE, 1); a.push_w(1); a.or_b_imm(0x08, 'r1h'); a.mov_w_to_abs(1, IDE_MODE)
+    a.bsr('ds_dev'); a.pop_w(1); a.mov_w_to_abs(1, IDE_MODE); a.rts()
     a.label('dwa_bus')
+    a.mov_b_rr('r1l', 'r0l'); a.mov_w_from_abs(IDE_MODE, 1); a.push_w(1)
+    a.btst_imm(2, 'r0l'); a.beq('dwa_b0'); a.or_b_imm(0x08, 'r1h'); a.mov_w_to_abs(1, IDE_MODE)
+    a.label('dwa_b0'); a.bsr('ds_bus'); a.pop_w(1); a.mov_w_to_abs(1, IDE_MODE)
+    a.label('dwa_x'); a.rts()
+    a.label('ds_dev')
+    a.mov_w_imm(0xA000, 0); a.mov_w_to_abs(0, ATA_REG + 0x0C); a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_REG + 0x0E); a.rts()
+    a.label('ds_bus')
     a.mov_w_imm(0x0C00, 0); a.mov_w_to_abs(0, ATA_ALT)
     a.mov_w_imm(500, 0); a.label('dwa_p'); a.dec_w1(0); a.bne('dwa_p')                             # (needs 5 us)
-    a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_ALT)
-    a.label('dwa_x'); a.rts()
+    a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_ALT); a.rts()
+    # v2.21, last thing before an update writes the flash: a Zip type drive goes back to its power-on registers (1, 1, 14, EB) while the gate array is still
+    # in ATAPI mode. The restart clears that bit, so the ROM's own resets do not reach the drive and it only looks at these registers. Keeps nothing.
+    a.label('drive_sig')
+    a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.beq('ds_x'); a.mov_b_from_abs(DRIVE_ATAPI, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('ds_x')
+    a.bclr_abs(2, 0xFFFF2E)                                                                        # the drive's interrupt off, as at 0xF2A
+    a.mov_l_imm(400000, 1); a.label('ds_b'); a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.beq('ds_r'); a.subs1(1); a.cmp_l_imm(0, 1); a.bne('ds_b')
+    a.label('ds_r'); a.bsr('ds_dev'); a.bsr('ds_wait'); a.beq('ds_x')
+    a.bsr('ds_bus'); a.bsr('ds_wait')
+    a.label('ds_x'); a.rts()
+    a.label('ds_wait')                         # Z set = not busy and the signature is there; gives up after a second or two (no clock here: the OS is being shut down)
+    a.mov_l_imm(400000, 1)
+    a.label('ds_l'); a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('ds_n')
+    a.mov_b_from_abs(ATA_REG + 8, 'r0l'); a.cmp_b_imm(0x14, 'r0l'); a.bne('ds_n')
+    a.mov_b_from_abs(ATA_REG + 10, 'r0l'); a.cmp_b_imm(0xEB, 'r0l'); a.beq('ds_y')
+    a.label('ds_n'); a.subs1(1); a.cmp_l_imm(0, 1); a.bne('ds_l'); a.mov_b_imm(1, 'r0l')
+    a.label('ds_y'); a.rts()
     a.label('dwa_go')
     a.jsr(DISK_CHECK)
-    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq('dwa_x')                                            # not yet: next look
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq16('dwa_x')                                            # not yet: next look
     set_byte(DWN, 0); set_byte(DISKLESS, 0); a.jmp(DISK_GO)
     a.label('dwa_off'); set_byte(DWN, 0); a.rts()
 
@@ -5313,7 +5345,7 @@ def main(raw, outdir):
             img[o + 1:o + 4] = labels[ours].to_bytes(3, 'big')
     o = UPD_EJECT - 0x100000                    # v2.16: the updater ejects, then flashes and restarts; the drive did not come back from that
     assert bytes(img[o:o + 8]) == bytes.fromhex('5e4003985e4005bc'), 'update eject site'
-    img[o:o + 4] = bytes(4)
+    img[o:o + 4] = b'\x5e' + labels['drive_sig'].to_bytes(3, 'big')           # v2.21: back to its power-on registers instead
     o = CD_SITE - 0x100000                      # mov.w @CD_FLAG,r0; bsr CD_SAVE_EJECT -> jsr cd_eject; nop; nop
     assert bytes(img[o:o + 8]) == bytes.fromhex('6b200042740c55bc'), 'eject site'
     img[o:o + 8] = b'\x5e' + labels['cd_eject'].to_bytes(3, 'big') + bytes(4)
@@ -5336,7 +5368,7 @@ def main(raw, outdir):
     img[o:o + 4] = bytes([0x5E]) + labels['rk_getkey'].to_bytes(3, 'big')
     assert CODE_BASE + len(blob) < wu_os.BASE and wu_os.BASE + wu_os.ROOM <= ANIM_BASE
     wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE), cmd=DISK_CMD,
-                          force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO))
+                          force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO, sig=labels['drive_sig']))
     def ram_init(a):                        # once per power-on, before the animation
         a.mov_l_imm(MAGIC, 0); a.mov_l_to_abs(0, CANARY)
         a.mov_b_imm(0, 'r0l')

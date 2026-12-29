@@ -23,17 +23,19 @@ def main(image_path):
             if now() < wake: return 0x80
             assert a != 0x60000E, 'a read of 60000E takes the drive\'s interrupt away'
             return (before or {}).get(a, 0) if st['need'] else regs.get(a, 0)
-        e.rb = lambda a: reg(a & 0xFFFFFF) if 0x600000 <= a & 0xFFFFFF < 0x600020 else rb(a)
+        st['mode'] = 0x41F1                                          # the gate array's mode register: bit 3 of its high byte = ATAPI (v2.21)
+        e.rb = lambda a: reg(a & 0xFFFFFF) if 0x600000 <= a & 0xFFFFFF < 0x600020 else st['mode'] >> (0 if a & 1 else 8) & 255 if a & 0xFFFFFE == 0x200010 else rb(a)
         def w(a, v):
             a &= 0xFFFFFF
+            if a == 0x200010: st['mode'] = v; return
             if a == 0x60000C: st['dev'] = v; return
             if a == 0x60000E:                                        # a command: DEVICE RESET, only to drive 0 and never while busy
-                assert v == 0x0800 and st.get('dev') == 0xA000 and not reg(0x60001C) & 0x80; o['dev'] = o.get('dev', 0) + 1
+                assert v == 0x0800 and st.get('dev') == 0xA000 and not reg(0x60001C) & 0x80 and st['mode'] == 0x49F1; o['dev'] = o.get('dev', 0) + 1
                 if hears == 'dev': st['need'] = False
                 return
             if a != 0x60001C: return ww(a, v)
             if v & 0x0400:
-                o['resets'] += 1
+                o['modes'] = o.get('modes', set()) | {st['mode']}; o['resets'] += 1
                 if now() >= wake and hears == 'bus': st['need'] = False
         e.ww = w
         def chk(e):
@@ -49,7 +51,7 @@ def main(image_path):
                 e.wb(bm.PAGE, bm.P_MPC)
             else: e.wb(bm.PAGE, bm.P_HOME)
             sim.t = t; e.wl(bm.TICK_MS, bm.ticks(t)); sim.call('disk_watch')
-        o['left'] = e.rb(bm.DWN); print('    ', o); return o
+        assert st['mode'] == 0x41F1; o['left'] = e.rb(bm.DWN); print('    ', o); return o
     ZIP = {0x60001C: 0, 0x600004: 1, 0x600006: 1, 0x600008: 0x14, 0x60000A: 0xEB}
     CARD = {0x60001C: 0x50, 0x600004: 1, 0x600006: 1}
     o = case(ZIP, wake=5000); check(o['checks'] == o['loads'] == 1 and 5000 <= o['first'] < 7200 and not o['left'], 'a Zip that comes up after 5 s is loaded once')
@@ -58,7 +60,7 @@ def main(image_path):
     STALE = {0x60001C: 0x50, 0x600004: 3, 0x600006: 1, 0x600008: 0xFE, 0x60000A: 0xFF}                  # read on the unit after an update
     o = case(ZIP, needs_reset=True, before=STALE, hears='dev'); check(o['loads'] == 1 and o['first'] < 5000, 'ready with old registers, hears only DEVICE RESET: found')
     o = case(ZIP, needs_reset=True, before=STALE); check(o['loads'] == 1 and o['first'] < 9000, 'the same, hears only a bus reset: found')
-    o = case(ZIP, needs_reset=True, before=STALE, hears=''); check(o['checks'] == 0 and o['dev'] >= 3 and o['resets'] >= 3 and not o['left'], 'hears nothing: over after a minute')
+    o = case(ZIP, needs_reset=True, before=STALE, hears=''); check(o['checks'] == 0 and o['dev'] >= 3 and o['resets'] >= 3 and o['modes'] == {0x41F1, 0x49F1} and not o['left'], 'hears nothing: over after a minute')
     o = case(CARD, needs_reset=True, before={0x60001C: 0x51, 0x600004: 1, 0x600006: 1}); check(o['loads'] == 1 and o['first'] < 9000, 'a card that refuses DEVICE RESET (status 51): found after the bus reset')
     o = case(ZIP, mounts=False); check(o['loads'] == 0 and 1 < o['checks'] <= bm.DW_LOOKS and not o['left'], 'a drive that does not mount: tried again, not for ever')
     o = case({0x60001C: 0x7F, 0x600004: 0x7F, 0x600006: 0x7F, 0x600008: 0x7F, 0x60000A: 0x7F}); check(o['checks'] == 0 and o['resets'] < 9 and o.get('dev', 0) < 9 and not o['left'], 'no drive at all: no disk check, over after a minute')

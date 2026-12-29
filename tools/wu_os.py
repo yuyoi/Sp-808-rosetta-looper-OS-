@@ -25,7 +25,7 @@ FLASH_IT = 0x4005BC                                                      # Rolan
 
 
 def code(x):
-    """x = addresses from build_v10: now (now_ms0), page, home, cur, screen, busy (bytes that must be 0), cmd (the disk command that is running), force, state (disk), check, go"""
+    """x = addresses from build_v10: now (now_ms0), page, home, cur, screen, busy (bytes that must be 0), cmd (the disk command that is running), force, state (disk), check, go, sig (drive_sig)"""
     a = Asm(BASE)
     def sb(v, addr): a.mov_b_imm(v, 'r0l'); a.mov_b_to_abs('r0l', addr)
     a.bra16('run'); a.label('head'); a.raw(wp.HEAD)                       # HEAD at BASE + 4
@@ -110,7 +110,7 @@ def code(x):
     sb(wp.WRITE, STATE); a.bsr16('reply')
     a.jsr(x['now']); a.mov_l_rr(0, 6)                                     # time for the other side to read that
     a.label('v_w'); a.jsr(x['now']); a.sub_l(6, 0); a.cmp_l_imm(500, 0); a.bcs('v_w')
-    a.jsr(0x4002E0); a.jsr(0x14169E); a.jsr(0x1356AE); a.mov_b_imm(0, 'r0l'); a.jsr(0x13089C)
+    a.jsr(0x4002E0); a.jsr(0x14169E); a.jsr(0x1356AE); a.mov_b_imm(0, 'r0l'); a.jsr(0x13089C); a.jsr(x['sig'])
     a.jmp(FLASH_IT)                                                       # a plain jmp: see apply()
     a.label('v_bad'); a.mov_b_imm(wp.E_IMAGE, 'r1l')
     # ---- r1l = error: back to normal
