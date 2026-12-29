@@ -120,7 +120,7 @@ folder and, optionally, your Zip / ZuluIDE disk image. It builds `SP808.PRG` and
 (a `.bak` is made first, and the file is read back to check it). Command line:
 `python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img]`.
 CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zip` for Roland's own OS + CF only
-(the EX build is made for the SP-808EX; a tester also runs it on a normal SP-808. It is version 1.002, so coming from Rosetta hold HOLD at power-on). See [CF cards](#cf-cards-no-zip-needed).
+(the EX build is made for the SP-808EX; a tester also runs it on a normal SP-808. It calls itself 1.003, so coming from Rosetta hold HOLD at power-on). See [CF cards](#cf-cards-no-zip-needed).
 
 ### CF cards (no Zip needed)
 
@@ -132,7 +132,8 @@ two Zip-only commands, and `tools/cf_patch.py` skips them on a card (a Zip behav
   card partitioned on a PC would lose its table. Other cards and Zip disks never get that write.
 - **Partitions:** since v2.10 FORMAT makes partitions of 1 GB, four at most, about 4 h 28 min of samples each. LAB > PARTITIONS (v2.11) opens
   partition 2, 3 or 4: it asks to save the song, loads the other partition like a new disk, and makes the song files on an empty one. After
-  power off the unit starts on partition 1. Cards you already have stay as they are until you format them.
+  power off the unit starts on partition 1. Roland's own OS with the CF option has the same as new rows at the end of the System Edit Menu
+  (items 12-15 on the EX OS, 11-14 on 1.05; tested in the emulator only). Cards you already have stay as they are until you format them.
 
 1. **Card:** write an SP-808 disk image raw onto the CF card (Win32 Disk Imager / HDD Raw Copy, not a Windows
    format), or format it in the unit once the patch is in.
@@ -311,6 +312,6 @@ Last of October:
   before). It works on Rosetta and on Roland's stock OS 1.05 / SP-808EX 1.001 (Rosetta Patcher option).
   To try it: write an SP-808 disk image raw onto the card, install from the Zip / ZuluIDE first, then swap in the
   adapter (card as master). LAB > DISK INFO shows what the unit detected. Hardware: stock 1.05 + CF boots, samples, saves and survives a
-  power-cycle, and so does EX 1.001 + CF (on an SP-808EX with the first card version; with the v2.11 card code on a normal SP-808: boots and formats 1 GB partitions, SD35VC0 with an SD card and StarTech with a CF card). The EX OS only opens partition 1; please report other cards and adapters on Discord.
+  power-cycle, and so does EX 1.001 + CF (on an SP-808EX with the first card version; with the v2.11 card code on a normal SP-808: boots and formats 1 GB partitions, SD35VC0 with an SD card and StarTech with a CF card). New on Roland's own OS (both, emulator-tested only): "Open Partition 1?" to "4?" at the end of the System Edit Menu; please report other cards and adapters on Discord.
 - [ ] Strip the groove/song screens.
 - [ ] Doom.

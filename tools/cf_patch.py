@@ -51,6 +51,7 @@ usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher
 import os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from h8asm import Asm
+import cf_menu
 
 FLASH = 0x100000
 STUB = 0x1BF000                        # zero in 1.05, EX 1.001 and Rosetta (Rosetta code ends well below)
@@ -566,8 +567,8 @@ def is_patched(img):
 # ---- stock Roland OS + CF, as SP808.PRG (layout and accept rules: make_prg.py) ----
 SIZE = 0xC0000
 VER_HDR = (0x0E, 0xBFFEE)                                         # version word in the header + its trailer copy
-STOCK = {1050: ('SP-808 OS 1.05', 0x26670, 1051),                # running-version immediate (mov.w #ver,r0), new version
-         1001: ('SP-808EX OS 1.001', 0x2CCAE, 1002)}
+STOCK = {1050: ('SP-808 OS 1.05', 0x26670, 1052),                # running-version immediate (mov.w #ver,r0), new version (+1 = before cf_menu)
+         1001: ('SP-808EX OS 1.001', 0x2CCAE, 1003)}
 
 
 def version(img):
@@ -584,6 +585,7 @@ def stock(img):
             img[code:code + 2] != struct.pack('>H', ver):
         raise ValueError('not a clean Roland %s image' % name)
     out = bytearray(patch(img)[0])
+    cf_menu.patch(out, ver)                                        # partitions in the System Edit Menu
     for off in VER_HDR + (code,): out[off:off + 2] = struct.pack('>H', new)
     assert out[:32] == out[SIZE - 32:]
     return bytes(out), name, ver, new

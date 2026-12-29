@@ -121,7 +121,7 @@ def fmt(a):                                                             # Roland
 
 def cold(a):
     path, img, bad, how = a
-    image = open(path, 'rb').read(); ex = image[0x0E:0x10] in (b'\x03\xe9', b'\x03\xea')
+    image = open(path, 'rb').read(); ex = 1001 <= int.from_bytes(image[0x0E:0x10], 'big') < 1050
     global CHECK, STATE
     CHECK, STATE = (0x105420, 0x40FA8B) if ex else (0x10570C, 0x40F937)
     e = boot(image, Card(img, bad, how)); r = check(e); n = e.rb(STATE - 1)

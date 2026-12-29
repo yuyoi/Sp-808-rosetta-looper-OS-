@@ -1345,6 +1345,21 @@ Repeat structure, found by comparing opcode bytes:
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
+### Partitions on Roland's stock OS (2026-12-29, `tools/cf_menu.py`, emulator only)
+- Asked for by a tester on EX 1.001 + CF. `cf_patch.stock()` adds four rows to the System Edit Menu; Rosetta builds are not touched (they have LAB > PARTITIONS).
+  Versions are now 1.003 (EX) and 1.052 (1.05), so a unit on 1.002 / 1.051 offers the update by itself.
+- **Menu list:** record 0x41 of the screen table (EX 0x178690, 1.05 0x166D74, 22 bytes each), list pointer at +12; rows of 6 bytes (word, text pointer), FFFF ends it.
+  Word = number of the screen to open; with flag 4000 the choice goes to the menu's handler as event 14h (chosen word in EX 0x427C5C / 1.05 0x4278DE).
+  Ours are 4E01-4E04. The number tiles (font at EX 0x175272 / 1.05 0x163CE6, chars 80h + 2 x row) go to 16 at least.
+- **Switch:** as in v2.11: Roland's eject screen (screen 2), its last step (EX 0x14F93C, 1.05 0x1484D2) saves, sets PSEL and mounts instead of ejecting. The
+  menu sets ARM, the eject screen turns it into PEND when it comes up (hook on its read of SongSave Confirm), so a cancelled switch can't catch a later real eject.
+- **EX addresses (1.05 in brackets):** open screen 0x1470B4 (0x13FC0E), force screen 0x147134 (0x13FC8A), save 0x14F8CA (0x14845A), eject 0x14F87A (0x14841A),
+  mount 0x105420 (0x10570C), wait for the drive 0x105E80 (0x106142), forget song list 0x13ADAC (0x13405E), disk state 0x40FA8B (0x40F937),
+  FORMAT's second half 0x14F74C (0x1482EA), partition list 0x40F57A (0x40F426), message box 0x1543B4 (0x14D1F4), SongSave Confirm 0x43B7C7 (0x43B3F3).
+- Tests: `test_cf_menu.py` (both OSes, Roland's menu, eject screen and popup code run for real).
+- Open request: swap cards without power off (a card adapter has no eject button). Roland's eject would save, but the "insert disk" screen mounts the same card again at
+  its first look, so it has to wait for a key; and whether a plain adapter survives a swap with the power on is not known.
+
 ### v2.15 (2026-12-29): the loop length is right, and a millisecond is a millisecond
 Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %): 9 of 9 takes got a wrong length (2.5 s became 34 s,
 4 s and more became 60 s). Two separate faults, both ours, both in since v0.9:
@@ -1387,6 +1402,9 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   Needed: the registers themselves (0x60001C, 0x600004-0A) while the disk is missing.
 - **v2.14 on the unit, run 1: not proven.** Home menu for about 8-10 s, then power off by hand. The watch does its first drive reset at its
   3rd look (6 s) and reads the result at the 4th (8 s).
+- **v2.15 on the unit, watch ran its full minute: still no disk.** Registers from the restart to 80 s after the home menu, never changed: 60001C = 50, 600004 = 03,
+  06 = 01, 08 = FE, 0A = FF. Ready, not busy, and what the last ATAPI command left (reason 3, byte count FFFE), probably the eject at 0x1486BE. So no reset
+  (the ROM's 16, then ours) was ever answered with a signature. Plan for v2.16: no eject before the flash write, and ATAPI DEVICE RESET (08h) in the watch.
 - **Why it stayed lost is ours:** Roland's "Please Insert Zip Disk" screen (0x14821A, event 6) runs the whole check again and again until a
   disk is there. Rosetta skips that screen since v1.99b, so nobody looked again.
 - **Fix, `disk_watch`** (from `keys_idle`): on the home menu, every 2 s for one minute, it reads the drive's registers (0x60001C, 0x600004-0A).
