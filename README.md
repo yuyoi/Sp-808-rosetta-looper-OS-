@@ -5,7 +5,7 @@
 # SP-808 Rosetta Legacy OS
 
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
-SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Current version: **v2.11** (December 2026).
+SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.12** (December 2026), new looper controls, **tested in the emulator only so far**. The last version that ran on a real SP-808 is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
 
 **New**
 - **SD and CF cards work instead of the Zip drive**, on hardware. CF works with Roland's own OS too. How to: [CF cards](#cf-cards-no-zip-needed).
@@ -115,7 +115,7 @@ and is not in this repo.
 **Easiest: Rosetta Patcher (Windows).** Download `RosettaPatcher.exe` from the
 [Releases](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/releases) page and run it: no Python needed. Or, with
 Python 3 (`pip install numpy pillow`), double-click
-`tools/Rosetta_Patcher.bat` (the way to get v2.11: the exe on the Releases page is older; or run `python tools/rosetta_patcher.py`). Pick your `SP808v1050.zip`, an output
+`tools/Rosetta_Patcher.bat` (the way to get the newest version: the exe on the Releases page is older; or run `python tools/rosetta_patcher.py`). Pick your `SP808v1050.zip`, an output
 folder and, optionally, your Zip / ZuluIDE disk image. It builds `SP808.PRG` and can put it straight into the image
 (a `.bak` is made first, and the file is read back to check it). Command line:
 `python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img]`.
@@ -185,7 +185,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8sdis.py`, `tools/xref.py`, `tools/q.py` | H8S disassembler, xref builder (`xref.py image.bin tools/xref.pkl`), "who references this address" |
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
-| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.11; v0.7b-e are LCD diagnostics) |
+| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.12; v0.7b-e are LCD diagnostics) |
 | `tools/esp.py`, `tools/dspdump.py`, `tools/fxcapture.py` | ESP2 DSP decoder / disassembler / cycle simulator; DSP programs out of the image; live FX programs captured by running the stock loader in the emulator |
 | `tools/keysdsp.py`, `tools/test_v10.py` | our DSP1 sampler program (+ model test) and the KEYS end-to-end test |
 | `tools/mixmap.py` | runs Roland's mixer API in the emulator and maps every parameter onto DSP0 words |
