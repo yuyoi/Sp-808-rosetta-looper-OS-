@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1215, '2.15'              # 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1216, '2.16'              # 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -679,6 +679,7 @@ DISKLESS = LANE_RAM['lead'][0] + 0x30                                   # 1 = le
 DWN, DWT = LANE_RAM['lead'][0] + 0x38, LANE_RAM['lead'][0] + 0x3C       # looks left; time of the last one (long)
 DW_LOOKS, DW_MS = 30, 2000                                              # one minute, and only while the home menu stays open
 ATA_ALT, ATA_REG, DRIVE_PRESENT, DISK_STATE = 0x60001C, 0x600000, 0x401001, 0x40F937
+UPD_EJECT = 0x1486BE                                                       # jsr eject, before the flash write of an update
 DISK_CHECK, DISK_GO = 0x10570C, 0x14807E                                # stock: detect + mount; go on by the result (load screen)
 INIT_LEAD += [(DWN, 0), (DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF)]
 STRS_LEAD += [('s_ksynth', 'SYNTH ONLY'), ('s_vtag', 'V' + VER_TXT)]   # v1.99: menu status
@@ -2301,8 +2302,14 @@ def build():
     a.label('dwa_ata'); a.cmp_b_imm(0, 'r0h'); a.bne('dwa_rst')                                   # 00 00 + status 5x = a card
     a.mov_b_from_abs(ATA_REG + 10, 'r0h'); a.cmp_b_imm(0, 'r0h'); a.bne('dwa_rst')
     a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.beq('dwa_go')
-    a.label('dwa_rst')                         # every 4th look (8 s): reset the drive, read it at the next look
-    a.and_b_imm(3, 'r1l'); a.cmp_b_imm(3, 'r1l'); a.bne('dwa_x')
+    a.label('dwa_rst')                         # busy: a bus reset at every 4th look (8 s), read it at the next look
+    a.btst_imm(7, 'r0l'); a.beq('dwa_rdy'); a.and_b_imm(3, 'r1l'); a.cmp_b_imm(3, 'r1l'); a.beq('dwa_bus'); a.rts()
+    # v2.16: ready, but no signature after the ROM's 16 bus resets (hw: 50 / 03 01 FE FF, what an eject left): at every 2nd look ATAPI DEVICE RESET
+    # and a bus reset in turns. A card refuses that command and keeps its registers.
+    a.label('dwa_rdy')
+    a.btst_imm(0, 'r1l'); a.beq('dwa_x'); a.btst_imm(1, 'r1l'); a.bne('dwa_bus')
+    a.mov_w_imm(0xA000, 0); a.mov_w_to_abs(0, ATA_REG + 0x0C); a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_REG + 0x0E); a.rts()
+    a.label('dwa_bus')
     a.mov_w_imm(0x0C00, 0); a.mov_w_to_abs(0, ATA_ALT)
     a.mov_w_imm(500, 0); a.label('dwa_p'); a.dec_w1(0); a.bne('dwa_p')                             # (needs 5 us)
     a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_ALT)
@@ -5176,6 +5183,9 @@ def main(raw, outdir):
             o = s - 0x100000
             assert img[o:o + 4] == bytes([0x5E]) + target.to_bytes(3, 'big'), 'site %X' % s
             img[o + 1:o + 4] = labels[ours].to_bytes(3, 'big')
+    o = UPD_EJECT - 0x100000                    # v2.16: the updater ejects, then flashes and restarts; the drive did not come back from that
+    assert bytes(img[o:o + 8]) == bytes.fromhex('5e4003985e4005bc'), 'update eject site'
+    img[o:o + 4] = bytes(4)
     o = CD_SITE - 0x100000                      # mov.w @CD_FLAG,r0; bsr CD_SAVE_EJECT -> jsr cd_eject; nop; nop
     assert bytes(img[o:o + 8]) == bytes.fromhex('6b200042740c55bc'), 'eject site'
     img[o:o + 8] = b'\x5e' + labels['cd_eject'].to_bytes(3, 'big') + bytes(4)

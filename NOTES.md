@@ -1345,6 +1345,16 @@ Repeat structure, found by comparing opcode bytes:
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
+### v2.16 (2026-12-29): the disk after an update, second try (emulator only)
+- **Cause, likely but not proven:** the updater's eject (0x1486BE -> ROM 0x1228: allow removal, START STOP UNIT eject), then flash and restart. The ZuluIDE stays "ready" with
+  that command's registers and answers no bus reset (see v2.14, "ran its full minute"). After a power-off its signature is there at once (00, 01 01 14 EB).
+- **No eject:** the call at 0x1486BE is gone. The RUNNING OS does the update, so this helps updates started from v2.16 on. A real Zip keeps its disk in.
+- **Disk watch:** ready without a signature = at every 2nd look (4 s) ATAPI DEVICE RESET (60000C = A000, 60000E = 0800, words) and a bus reset in turns; busy = a bus reset
+  at every 4th look, as before. This helps right after an update TO v2.16. 60000E is only written, never read.
+- Tests: `test_disk_watch.py` has the registers read on the unit, a drive that hears only one of the two resets, one that hears none, and a card that refuses the command.
+- **v2.15 on the unit (44.1 kHz, VARI on):** tap / LLEN_MS / clock / heard, in s: 1.21 / 1.372 / 1.374 / 1.377, 2.51 / 2.625 / 2.625 / 2.627, 6.01 / 6.140 / 6.139 / 6.144,
+  22.01 / 22.104 / 22.104 / 22.098. Two loops locked the same at 20 s and 55 s. Not tried: VARI off, 32 kHz, faders, 3 and 4 loops, arp and LFO speed by ear.
+
 ### Partitions on Roland's stock OS (2026-12-29, `tools/cf_menu.py`, emulator only)
 - Asked for by a tester on EX 1.001 + CF. `cf_patch.stock()` adds four rows to the System Edit Menu; Rosetta builds are not touched (they have LAB > PARTITIONS).
   Versions are now 1.003 (EX) and 1.052 (1.05), so a unit on 1.002 / 1.051 offers the update by itself.
@@ -1404,7 +1414,7 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   3rd look (6 s) and reads the result at the 4th (8 s).
 - **v2.15 on the unit, watch ran its full minute: still no disk.** Registers from the restart to 80 s after the home menu, never changed: 60001C = 50, 600004 = 03,
   06 = 01, 08 = FE, 0A = FF. Ready, not busy, and what the last ATAPI command left (reason 3, byte count FFFE), probably the eject at 0x1486BE. So no reset
-  (the ROM's 16, then ours) was ever answered with a signature. Plan for v2.16: no eject before the flash write, and ATAPI DEVICE RESET (08h) in the watch.
+  (the ROM's 16, then ours) was ever answered with a signature. See v2.16.
 - **Why it stayed lost is ours:** Roland's "Please Insert Zip Disk" screen (0x14821A, event 6) runs the whole check again and again until a
   disk is there. Rosetta skips that screen since v1.99b, so nobody looked again.
 - **Fix, `disk_watch`** (from `keys_idle`): on the home menu, every 2 s for one minute, it reads the drive's registers (0x60001C, 0x600004-0A).

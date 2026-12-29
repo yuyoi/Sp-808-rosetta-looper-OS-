@@ -5,7 +5,7 @@
 # SP-808 Rosetta Legacy OS
 
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
-SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.15** (December 2026): the looper gets the loop length right, and all times and tempos are real (they ran 31 % fast), **tested in the emulator, not on hardware yet**. On a real SP-808 with v2.14 the looper's record, overdub, undo, clear, mute and PLAY / STOP work, only the length was wrong. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
+SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.16** (December 2026): for a disk that stays missing after an OS update, **tested in the emulator, not on hardware yet**. v2.15 fixed the loop length, and all times and tempos are real now (they ran 31 % fast): on a real SP-808, takes of 1 to 22 s and an overdub have the right length and stay together. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
 
 **New**
 - **SD and CF cards work instead of the Zip drive**, on hardware. CF works with Roland's own OS too. How to: [CF cards](#cf-cards-no-zip-needed).
@@ -87,7 +87,7 @@ Part of the Rosetta family, after [Rosetta ROM](https://github.com/yuyoi/Rompler
 | KEYS: 8 + 4 voices, MIDI keyboard, velocity, S-EDIT filter / attack / release / reverse / loop, PAD BANK (v1.72) | works on hardware |
 | DDS-DSP: saw / pulse + PW / triangle / detuned unison per voice, layered with the sample (v1.81) | works on hardware |
 | SD / CF cards, up to four 1 GB partitions (v2.09-v2.11) | works on hardware |
-| looper: pad layers, overdub, PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, undo, clear | works on hardware (faders not tried yet) except the loop length, which is fixed in v2.15 (emulator-tested) |
+| looper: pad layers, overdub, PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, undo, clear | works on hardware, loop length since v2.15 (measured at 44.1 kHz; not tried yet: faders, 32 kHz, 3-4 loops) |
 | DDS-DSP tabs LA / ENV, Classic Mac menus, looper stopgap keys (v1.9) | emulator-tested, not on hw yet |
 | ROUTING (Roland's mixer + FX location, presets), LAB (live ADC bars, buttons, LED show), MFX (3 FX insert slots, engine, controls), held keys on the pad LEDs (v1.91) | emulator-tested; menus, LAB BUTTONS / LED SHOW / LCD ICONS / PAD VU and MFX slot select work on hardware (v1.96) |
 | MFX effects per slot: FILTER / DRIVE + CRUSH / DELAY / MOD (v1.97) | slot 1 FILTER / DELAY / MOD **work on hardware**; slots 2 / 3 were silent, fixed in v2.01, emulator-tested |
@@ -169,8 +169,8 @@ python -I tools/fat_add.py disk.img build_v10/SP808.PRG --replace      # put it 
 
 On the SP-808: power on with the disk in, answer **YES** to "Update System?", then power-cycle when it asks for
 the Zip. Hold **HOLD** at power-on to force the prompt. **Back up your disk image first.**
-**If it restarts by itself after an update:** the disk can be missing at first (no sounds on the pads). From v2.14 on, stay on the home menu
-for up to a minute, it looks for the disk by itself (emulator-tested). Older versions: switch it off and on once more.
+**If it restarts by itself after an update:** the disk can be missing at first (no sounds on the pads). Switch it off and on once more.
+v2.16 should no longer need that (emulator-tested): it looks for the disk by itself on the home menu, and updates started from v2.16 don't eject the disk any more.
 
 **Recovery** (built into the boot ROM, the OS can't break it): power on holding [STATUS] + [EFFECTS] above fader A,
 then play Roland's `SP808#1-8.MID` into MIDI IN.
@@ -188,7 +188,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8sdis.py`, `tools/xref.py`, `tools/q.py` | H8S disassembler, xref builder (`xref.py image.bin tools/xref.pkl`), "who references this address" |
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
-| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.15; v0.7b-e are LCD diagnostics) |
+| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.16; v0.7b-e are LCD diagnostics) |
 | `tools/esp.py`, `tools/dspdump.py`, `tools/fxcapture.py` | ESP2 DSP decoder / disassembler / cycle simulator; DSP programs out of the image; live FX programs captured by running the stock loader in the emulator |
 | `tools/keysdsp.py`, `tools/test_v10.py` | our DSP1 sampler program (+ model test) and the KEYS end-to-end test |
 | `tools/mixmap.py` | runs Roland's mixer API in the emulator and maps every parameter onto DSP0 words |
