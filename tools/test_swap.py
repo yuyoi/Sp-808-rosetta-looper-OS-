@@ -11,18 +11,21 @@ class Rig:
     def __init__(self, image, drive, labels):
         self.t, self.n, self.L = 5000.0, 0, labels
         self.e = e = tf.boot(image, None); e.card = self.d = drive(self.ms)
-        e.on_step = lambda e: setattr(self, 'n', self.n + 1)
+        e.on_step = self.step
         self.calls, self.msgs, self.home = [], [], False
         for a, n in ((0x14845A, 'save'), (0x12F476, 'off'), (0x13405E, 'forget')): e.stubs[a] = lambda e, n=n: self.calls.append(n)
         e.stubs[bm.DISK_GO] = lambda e: self.calls.append('go %d' % e.rb(bm.DISK_STATE)); e.stubs[bm.FORCE_SCREEN] = lambda e: self.calls.append('screen %d' % e.g16(0))
         e.stubs[labels['draw']] = lambda e: None; e.stubs[0x4005A0] = lambda e: None
         for v in range(bm.RAM_BASE, bm.RAM_BASE + 0x900): e.wb(v, 0)
         e.wb(bm.PAGE, bm.P_HOME); e.wb(bm.CDOLD, 0xFF); e.ww(0x401078, 0); self.busy = 0
+    def step(self, e):
+        self.n += 1
+        if not self.n % STEPS_MS: e.wl(bm.TICK_MS, bm.ticks(self.ms()))                       # the clock runs while our code waits
     def ms(self): return self.t + self.n / STEPS_MS
     def call(self, a, *r0):
         e = self.e; e.steps = 0; e.wl(bm.TICK_MS, bm.ticks(self.ms())); n = self.n
         if r0: e.set16(0, r0[0])
-        e.call(self.L.get(a, a), limit=60_000_000); self.took = (self.n - n) / STEPS_MS
+        e.call(self.L.get(a, a), limit=20_000_000); self.took = (self.n - n) / STEPS_MS
     def mount(self): self.call(bm.DISK_CHECK); return self.e.rb(bm.DISK_STATE)
     def run(self, ms, until=None):
         """the main loop on the home menu; the longest pass that did not open a disk is kept"""
@@ -48,6 +51,11 @@ def disk(img, name):
     b[o + 0x27:o + 0x2B] = name; return b
 
 
+AWAY = ('out before the row', 'out at the question', 'other at the question', 'other at the question, polled', 'same name at the question, polled',
+        'one file differs at the question, polled', 'back at the question', 'back at the question, polled')
+def fat1(e): return int.from_bytes(bytes(e.rb(bm.VOL0 + 14 + i) for i in range(4)), 'big') * 512
+
+
 def zulu(image, L, A, B, case):
     r = Rig(image, lambda ms: ide_model.ZuluZip(A, ms, real=case.startswith('zip')), L); e, d = r.e, r.d; out = []
     def ok(c, t): out.append((bool(c), '%s: %s' % (case, t)))
@@ -57,6 +65,30 @@ def zulu(image, L, A, B, case):
         for v in (bm.MSTATE, bm.LRUN, bm.KACTIVE):
             e.wb(v, 1); r.swap_row(); ok(e.rb(bm.MSG) == 10 and e.rw(bm.CDSW) == 0 and e.rb(bm.DISK_STATE) == 2, 'refused while playing / recording'); e.wb(v, 0)
         return out
+    if case in AWAY:                          # pulled before TAKE THE CARD OUT
+        def away():
+            d.swap(None); r.t += 7000; d.loop()
+            if case.startswith('out'): return
+            C = A if 'back' in case else bytearray(A) if 'same name' in case or 'one file' in case else B
+            if 'same name' in case: o = fat1(e); C[o + 0x13FF] ^= 0xFF                             # one byte of the FAT is all that differs
+            if 'one file' in case: o = int.from_bytes(bytes(e.rb(bm.VOL0 + 22 + i) for i in range(4)), 'big') * 512; C[o + 0x5C] ^= 1        # the size of a file in the root directory
+            d.swap(C); r.t += 5000; d.loop(); r.t += 5000; d.loop(); return C
+        def polls():                                                                               # Roland's main loop keeps asking the drive and uses up "changed"
+            for i in range(4): r.t += 300; e.stubs.pop(0x1483EE, 0); r.call(0x4003B4); e.call(0x106142, limit=3_000_000)
+        C = None
+        if 'row' in case: C = away(); r.swap_row(); asked = 'screen 2' in r.calls
+        else:
+            r.swap_row(); asked = 'screen 2' in r.calls; C = away()
+            if 'polled' in case: polls()
+            r.call('cd_eject')
+        ok(asked == ('row' not in case), 'asked' if asked else 'not asked')
+        if 'back' in case:
+            ok(r.calls.count('save') == 1 and e.rb(bm.MSG) == 7, 'the same card again: saved %s (%.0f ms)' % (r.calls, r.took)); ok(not e.odd, 'no odd accesses'); return out
+        ok('save' not in r.calls and e.rb(bm.DISK_STATE) == 0, 'not the card of the question: not saved, disk closed %s' % r.calls)
+        ok(e.rb(bm.MSG) == 11 and e.rb(bm.SWST) == bm.SW_SHUT and r.took < 5000, 'SONG NOT SAVED (%.0f ms)' % r.took); e.wb(bm.MSG_INDEX, 0); r.call('scr_msg', 0); del r.calls[:]
+        if d.slot is None: r.run(3000); ok(e.rb(bm.MSG) == 11, 'the message stays'); r.run(2500); ok(e.rb(bm.MSG) == 8 and not d.lock and not r.calls, 'then PUT THE NEW ONE IN, unlocked'); C = B; d.swap(B)
+        t0 = r.ms(); hit = r.run(25000, lambda: 'go 2' in r.calls); ok(r.ms() - t0 > 3500, 'not before the message could be read (%.1f s)' % ((r.ms() - t0) / 1000)); ok(hit and d.lock and d.img is C and e.rb(bm.MSG) == 0, 'the card that is in now opens by itself')
+        ok(not d.writes and bytes(A) == a0 and not e.odd, 'nothing written, no odd accesses'); return out
     w, s = r.close(); n0 = len(d.log); ok(w == 0x5304 and s == 0 and r.calls[:4] == ['screen 2', 'save', 'off', 'forget'] and r.calls[-1] == 'screen 5', 'song asked for + saved, disk closed %s' % r.calls)
     ok(e.rb(bm.MSG) == 7 and e.rb(bm.PAGE) == bm.P_HOME and e.rb(bm.DWN) == 0, 'home menu, TAKE THE CARD OUT'); del r.calls[:]
     r.run(3000); ok(not d.lock and e.rb(bm.SWST) == bm.SW_OUT and not r.calls, 'drive unlocked, waits, does not open the old card again')
@@ -86,7 +118,15 @@ def plain(image, L, case):
     a, b = SMALL
     r = Rig(image, lambda ms: tf.Card(a), L); e = r.e; out = []; old = e.card
     def ok(c, t): out.append((bool(c), 'plain card, %s: %s' % (case, t)))
-    ok(r.mount() == 2, 'the first card opens'); w, s = r.close(); n = len(old.log)
+    ok(r.mount() == 2, 'the first card opens')
+    if case.endswith('question'):
+        r.swap_row(); ok('screen 2' in r.calls, 'asked'); e.card = test_cf_change.NoCard(0x7F) if case.startswith('out') else tf.Card(b); n = len(e.card.log) if hasattr(e.card, 'log') else 0
+        r.call('cd_eject'); ok('save' not in r.calls and e.rb(bm.DISK_STATE) == 0 and e.rb(bm.MSG) == 11, 'the card was out: not saved, closed %s' % r.calls)
+        e.wb(bm.MSG_INDEX, 0); r.call('scr_msg', 0); del r.calls[:]; r.run(3000); ok(e.rb(bm.MSG) == 11 and not r.calls, 'SONG NOT SAVED stays')
+        if case.startswith('out'): r.run(3000); ok(e.rb(bm.MSG) == 9 and not r.calls, 'then SWAP THE CARD NOW'); e.card = tf.Card(b)
+        ok(r.run(8000, lambda: 'go 2' in r.calls) and e.rb(bm.DISK_STATE) == 2, 'the card that is in now opens by itself')
+        ok(not e.odd, 'no odd accesses'); ok(not n and not [x for x in getattr(e.card, 'log', []) if x[0] in (0x30, 0xC5)], 'nothing written to it'); return out
+    w, s = r.close(); n = len(old.log)
     ok(w == 0x5304 and s == 0 and e.rb(bm.MSG) == 9 and e.rb(0x401001) == 0, 'closed, SWAP THE CARD NOW'); del r.calls[:]
     r.run(4000); ok(len(old.log) == n and not r.calls, 'the old card is not touched any more')
     e.card = test_cf_change.NoCard(0x7F); r.run(3000); ok(not r.calls, 'nothing in: nothing happens')
@@ -101,6 +141,7 @@ def screens(path):
     """the page and the four messages as they are drawn"""
     import test_v10
     sim = test_v10.KeysSim(open(path, 'rb').read(), bm.build()[1]); e = sim.e; bad = 0; calls = []
+    L = bm.build()[1]; e.stubs[L['sw_here']] = e.stubs[L['sw_sum']] = lambda e: setattr(e, 'Z', 1)                    # (the card is in: no drive here)
     e.stubs[bm.FORCE_SCREEN] = lambda e: calls.append(e.g16(0)); pic = lambda: [''.join('#' if v else '.' for v in r) for r in sim.shot().px]
     e.wb(bm.PAGE, bm.P_HOME); sim.call('menu', 0); sim.run(5); e.wb(bm.CUR, [t for t, _ in bm.TILES].index('lab')); sim.key(bm.K_ENTER); sim.run(10)
     e.wb(bm.LTAB, [d for d, _ in bm.LAB_TABS].index('CARD')); e.wb(bm.LCURX, 0); e.wb(bm.KDMENU, 0); sim.call('draw'); sim.run(3); print('\n'.join(pic()))
@@ -108,12 +149,19 @@ def screens(path):
     ok = calls == [2] and e.rw(bm.CDSW) == 0x5304; bad += not ok; print('ok  ' if ok else 'FAIL', 'YES: the stock eject screen', calls)
     e.ww(bm.CDSW, 0); e.wb(bm.DISK_STATE, 0); e.wb(bm.SWGO, 1); sim.call('sw_go'); ok = calls == [2] and e.rb(bm.SWST) == bm.SW_IN and e.rb(bm.PAGE) == bm.P_HOME
     bad += not ok; print('ok  ' if ok else 'FAIL', 'without a disk: home menu, waits for one'); e.wb(bm.SWST, 0)
-    for m in (0, 7, 8, 9, 10):
+    for m in (0, 7, 8, 9, 10, 11):
         e.wb(bm.MSG, m); sim.call('draw'); sim.run(1); p = pic()
         if m == 0: base = p; continue
         diff = [(x, y) for y, r in enumerate(p) for x, v in enumerate(r) if v != base[y][x]]; xs = [x for x, _ in diff]; ok = diff and min(xs) > 0 and max(xs) < len(p[0]) - 1
         bad += not ok; print('ok  ' if ok else 'FAIL', 'message %d %r, columns %d-%d' % (m, bm.POPUPS[m - 1][1], min(xs), max(xs)))
         if m == 7: print('\n'.join(p))
+    img = open(path, 'rb').read(); text = lambda p: img[p - 0x100000:img.index(0, p - 0x100000)].decode(); site = int.from_bytes(img[0x4855B:0x4855E], 'big'); tabs = []
+    for v in (0, 0x5301, 0x5304):                                      # the save question: Roland's for an eject and a partition switch, ours for the swap
+        e.ww(bm.CDSW, v); e.er[0] = 0x1234; e.steps = 0; e.call(site); t = e.er[1] & 0xFFFFFF; tabs.append(t); ptr = lambda o: int.from_bytes(img[t - 0x100000 + o:t - 0x100000 + o + 4], 'big')
+        lines = (text(ptr(12)), text(ptr(20))); same = img[t - 0x100000:t - 0x100000 + 40][:12] == img[0x6A468:0x6A474] and img[t - 0x100000 + 24:t - 0x100000 + 40] == img[0x6A480:0x6A490]
+        ok = same and not t & 1 and e.g16(0) == 0x1234 and lines == ('Save Current Song?', 'LEAVE THE CARD IN!' if v == 0x5304 else '(Overwrite Only.)') and (t == bm.SONG_Q) == (v != 0x5304)
+        bad += not ok; print('ok  ' if ok else 'FAIL', 'question with %04X: %s' % (v, lines))
+    e.ww(bm.CDSW, 0)
     ok = not e.odd; bad += not ok; print('ok  ' if ok else 'FAIL', 'no odd accesses'); return bad
 
 
@@ -137,8 +185,9 @@ def main(path, img=''):
         p0 = os.path.join(d, 'formatter.bin'); raw = os.path.join(root, 'sp808_v1050_raw.bin')
         open(p0, 'wb').write(bytes(cf_patch.stock(open(raw, 'rb').read())[0])); cards = [x[0] for x in ex.map(tf.fmt, [(p0, g) for g in (0.5, 4)])]
     bad = screens(path)
-    with cf.ProcessPoolExecutor(7, initializer=setup, initargs=(cards,)) as ex:
-        jobs = [(path, img, 'zulu', c) for c in ('swap', 'quick', 'slow', 'same', 'empty', 'never', 'leaves', 'refused', 'zip', 'zip slow')] + [(path, img, 'plain', c) for c in ('a CF card', 'keeps its registers')]
+    with cf.ProcessPoolExecutor(8, initializer=setup, initargs=(cards,)) as ex:
+        jobs = [(path, img, 'zulu', c) for c in ('swap', 'quick', 'slow', 'same', 'empty', 'never', 'leaves', 'refused', 'zip', 'zip slow',
+                                                   *AWAY)] + [(path, img, 'plain', c) for c in ('a CF card', 'keeps its registers', 'out at the question', 'other at the question')]
         for res in ex.map(job, jobs):
             for ok, t in res: bad += not ok; print('ok  ' if ok else 'FAIL', t, flush=True)
     print('%d checks failed' % bad if bad else 'ALL OK'); sys.exit(bad != 0)

@@ -1530,3 +1530,18 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   1D = then 08h with the bit, 1B = bus reset without it, 19 = 08h, 17 = bus reset with it. If 1C shows 01 01 14 EB, the theory holds.
 - `tools/test_upd_drive.py` runs the ROM's own detection against the ZuluIDE model, with and without the theory: it shows the unit's exact registers for v2.20 and finds the disk with v2.21.
   `tools/test_wu.py` (part `unit`) checks that the drive is back at its power-on registers before the first write to the flash.
+
+## v2.22: SWAP CARD saves only to the card that was in at the question (2026-12-29, emulator only)
+- **First try on the unit (v2.21): the card was pulled at Roland's save question, before YES.** Nothing written so far. An easy mistake, and v2.20 / v2.21 have no check in front of the save.
+- **The drive's status is not enough** (first draft, never released). "Changed" is reported once, and Roland's main loop asks the drive all the time (0x1060C6, TEST UNIT READY), so it is used up
+  before YES. And a ZuluIDE (source v2026.12.28, `sd_card_inserted()`, read by the Neo lane) loads the image of a newly inserted SD card even while removal is prevented, about a second later.
+  With several images on the card it can be another one than before. Test without the contents check: the old song goes to the other card.
+- **`sw_sum`** = two 32-bit sums over the boot sector, the first FAT and the root directory, read from the card (entry 0 of the partition list: +6, +14, +18, +22, +28). Taken when the row is chosen and
+  again after YES; different or unreadable = `sw_lost`. `sw_here` (READ CAPACITY, 3 s at most) comes first, for "no card". The same card pulled and put back is saved to as usual.
+- **`sw_lost`:** closes the disk without saving, SONG NOT SAVED (message 11) for 4 s by the clock (a drive without a card can take many seconds per answer), then PUT THE NEW ONE IN, or the card that is in already is opened.
+- **Not caught:** two identical copies of one card, a card changed BEFORE the row is chosen, a card pulled while the save is writing.
+- What Roland's save itself does without a card is NOT known: `ide_model.py` has no working data-out phase for his write code. It is no longer reached.
+- Unlock always: v2.21 skipped ALLOW MEDIUM REMOVAL when the medium was already gone.
+- **A plain card adapter:** the row also writes 55h into the registers; 1 1 0 0 at YES = pulled and back, status not ready = gone. A left-over ERR bit is fine (51 after a refused command).
+- The question's second line is LEAVE THE CARD IN! during a swap (`sw_quest`, called from 0x14855A), Roland's (Overwrite Only.) otherwise.
+- RAM: 0x43C8C0 / C8 = the sums (question / last), 0x43C8D0 = 2 while SONG NOT SAVED is up, 1 after it, 0x43C8D4 = since when.
