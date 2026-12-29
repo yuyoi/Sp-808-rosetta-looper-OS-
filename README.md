@@ -311,6 +311,6 @@ Last of October:
   before). It works on Rosetta and on Roland's stock OS 1.05 / SP-808EX 1.001 (Rosetta Patcher option).
   To try it: write an SP-808 disk image raw onto the card, install from the Zip / ZuluIDE first, then swap in the
   adapter (card as master). LAB > DISK INFO shows what the unit detected. Hardware: stock 1.05 + CF boots, samples, saves and survives a
-  power-cycle, and so does EX 1.001 + CF; please report other cards and adapters on Discord.
+  power-cycle, and so does EX 1.001 + CF (first card version; the newer card code, v2.01 to v2.11, is in the EX build too but only checked in the emulator there); please report other cards and adapters on Discord.
 - [ ] Strip the groove/song screens.
 - [ ] Doom.
