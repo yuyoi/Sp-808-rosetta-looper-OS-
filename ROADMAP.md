@@ -25,6 +25,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] Hold a pad = effect on, let go = off
 - [ ] An effect printed into one loop while it records
 - [ ] Stock effects always come back after KEYS
+- [ ] Guitar tuner page: listens to all inputs, string letter over a centre mark, left = flat, right = sharp, outputs muted while it is open (tester's request; later maybe as an effect in Roland's EX OS, if there is room)
 
 ## 3. Sampling
 - [x] MPC page: record to a pad, 4 record modes
