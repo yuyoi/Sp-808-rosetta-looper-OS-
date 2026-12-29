@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1222, '2.22'              # 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1223, '2.23'              # 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -482,6 +482,7 @@ SW_OFF, SW_SHUT, SW_OUT, SW_IN, SW_PLAIN, SW_ASK = range(6)          # letting g
 SW_MS, SW_LIMIT = 400, 10000
 CDOLD, SONGCONF = RAM_BASE + 0x800 + 0x36, 0x43B3F3        # the user's SongSave Confirm setting during a switch (FF = none kept): always ask then
 SONG_Q, SONG_Q_SITE = 0x16A468, 0x14855A                       # the save question's layout, and where the eject screen takes it
+UPROW = RAM_BASE + 0x8D8                                        # what the row shows; what counts is wu_os.AUTO
 CD_SITE, CD_SAVE_EJECT, CD_FLAG = 0x1484D2, 0x148496, 0x42740C          # the eject popup: save (flag 1 = the song too) + eject
 CF_READERS = ['ROM', 'CPU', 'ROM AGAIN']                                                     # = cf_patch.BY
 LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'lab_ld'), ('LCD ICONS', 'lab_sg'),
@@ -492,6 +493,8 @@ LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'la
                             ('GO TO', CDWANT, 1, 4, None, ('n',)), ('SWITCH', CDGO, 0, 1, 'cd_go', ('s', 'cd_ny', 2))]),
             # v2.20 CARD: another card with the power on (ZuluIDE, a real Zip, a plain CF / SD adapter); without a disk: look for one now
             ('CARD', [('SWAP CARD', SWGO, 0, 1, 'sw_go', ('s', 'cd_ny', 2))]),
+            # v2.23 UPDATE: AUTO = an update over MIDI / Wi-Fi answers its question itself after 10 s. Only the unit's own buttons can change it
+            ('UPDATE', [('OVER WI-FI', UPROW, 0, 1, 'up_row', ('s', 'up_aa', 2))]),
             # v2.00b DISK INFO (CF support research): what the boot ROM detected on the IDE port. Drive struct 0x401000:
             # +0x14 type (0 = ATA disk: a CF card / hard disk, 1 = ATAPI: the Zip), +1 present, +6 heads, +8 sectors,
             # +0x0A capacity in sectors, +0x1E error word. Testers photograph this with a CF adapter fitted.
@@ -721,7 +724,7 @@ for P_ in MAC_PAGES:
     MAC_STRS += [('s_%si%d_%d_%d' % (P_['pid'], ti, i, t), nm) for ti, (_, items) in enumerate(P_['tabs'])
                  if not isinstance(items, str) for i, it in enumerate(items) if isinstance(it[0], tuple)
                  for t, nm in enumerate(it[0][2])]
-MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_cdn', 'NO'), ('s_cdy', 'YES')] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')] + [('s_cfl%d' % i, n) for i, n in enumerate(CF_FAULTS)] + [('s_crb%d' % i, n) for i, n in enumerate(CF_READERS)]
+MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_cdn', 'NO'), ('s_cdy', 'YES'), ('s_upask', 'ASK'), ('s_upaut', 'AUTO')] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')] + [('s_cfl%d' % i, n) for i, n in enumerate(CF_FAULTS)] + [('s_crb%d' % i, n) for i, n in enumerate(CF_READERS)]
 MAC_STRS += [('s_lfw%d' % i, n) for i, n in enumerate(LFO_WAVES)] + [('s_arm%d' % i, n) for i, n in enumerate(ARP_MODES)]
 MAC_STRS += [('s_vmn%d' % i, n) for i, n in enumerate(VM_NAMES)]
 MAC_STRS += [('s_lfr%d' % i, ('%g' % hz) + 'HZ') for i, hz in enumerate(LFO_HZ)]
@@ -2658,6 +2661,12 @@ def build():
     a.label('cdg_x'); a.rts()
     # ---- v2.20 card swap with the power on. The song is asked for and saved by the stock eject screen, then the disk is closed WITHOUT the eject command (a
     # ZuluIDE takes that as "next image"). From there on the home menu looks at the drive a step at a time, never waiting for it.
+    a.label('up_row')                          # LAB > UPDATE > OVER WI-FI changed
+    a.mov_b_from_abs(wu_os.REMKEY, 'r0l'); a.beq('upr_ok'); a.mov_b_from_abs(wu_os.AUTO, 'r0l'); a.mov_b_to_abs('r0l', UPROW); a.rts()       # by a remote key: no
+    a.label('upr_ok'); a.mov_b_from_abs(UPROW, 'r0l')
+    a.label('up_set'); a.cmp_b_imm(1, 'r0l'); a.beq('upr_1'); a.mov_b_imm(0, 'r0l')
+    a.label('upr_1'); a.mov_b_to_abs('r0l', wu_os.AUTO); a.mov_b_to_abs('r0l', UPROW); a.beq('upr_0'); a.mov_b_imm(0x80, 'r0l')
+    a.label('upr_0'); a.mov_b_to_abs('r0l', wu_os.AUTOST); a.rts()
     a.label('sw_go')                           # LAB > CARD > SWAP CARD = YES
     a.mov_b_from_abs(SWGO, 'r0l'); a.beq16('swg_x'); set_byte(SWGO, 0)
     for v in (MSTATE, LRUN, KACTIVE): a.mov_b_from_abs(v, 'r0l'); a.bne16('swg_no')
@@ -2924,8 +2933,9 @@ def build():
     a.mov_b_from_abs(wu_os.RDY, 'r0l'); a.beq('rkg_u'); a.jsr(wu_os.BASE)                        # v2.17: a frame of an OS update
     a.label('rkg_u')
     a.mov_b_from_abs(RKR, 'r0l'); a.mov_b_from_abs(RKW, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne('rkg_one')
-    a.jmp(GETKEY)
-    a.label('rkg_one'); a.push_l(1)
+    set_byte(wu_os.REMKEY, 0); a.jmp(GETKEY)
+    a.label('rkg_one'); a.push_l(1); set_byte(wu_os.REMKEY, 1)
+    a.mov_b_from_abs(RKR, 'r0l')
     a.mov_b_rr('r0l', 'r1l'); a.extu_w(1); a.extu_l(1); a.add_l_rr(1, 1); a.add_l_imm(RKQ, 1); a.mov_w_ld(1, 0)
     a.mov_b_from_abs(RKR, 'r1l'); a.add_b_imm(1, 'r1l'); a.and_b_imm(7, 'r1l'); a.mov_b_to_abs('r1l', RKR)
     a.pop_l(1); a.mov_w_rr(0, 0); a.rts()                                           # Z clear: a key
@@ -5355,6 +5365,7 @@ def build():
     a.label('rt_pren')
     for i in range(len(RT_PRESETS)): a.dc_l('s_rtp%d' % i)
     a.label('cd_ny'); a.dc_l('s_cdn'); a.dc_l('s_cdy')
+    a.label('up_aa'); a.dc_l('s_upask'); a.dc_l('s_upaut')
     a.label('lb_dtyp'); a.dc_l('s_dty0'); a.dc_l('s_dty1')
     a.label('lb_cflt')
     for i in range(len(CF_FAULTS)): a.dc_l('s_cfl%d' % i)
@@ -5497,6 +5508,9 @@ def main(raw, outdir):
         for v_ in range(NV): a.mov_b_to_abs('r0l', VLAS + v_)
         for v_, val_ in INIT_LEAD + INIT_MFX + INIT_LOOP:                           # the lanes' power-on values
             a.mov_b_imm(val_, 'r0l'); a.mov_b_to_abs('r0l', v_)
+        a.mov_b_imm(0, 'r0l')
+        for v_ in (wu_os.REMKEY, wu_os.SECS): a.mov_b_to_abs('r0l', v_)
+        a.mov_b_from_abs(wu_os.AUTO_DEF, 'r0l'); a.jsr(labels['up_set'])            # v2.23
     ablob, alabels = bootanim.patch(img, ANIM_BASE, ram_init)
     assert ANIM_BASE + len(ablob) < DSP_BASE
     p = SPLASH2_AT - 0x100000

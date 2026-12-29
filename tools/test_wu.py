@@ -31,6 +31,9 @@ class Rig:
         e.rb, e.wb = r, w; s = e.stubs
         s[wu.MIDI_READ] = self.read; s[wu.MIDI_RESET] = lambda e: (self.q.clear(), self.log.append('reset'))
         for n, a in dict(clear=wu.CLEAR, show=wu.SHOW, at=wu.AT, str=wu.STR, save=wu.SAVE, force=bm.FORCE_SCREEN, go=bm.DISK_GO).items(): s[a] = lambda e, n=n: self.junk(n)
+        s[wu.SAVE] = lambda e: self.junk('save' if e.g16(0) == 1 else 'save %d' % e.g16(0))
+        s[wu.DISK_DONE] = lambda e: (self.junk('done'), e.ww(wu.DISK_ERR, self.save_err & 0xFFFF), e.wb(0x401000, self.save_err >> 16)); self.save_err = 0
+        s[wu.STR] = lambda e: (self.lines.append(bytes(self.mem(e.er[0], 24)).split(b'\0')[0].decode()), self.junk('str')); self.lines = []
         s[wu.NUM] = lambda e: (self.junk('num %d' % e.g16(1)))
         for a in wu.NOTES_OFF + (0x4002E0, 0x14169E, 0x1356AE, 0x13089C): s[a] = lambda e, a=a: self.junk('%X' % a)
         def mount(e): e.wb(bm.DISK_STATE, 2); self.junk('mount')
@@ -47,7 +50,8 @@ class Rig:
             if not slowcopy: s[self.L['copy']] = copy
         for a, v in wu.INIT: e.wb(a, v)
         e.wb(wu.TRANSPORT, 2); e.ww(bm.CUR_SCREEN, bm.SCREEN); e.wb(bm.PAGE, bm.P_HOME); e.wb(bm.DISK_STATE, disk); e.ww(wu.V_RUN, struct.unpack('>H', img[14:16])[0])
-        for a in (bm.MSTATE, bm.LRUN, bm.KACTIVE, 0x401000, wu.SAVE_FLAG): e.wb(a, 0)
+        for a in (bm.MSTATE, bm.LRUN, bm.KACTIVE, 0x401000, wu.AUTO, wu.SECS, wu.AUTOST): e.wb(a, 0)
+        e.wb(wu.SONG, 0x80)                                              # a song is open
         e.ww(bm.VOL_CLUSTERS, 0x0C7E if disk else 0); e.wb(0x401000, 0 if disk else 0xA0); e.wb(bm.DRIVE_PRESENT, 1)      # read on the unit: a mounted Zip, idle / the drive without a card
         def now(e): self.tick(1); e.er[0] = self.t                          # time goes on in the loops that only wait (the real one: test_loop_len)
         s[bm.build()[1]['now_ms0']] = now
@@ -71,7 +75,7 @@ class Rig:
         if self.status()[0] == wp.ASK:
             self.shown += 1; self.tick(20)
             if self.shown < 3: return 0x08                               # still held from before: must not count
-            if self.shown > 50: return {'yes': 8, 'no': 2}.get(self.answer, 0)
+            if self.shown > (50 if self.answer in ('yes', 'no') else 400): return {'yes': 8, 'no': 2}.get(self.answer, 0)
         return 0
     def read(self, e):
         if not self.q and self.sender: self.sender(self)
@@ -140,10 +144,25 @@ def cases(old, new):
         if pre: pre(r)
         r.end = r.run(first or fs[0]); return r
     r = go(); check(r.flash == new and [s[0] for s in r.stats[:3]] == [1, 2, 3] and r.stats[-1][0] == 5, 'an update: states 1, 2, 3 ... 5, the new image')
-    check('num %d' % struct.unpack('>H', new[14:16])[0] in r.log, 'the question shows the new version')
+    v = struct.unpack('>H', new[14:16])[0]; check('num %d' % ((v - 1000) * 10) in r.log and v > 1110, 'the question shows the new version (%d as %.2f)' % (v, (v - 1000) / 100))
     r = go(lose=.2, spoil=.2); check(r.flash == new, '20 %% of the blocks miss a byte, 20 %% have a wrong bit: right all the same (%d frames for %d)' % (r.sender.sent, N))
     r = go(clock=True); check(r.flash == new, 'MIDI clock in between')
     r = go(disk=0); check(r.flash == new and 'save' not in r.log, 'no disk in: works, nothing is saved')
+    check(r.flash == new, 'and without a song to save'); r = go(); check('save' in r.log, 'YES saves the song with its changes'); r = go(pre=lambda r: r.e.wb(wu.SONG, 0x84)); check('save 0' in r.log and 'save' not in r.log, 'a protected song is left alone')
+    def auto(r): r.e.wb(wu.AUTO, 1); r.t0 = r.t
+    asks = lambda r: [s[2] for s in r.stats if s[0] == wp.ASK]
+    r = go(pre=auto, answer='-'); check(r.flash == new and asks(r) == list(range(10, 0, -1)) and 'save' in r.log and r.stats[-1][0] == 5, 'AUTO: nobody at the unit, counts 10 ... 1, saves the song, new image %s' % asks(r))
+    check(r.lines[:10] == ['YES IN %2d S, NO=STOP' % i for i in range(10, 0, -1)] and [s[2] for s in r.stats if s[0] == wp.RECV][0] == 0, 'what the screen says: %s ...; the blocks start at 0' % r.lines[:2])
+    r = go(pre=auto); check(r.flash == new and len(asks(r)) < 10, 'AUTO, and YES pressed: at once')
+    for err, n in ((0x0001, 'an error'), (0xA00000, 'the drive hangs')):
+        r = go(pre=lambda r: (auto(r), setattr(r, 'save_err', err)), answer='-'); check(r.end[:2] == (0x80, wp.E_SAVE) and r.flash is None and 'mount' not in r.log and r.log[-1] == 'force' and wp.RECV not in [s[0] for s in r.stats], 'AUTO, the save fails (%s): stopped, samples untouched, menu back' % n)
+        r = go(pre=lambda r: (auto(r), setattr(r, 'save_err', err))); check(r.flash == new and r.e.rw(wu.SAVED) != 0, 'the same with a finger on YES: goes on, word kept: %04X' % r.e.rw(wu.SAVED))
+    r = Rig(old, answer='-'); auto(r); r.sender = lambda r: r.q.extend(wp.frame(wp.ABORT, 0)) if r.status()[0] == wp.ASK and r.status()[2] == 4 else None; r.run(fs[0]); check(r.status()[:2] == (0x80, wp.E_ABORT) and 'save' not in r.log and r.log[-1] == 'force' and r.e.rb(wu.AUTOST) == 0x80 and r.status()[2] == 0, 'ABORT with 4 s left: the countdown stops')
+    r = go(pre=auto, answer='no'); check(r.end[:2] == (0x80, wp.E_NO) and r.flash is None and 'save' not in r.log, 'AUTO, and NO pressed: stopped')
+    for n, p2 in (('protected song', lambda r: r.e.wb(wu.SONG, 0x84)), ('no disk', None), ('AUTO off', lambda r: r.e.wb(wu.AUTO, 0)), ('AUTO = FFh (not our value)', lambda r: r.e.wb(wu.AUTO, 0xFF))):
+        def pre(r): auto(r); p2 and p2(r)
+        r = Rig(old, answer='-', disk=2 if p2 else 0); pre(r); r.sender = lambda r: r.q.extend(wp.frame(wp.ABORT, 0)) if r.status()[0] == wp.ASK and r.shown > 1500 else None; r.run(fs[0])
+        check(r.end if False else r.status()[:2] == (0x80, wp.E_ABORT) and set(asks(r)) == {0} and r.t - r.t0 > 20000 and 'save' not in r.log and r.flash is None, '%s: asks, for %.0f s, no countdown' % (n, (r.t - r.t0) / 1000))
     r = go(answer='no'); check(r.end[:2] == (0x80, wp.E_NO) and r.flash is None and 'save' not in r.log and r.log[-1] == 'force' and 'mount' not in r.log, 'NO: back to the menu, samples untouched')
     r = go(stop_at=N // 2); check(r.end[:2] == (0x80, wp.E_TIME) and r.flash is None and r.log[-2:] == ['mount', 'go'] and 30000 < r.t < 60000, 'the link is lost half way: over after 30 s, the disk is loaded again')
     r2 = r; r2.shown = 0; r2.sender = Sender(fs); r2.e.wb(bm.DISK_STATE, 2); r2.run(fs[0]); check(r2.flash == new, 'the same unit, second try: works')

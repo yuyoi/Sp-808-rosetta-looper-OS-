@@ -22,10 +22,10 @@ SENDING one block at a time: send, wait until NEXT (below) has moved on, else se
   the block before the wanted one is taken as heard (its answer was lost).
 STATUS  12 bytes in the unit's RAM at 0x43DFE0: state (1) | error (1) | NEXT, the DATA block it wants (2) | CRC-32 of the running image (4, valid from state 2 on or with
   error BASE) | bytes of the new image made (4). Over a MIDI cable the same 12 bytes come back after every frame: F0 7D 08 11 | 7-bit data | F7.
-STATES  0 idle, 1 checks the running image, 2 the question is on the screen (YES on the unit; only then samples in RAM are given up), 3 receives, 4 checks the new image,
+STATES  0 idle, 1 checks the running image, 2 the question is on the screen (YES on the unit; only then samples in RAM are given up. v2.23 with AUTO on: NEXT = seconds until it goes on by itself, 0 = it waits), 3 receives, 4 checks the new image,
   5 writes the flash (no more answers; the unit restarts by itself), 80h = stopped, see error
 ERRORS  1 BASE another OS is running, 2 NO said on the unit, 3 TIME 30 s without a good block, 4 DATA an op outside the image, 5 IMAGE wrong CRC-32 or header,
-  6 ABORT, 7 BUSY recording, playing or not on the home menu, 8 FORMAT unknown format
+  6 ABORT, 7 BUSY recording, playing or not on the home menu, 8 FORMAT unknown format, 9 SAVE the song could not be saved (AUTO only, v2.23)
 Nothing is written to flash before state 5.
 
 usage: python -I tools/wu_pack.py running.PRG new.PRG out.wup      (.PRG or raw .bin; out = the frames one after the other, ready to send)
@@ -36,7 +36,7 @@ SIZE, MAX, STATUS = 0xC0000, 192, 0x43DFE0
 START, DATA, END, ABORT = 1, 2, 3, 4
 HEAD = bytes((0xF0, 0x7D, 0x08, 0x10))
 IDLE, CHECK, ASK, RECV, VERIFY, WRITE, STOPPED = 0, 1, 2, 3, 4, 5, 0x80
-E_BASE, E_NO, E_TIME, E_DATA, E_IMAGE, E_ABORT, E_BUSY, E_FORMAT = range(1, 9)
+E_BASE, E_NO, E_TIME, E_DATA, E_IMAGE, E_ABORT, E_BUSY, E_FORMAT, E_SAVE = range(1, 10)
 
 
 def image(path):

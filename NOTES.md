@@ -1545,3 +1545,16 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **A plain card adapter:** the row also writes 55h into the registers; 1 1 0 0 at YES = pulled and back, status not ready = gone. A left-over ERR bit is fine (51 after a refused command).
 - The question's second line is LEAVE THE CARD IN! during a swap (`sw_quest`, called from 0x14855A), Roland's (Overwrite Only.) otherwise.
 - RAM: 0x43C8C0 / C8 = the sums (question / last), 0x43C8D0 = 2 while SONG NOT SAVED is up, 1 after it, 0x43C8D4 = since when.
+
+## v2.23: LAB > UPDATE: ASK / AUTO, and an update saves the song (2026-12-29, emulator only)
+- **Bug since v2.17: an update did not save the song's changes.** After YES `wu_os` called Roland's save 0x14845A with the word at 0x42740C. Only a value other than 0 writes the song (0x133C26), and only
+  Roland's own questions set that word (0x12AECC, 0x1484E4); after power-on it is 0. Now r0 = 1 if a song is open (0x42790D bit 7) and not protected (bit 2). Found by reading. It saves whatever SongSave Confirm says.
+- **AUTO** (LAB > UPDATE > OVER WI-FI): the question shows YES IN 10 S, NO=STOP, counts down and goes on as if YES was pressed. YES = at once, NO = stop. Every check is as before.
+  It only counts with a disk open and the song not protected. Else it asks.
+- **The switch is `wu_os.AUTO` = 0x43BF00, below our 0x43C000 on purpose:** the remote POKE cannot reach it. A key that came over MIDI / Wi-Fi (REMKEY, set in `rk_getkey`) does not change the row either.
+- **At power-on it is what the byte 0x1BFFD9 of the OS file says:** 1 = AUTO, anything else = ASK. Our build has 0. Settings are not saved anywhere else.
+- **The save fails** (error word 0x40101E after it, or the drive hangs) and nobody pressed YES: stop with error 9 SAVE, before the sample RAM is given up. With a finger on YES it goes on as before; the word is
+  kept at 0x43DFEE. What Roland's save leaves there on hardware is not known yet. **Not testable in the emulator: his whole song save.** A changed song has to be checked on the unit before AUTO is trusted.
+- **To read:** 0x43DFEC = 80h with AUTO on, + seconds left. In STATUS, NEXT = seconds left while the state is 2 (0 = waits for a finger), one answer per second.
+- The question shows our versions right: Roland's number code made 1.22 of 1222 and of 1223. From 1110 on it gets (n - 1000) x 10.
+- `tools/test_auto.py` (row, remote keys, POKE, power-on, the question drawn by Roland's own code) and more cases in `tools/test_wu.py`.

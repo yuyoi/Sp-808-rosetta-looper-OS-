@@ -18,7 +18,10 @@ TRANSPORT, V_RUN, V_CARD, KEYS = 0x42792D, 0x426CB4, 0x426CBC, 0xE00046   # 2 = 
 CLEAR, SHOW, NUM, QUESTION = 0x4003D4, 0x13177C, 0x14860A, 0x168462
 AT, STR = 0x400434, 0x400440
 NOTES_OFF = (0x134E88, 0x134E7A, 0x12E1F8)                               # as when MIDI active sensing is lost
-SAVE_FLAG, SAVE = 0x42740C, 0x14845A
+SAVE, SONG = 0x14845A, 0x42790D                                          # r0 = 1: the song too, 0 = only what is open on the disk; bit 7 = a song is open, bit 2 = it is protected
+# v2.23 UPDATE: ASK / AUTO. With AUTO the question answers itself after 10 s. AUTO lies below 43C000 on purpose: a remote POKE cannot get there
+AUTO, REMKEY, AUTO_DEF, SECS, SELF, AUTOST, SAVED, WAIT_S = 0x43BF00, 0x43BF01, 0x1BFFD9, 0x43BF02, 0x43BF03, 0x43DFEC, 0x43DFEE, 10      # 1 = AUTO; the last key came over MIDI / Wi-Fi; 1 in the OS file = AUTO at power-on; seconds left; 1 = nobody pressed YES; to read: 80h = AUTO + seconds left; the drive's error word after the save
+DISK_DONE, DISK_ERR = 0x106142, 0x40101E
 SSR, TDR = 0xFFFF7C, 0xFFFF7B
 WAIT_MS = 30000
 FLASH_IT = 0x4005BC                                                      # Roland's flash routine: never returns
@@ -61,23 +64,39 @@ def code(x):
     a.mov_w_from_abs(NVER, 0); a.mov_w_to_abs(0, V_CARD)
     a.jsr(CLEAR); a.mov_l_imm(QUESTION, 0); a.jsr(SHOW)
     for v, col in ((V_RUN, 0x07), (V_CARD, 0x0F)):
-        a.mov_w_from_abs(v, 1); a.extu_l(1); a.mov_w_imm(0x0200 | col, 0); a.jsr(NUM)
+        a.mov_w_from_abs(v, 1); a.extu_l(1); a.cmp_l_imm(1110, 1); a.bcs('r_n%d' % col)                # Roland's 1050 = 1.05. Ours: 1223 = 2.23, he would show 1.22
+        a.sub_l_imm(1000, 1); a.add_l_rr(1, 1); a.mov_l_rr(1, 0); a.add_l_rr(1, 1); a.add_l_rr(1, 1); a.add_l_rr(0, 1)            # (n - 1000) x 10
+        a.label('r_n%d' % col); a.mov_w_imm(0x0200 | col, 0); a.jsr(NUM)
     a.mov_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', HOT)                     # 1 = our screen has to come back
-    sb(wp.ASK, STATE); a.bsr16('reply')
-    a.label('q_up'); a.mov_b_from_abs(KEYS, 'r0l'); a.and_b_imm(0x0A, 'r0l'); a.bne('q_up')
+    # AUTO: only if YES would lose nothing, which means a disk is open and its song is not protected. Else it asks as ever
+    a.mov_b_from_abs(AUTO, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('q_ask'); a.mov_b_from_abs(x['state'], 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('q_ask')
+    a.mov_b_from_abs(SONG, 'r0l'); a.btst_imm(2, 'r0l'); a.bne('q_ask'); a.mov_b_imm(WAIT_S, 'r0l'); a.bra('q_set')
+    a.label('q_ask'); a.mov_b_imm(0, 'r0l')
+    a.label('q_set'); a.mov_b_to_abs('r0l', SECS); sb(0, SELF); sb(wp.ASK, STATE); a.bsr16('q_tell')
+    a.label('q_up'); a.mov_b_from_abs(KEYS, 'r0l'); a.and_b_imm(0x0A, 'r0l'); a.bne('q_up'); a.jsr(x['now']); a.mov_l_to_abs(0, T0)
     a.label('q_wait')
     a.mov_b_from_abs(KEYS, 'r0l'); a.btst_imm(3, 'r0l'); a.bne('q_yes')
     a.mov_b_imm(wp.E_NO, 'r1l'); a.btst_imm(1, 'r0l'); a.bne16('stop')
-    a.bsr16('poll'); a.beq('q_wait')
+    a.mov_b_from_abs(SECS, 'r0l'); a.beq('q_nt')
+    a.jsr(x['now']); a.mov_l_from_abs(T0, 1); a.sub_l(1, 0); a.cmp_l_imm(1000, 0); a.bcs('q_nt')
+    a.mov_l_from_abs(T0, 1); a.add_l_imm(1000, 1); a.mov_l_to_abs(1, T0)
+    a.mov_b_from_abs(SECS, 'r0l'); a.dec_b('r0l'); a.mov_b_to_abs('r0l', SECS); a.beq16('q_self'); a.bsr16('q_tell')
+    a.label('q_nt')
+    a.bsr16('poll'); a.beq16('q_wait')
     a.mov_b_from_abs(DEC, 'r0l'); a.cmp_b_imm(wp.ABORT, 'r0l'); a.bne('q_other')
     a.mov_b_imm(wp.E_ABORT, 'r1l'); a.bra16('stop')
-    a.label('q_other'); a.bsr16('reply'); a.bra('q_wait')
+    a.label('q_other'); a.bsr16('reply'); a.bra16('q_wait')
     # ---- YES: the song goes to the disk, then the sample RAM is ours
-    a.label('q_yes')
+    a.label('q_self'); sb(1, SELF)
+    a.label('q_yes'); sb(0, SECS); a.bsr16('q_stat')
     a.jsr(CLEAR); a.mov_w_imm(0x0204, 0); a.jsr(AT); a.mov_l_imm('t_recv', 0); a.jsr(STR)
     for f in NOTES_OFF: a.jsr(f)
     a.mov_b_from_abs(x['state'], 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('q_nosave')
-    a.mov_w_from_abs(SAVE_FLAG, 0); a.jsr(SAVE)
+    a.mov_w_imm(0, 0); a.mov_b_from_abs(SONG, 'r1l'); a.btst_imm(7, 'r1l'); a.beq('q_sv'); a.btst_imm(2, 'r1l'); a.bne('q_sv'); a.mov_w_imm(1, 0)
+    a.label('q_sv'); a.jsr(SAVE)                                          # up to v2.22 r0 was the word Roland's own questions set (0x42740C), 0 without one: the song's changes were lost
+    a.jsr(DISK_DONE); a.mov_w_from_abs(DISK_ERR, 1); a.mov_w_to_abs(1, SAVED); a.mov_b_from_abs(x['cmd'], 'r0l'); a.beq('q_dd'); a.or_b_imm(0x80, 'r1h'); a.mov_w_to_abs(1, SAVED)
+    a.label('q_dd'); a.mov_w_rr(1, 1); a.beq('q_nosave')
+    a.mov_b_from_abs(SELF, 'r0l'); a.beq('q_nosave'); a.mov_b_imm(wp.E_SAVE, 'r1l'); a.bra16('stop')                  # nobody there to decide: stop, all is still in RAM. With a finger on YES it goes on as before
     a.label('q_nosave')
     sb(2, HOT)                                                            # 2 = the samples have to be loaded again
     a.jsr(x['now']); a.mov_l_to_abs(0, T0)
@@ -115,6 +134,7 @@ def code(x):
     a.label('v_bad'); a.mov_b_imm(wp.E_IMAGE, 'r1l')
     # ---- r1l = error: back to normal
     a.label('stop')
+    a.mov_b_from_abs(SECS, 'r0l'); a.beq('s_ns'); sb(0, SECS); a.bsr16('q_stat'); a.label('s_ns')               # no countdown any more
     a.mov_b_to_abs('r1l', ERR); sb(wp.STOPPED, STATE); a.bsr16('reply')
     a.mov_b_from_abs(HOT, 'r0l'); a.beq16('r_done'); a.cmp_b_imm(2, 'r0l'); a.bne('s_home')
     a.mov_b_from_abs(x['state'], 'r0l'); a.beq('s_home')                  # no disk: nothing to load
@@ -219,6 +239,17 @@ def code(x):
     a.subs1(4); a.cmp_l_imm(0, 4); a.bne('c_l')
     a.mov_w_imm(0xFFFF, 1); a.xor_w_rr(1, 0); a.xor_w_rr(1, 8); a.rts()
 
+    a.label('q_stat')                                                    # SECS -> NEXT (only while the question is up; 0 else) and AUTOST
+    a.mov_b_from_abs(SECS, 'r0l'); a.mov_b_to_abs('r0l', NEXT + 1)
+    a.mov_b_from_abs(AUTO, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('qs_0'); a.or_b_imm(0x80, 'r0l'); a.label('qs_0'); a.mov_b_to_abs('r0l', AUTOST); a.rts()
+    a.label('q_tell')                                                    # the same + the line on the screen + an answer
+    a.bsr16('q_stat'); a.mov_b_from_abs(SECS, 'r0l'); a.beq('qt_x')
+    a.mov_w_imm(0x0301, 0); a.jsr(AT)
+    a.mov_b_from_abs(SECS, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_rr(0, 1)
+    for _ in range(2): a.add_l_rr(0, 0)
+    a.add_l_rr(1, 0); a.add_l_rr(0, 0); a.add_l_rr(0, 0)                  # x 20
+    a.add_l_rr(1, 0); a.mov_l_imm('t_auto', 1); a.add_l_rr(1, 0); a.jsr(STR)              # x 21
+    a.label('qt_x'); a.bra16('reply')
     a.label('reply')                                                     # STATUS out of MIDI OUT; keeps everything
     for r in range(3): a.push_l(r)
     a.mov_l_imm('head', 2); a.mov_b_imm(3, 'r1l')
@@ -233,7 +264,10 @@ def code(x):
     for r in reversed(range(3)): a.pop_l(r)
     a.rts()
     a.label('tx'); a.btst_abs(7, SSR); a.beq('tx'); a.mov_b_to_abs('r0l', TDR); a.bclr_abs(7, SSR); a.rts()
-    a.label('t_recv'); a.string('RECEIVING UPDATE'); a.align2()
+    a.label('t_recv'); a.string('RECEIVING UPDATE')
+    a.label('t_auto')
+    for i in range(WAIT_S + 1): a.string('YES IN %2d S, NO=STOP' % i)
+    a.align2()
     return a.assemble(), a.labels
 
 
