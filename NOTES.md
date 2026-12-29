@@ -1345,16 +1345,27 @@ Repeat structure, found by comparing opcode bytes:
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
-### OS update without the card, over Wi-Fi or MIDI (2026-12-29, yuyoi's idea; the format is done, the receiver in the OS is NOT built yet)
-- `tools/wu_pack.py` = format, packer and a reference receiver in one file, `--test old.PRG new.PRG` checks it. Only what changed is sent: v2.15 -> v2.16 = 55 frames, 12 KB;
-  v2.14 -> v2.16 = 83 frames, 18.5 KB. Frames are at most 231 bytes: the boot ROM's MIDI queue holds 256.
+### OS update without the card, over Wi-Fi or MIDI (2026-12-29, yuyoi's idea; the receiver is in v2.17, emulator only)
+- `tools/wu_pack.py` = format, packer and a reference receiver in one file, `--test old.PRG new.PRG` checks it. Only what changed is sent: v2.15 -> v2.16 = 54 frames, 11.5 KB;
+  v2.14 -> v2.17 = 93 frames, 20 KB; a whole OS without an old file 2131 frames, 460 KB. Frames are at most 231 bytes: the boot ROM's MIDI queue holds 256.
 - The new image is built at 0x440000 (sample RAM) from the running flash + the blocks, then its CRC-32 is checked. Nothing goes to flash before that. YES is pressed on the unit.
+- **The receiver, `tools/wu_os.py`:** own code at 0x19C000 (room 0x1000), RAM 0x43D800-0x43DDFF (CRC table, frame) and 0x43DFE0-0x43DFEB (status). Bytes are picked up at the OS's
+  one read of the MIDI queue (0x1349AA -> `midi`); rk_getkey calls 0x19C000 when a frame is complete. Then the main loop stands still until the end: CRC-32 of the flash, Roland's
+  question with both versions (0x168462, keys at 0xE00046), notes off, song saved (0x14845A, only with a disk), blocks, CRC-32 + signature + head = tail, Roland's steps from 0x1486AC.
+- **The flash routine 0x4005BC is only reached by a plain jmp / jsr** (0x1486C2 from the card, 0x19C3A4 here), the build checks it. Neo's patch leads each of them over a step that takes
+  its LCD interrupt out of the flash first; without that the unit crashes with the first 64 KB erased (found by Neo in the emulator).
+- Refused as BUSY unless the unit is on our home menu, stopped, no loops, KEYS off, no disk command running. NO works while receiving too.
+- It stops after YES (link lost, NO, a wrong block): the samples in RAM are gone, so the disk is mounted again and the song loaded, as saved at YES.
+- `tools/test_wu.py` (6 parts at once, about a minute) runs it against the reference. Its part `unit` is a whole unit with the real boot ROM and a model of the flash (needs
+  your own dumps, else skipped), also with the power cut while the flash is written: the boot ROM's check fails, so it is not started. NOT covered: a real disk, the timing on the unit.
 - An older SP808.PRG on the card does no harm: the start-up check (0x14865C) asks only if the card's version (0x426CBC) is higher than the running one (0x426CB4), or with HOLD.
 - Still a risk, as with a card update: a power cut WHILE the flash is written. The way back is the boot ROM's MIDI update.
 
 ### v2.16 (2026-12-29): the disk after an update, second try (emulator only)
 - **Cause, likely but not proven:** the updater's eject (0x1486BE -> ROM 0x1228: allow removal, START STOP UNIT eject), then flash and restart. The ZuluIDE stays "ready" with
   that command's registers and answers no bus reset (see v2.14, "ran its full minute"). After a power-off its signature is there at once (00, 01 01 14 EB).
+- The ZuluIDE's own log (firmware 2026.12.28) of the v2.14 -> v2.15 update: "Device ejecting media", then nothing at all until the power went off 9 minutes later, no reset either
+  (not checked if it logs resets). The same firmware logged no "stuck at busy" in the next 50 minutes; the old one 70 and 27 times in two sessions. So those stalls were the ZuluIDE's.
 - **No eject:** the call at 0x1486BE is gone. The RUNNING OS does the update, so this helps updates started from v2.16 on. A real Zip keeps its disk in.
 - **Disk watch:** ready without a signature = at every 2nd look (4 s) ATAPI DEVICE RESET (60000C = A000, 60000E = 0800, words) and a bus reset in turns; busy = a bus reset
   at every 4th look, as before. This helps right after an update TO v2.16. 60000E is only written, never read.

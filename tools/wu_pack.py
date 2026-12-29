@@ -90,7 +90,7 @@ def ops(base, new):
     while i < len(new):
         k, gain, pick = new[i:i + K], 0, None
         c = [(1, i + dist)] if base and 0 <= i + dist < len(a) else []
-        c += [(2, j) for j in ([i] if base else []) + ia.get(k, [])] + [(3, j) for j in ib.get(k, ())]
+        c += [(2, j) for j in ([i] if base else []) + ia.get(k, [])] + [(3, j) for j in ib.get(k, ())] + ([(3, i - 1)] if i else [])
         for kind, j in c:
             n = run(new if kind == 3 else a, j); cost = (1 if kind == 1 else 4) + (3 if n > 63 else 0)
             if n - cost > gain: gain, pick = n - cost, (kind, j, n)
@@ -100,8 +100,8 @@ def ops(base, new):
             out.append(bytes((kind << 6 | (n - 1 if n < 64 else 63),)) + (num(n) if n > 63 else b'') + (num(j) if kind > 1 else b''))
             if kind < 3: dist = j - i
         for q in range(i, min(i + n, i + 64)):
-            l = ib.setdefault(new[q:q + K], [])
-            if len(l) < 16: l.append(q)
+            l = ib.setdefault(new[q:q + K], []); l.append(q)
+            if len(l) > 24: del l[0]                                     # the newest places
         i += n
     flush(); return out
 
