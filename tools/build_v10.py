@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1219, '2.19'              # 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1220, '2.20'              # 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -477,6 +477,9 @@ LAB_CH_NAMES = ['FADER A', 'FADER B', 'FADER C', 'FADER D', 'FADER 5?', 'FADER 6
 CF_LOG, CF_FAULTS = 0x401022, ['NONE', 'HANGS', 'READ ERROR', 'EMPTY', 'PARTITIONS']          # = cf_patch.LOG
 CF_PSEL, CF_PNOW, CF_STUB2 = 0x40106A, 0x40106E, 0x1BE800                                    # = cf_patch.PSEL, PNOW, STUB2
 CDWANT, CDGO, CDSW = (RAM_BASE + 0x800 + 0x31, RAM_BASE + 0x800 + 0x33, RAM_BASE + 0x800 + 0x34)     # lead lane: GO TO, SWITCH, word 53 + 0-3 = under way
+SWGO, SWST, SWPH, SWCNT, SWT, SWQ = (RAM_BASE + 0x800 + o for o in (0x40, 0x41, 0x42, 0x43, 0x44, 0x48))     # v2.20 card swap: the row; state; command under way; count; last look, command sent (long)
+SW_OFF, SW_SHUT, SW_OUT, SW_IN, SW_PLAIN = range(5)          # letting go of the drive, waits for the card to go, for the new one, plain card adapter
+SW_MS, SW_LIMIT = 400, 10000
 CDOLD, SONGCONF = RAM_BASE + 0x800 + 0x36, 0x43B3F3        # the user's SongSave Confirm setting during a switch (FF = none kept): always ask then
 CD_SITE, CD_SAVE_EJECT, CD_FLAG = 0x1484D2, 0x148496, 0x42740C          # the eject popup: save (flag 1 = the song too) + eject
 CF_READERS = ['ROM', 'CPU', 'ROM AGAIN']                                                     # = cf_patch.BY
@@ -486,6 +489,8 @@ LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'la
             # all), but instead of ejecting it opens partition GO TO (cd_eject). OPEN NOW / ON CARD come from the CF mount stub.
             ('PARTITIONS', [('OPEN NOW', CF_PNOW, 0, 0, 'ro', ('n',)), ('ON CARD', CF_PNOW + 1, 0, 0, 'ro', ('n',)),
                             ('GO TO', CDWANT, 1, 4, None, ('n',)), ('SWITCH', CDGO, 0, 1, 'cd_go', ('s', 'cd_ny', 2))]),
+            # v2.20 CARD: another card with the power on (ZuluIDE, a real Zip, a plain CF / SD adapter); without a disk: look for one now
+            ('CARD', [('SWAP CARD', SWGO, 0, 1, 'sw_go', ('s', 'cd_ny', 2))]),
             # v2.00b DISK INFO (CF support research): what the boot ROM detected on the IDE port. Drive struct 0x401000:
             # +0x14 type (0 = ATA disk: a CF card / hard disk, 1 = ATAPI: the Zip), +1 present, +6 heads, +8 sectors,
             # +0x0A capacity in sectors, +0x1E error word. Testers photograph this with a CF adapter fitted.
@@ -684,7 +689,7 @@ import wu_os                                                               # v2.
 INIT_LEAD += wu_os.INIT
 UPD_EJECT = 0x1486BE                                                       # jsr eject, before the flash write of an update
 DISK_CHECK, DISK_GO = 0x10570C, 0x14807E                                # stock: detect + mount; go on by the result (load screen)
-INIT_LEAD += [(DWN, 0), (DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF)]
+INIT_LEAD += [(DWN, 0), (DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF), (SWGO, 0), (SWST, 0), (SWPH, 0), (SWCNT, 0)]
 STRS_LEAD += [('s_ksynth', 'SYNTH ONLY'), ('s_vtag', 'V' + VER_TXT)]   # v1.99: menu status
 KSTAB = RAM_BASE + 0x45C
 KSET_TABS = [('KEYS SOUND', [('RELEASE', KREL, 0, len(REL_MS) - 1, None, ('t', 'rel_ms', 'MS')),
@@ -748,7 +753,8 @@ MS_IDLE, MS_ARMED, MS_REC = 0, 1, 2
 TILES = [('mpc', 'MPC'), ('loop', 'LOOP'), ('keys', 'KEYS'), ('edit', 'S-EDIT'), ('dds', 'DDS-DSP'), ('route', 'ROUTING'), ('lab', 'LAB'), ('mfx', 'MFX'), ('sys', 'SYS')]   # 4 shown, scrolls
 SMODE_NAMES = ['NEXT FREE', 'CLASSIC', 'TAP', 'HOLD']
 POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED'),
-          ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK')]   # MSG 1-3; 4-6 on every page (d_flush)
+          ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK'),
+          ('s_swout', 'TAKE THE CARD OUT'), ('s_swin', 'PUT THE NEW ONE IN'), ('s_swnow', 'SWAP THE CARD NOW'), ('s_swbusy', 'STOP PLAYING FIRST')]   # MSG 1-3; 4-10 on every page (d_flush)
 GRID_X, GRID_Y = 99, 1                      # 4x4 pad map, 6 px pads, 1 px gaps
 
 
@@ -859,6 +865,7 @@ def build():
     a.bra16('done')
 
     a.label('leave')                              # to a stock screen: KEYS must not keep the master routed
+    set_byte(SWST, SW_OFF)                        # and no card is opened behind it
     a.bsr16('bt_off'); a.bsr16('keys_guard_off'); a.bra16('done')
     a.label('idle')
     a.bsr16('keys_guard')                         # KEYS on/off follows the page, whatever changed it
@@ -904,7 +911,7 @@ def build():
     a.mov_w_imm(0, 1); a.mov_w_imm(9, 8); a.mov_w_imm(7, 0)
     a.jsr(0x11F2AE)
     a.bsr16('ramcheck')
-    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, CDSW); a.mov_b_to_abs('r0l', CDGO)      # home again: no partition switch under way
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, CDSW); a.mov_b_to_abs('r0l', CDGO); a.mov_b_to_abs('r0l', SWGO)      # home again: no partition switch under way
     a.bsr16('cd_rest')
     a.btst_abs(0, LOOPTAKE); a.beq('en_nolt')            # back home with a looper take still marked: drop it
     a.bsr16('lp_end_take'); set_byte(MSTATE, MS_IDLE); set_byte(LP_WRITTEN, 0)
@@ -1455,7 +1462,7 @@ def build():
     a.bsr16('gfx_fill'); D.mode(gfxlib.M_SET); a.rts()
 
     a.label('d_flush')
-    for k in (4, 5, 6):                                   # bank messages: over whatever page is open
+    for k in range(4, len(POPUPS) + 1):                   # bank and disk messages: over whatever page is open
         nx = uniq('pf'); a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(k, 'r0l'); a.bne16(nx)
         D.popup(POPUPS[k - 1][0], len(POPUPS[k - 1][1])); a.label(nx)
     a.bsr16('gfx_flush')
@@ -2324,7 +2331,7 @@ def build():
     a.label('dwa_off'); set_byte(DWN, 0); a.rts()
 
     a.label('keys_idle')                       # every main-loop pass while on screen 5
-    a.bsr16('disk_watch')
+    a.bsr16('disk_watch'); a.bsr16('sw_watch')
     a.mov_b_from_abs(KACTIVE, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('ki_nokn')
     a.bsr16('keys_knobs')
     a.label('ki_nokn')
@@ -2614,11 +2621,125 @@ def build():
     a.mov_b_from_abs(SONGCONF, 'r0l'); a.mov_b_to_abs('r0l', CDOLD); set_byte(SONGCONF, 1)   # with it off the song's changes would go without a word
     a.mov_w_imm(2, 0); a.jsr(FORCE_SCREEN)                               # the stock eject screen
     a.label('cdg_x'); a.rts()
+    # ---- v2.20 card swap with the power on. The song is asked for and saved by the stock eject screen, then the disk is closed WITHOUT the eject command (a
+    # ZuluIDE takes that as "next image"). From there on the home menu looks at the drive a step at a time, never waiting for it.
+    a.label('sw_go')                           # LAB > CARD > SWAP CARD = YES
+    a.mov_b_from_abs(SWGO, 'r0l'); a.beq16('swg_x'); set_byte(SWGO, 0)
+    for v in (MSTATE, LRUN, KACTIVE): a.mov_b_from_abs(v, 'r0l'); a.bne16('swg_no')
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq('swg_none'); a.cmp_b_imm(2, 'r0l'); a.beq('swg_ask')
+    a.bsr16('sw_shut'); a.bra16('swg_home')                              # not formatted: nothing to save
+    a.label('swg_ask')
+    a.mov_w_imm(0x5304, 0); a.mov_w_to_abs(0, CDSW)
+    a.mov_b_from_abs(SONGCONF, 'r0l'); a.mov_b_to_abs('r0l', CDOLD); set_byte(SONGCONF, 1)
+    a.mov_w_imm(2, 0); a.jmp(FORCE_SCREEN)                               # the stock eject screen
+    a.label('swg_none')                        # no disk open: look for one now
+    set_byte(SWCNT, 0); set_byte(PAGE, P_HOME); set_byte(DWN, 0); set_byte(SWST, SW_OFF)
+    a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.beq('swg_look'); a.mov_b_from_abs(0x401014, 'r0l'); a.beq('swg_look')
+    set_byte(SWST, SW_IN); set_byte(MSG, 8); a.bra('swg_home')
+    a.label('swg_look'); set_byte(DRIVE_PRESENT, 0); a.bsr16('sw_open'); a.mov_b_from_abs(DISK_STATE, 'r0l'); a.bne('swg_x')
+    set_byte(MSG, 4)                                                     # NO DISK
+    a.label('swg_home'); a.jmp('draw')                                   # (opening our screen again would be leaving it: swap over)
+    a.label('swg_no'); set_byte(MSG, 10); a.jmp('draw')
+    a.label('swg_x'); a.rts()
+    a.label('sw_eject')                        # the eject screen's last step
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, CDSW); a.bsr16('cd_rest')
+    a.mov_w_from_abs(CD_FLAG, 0); a.jsr(0x14845A)                        # save as the eject does
+    a.label('sw_shut')
+    a.jsr(0x106142)                                                      # the drive is done writing
+    set_byte(DISK_CMD, 0); a.jsr(0x12F476); set_byte(DISK_STATE, 0)      # as 0x14841A, without the eject command
+    a.mov_w_from_abs(0x42790C, 0); a.and_b_imm(0xFE, 'r0h'); a.and_b_imm(0x7F, 'r0l'); a.mov_w_to_abs(0, 0x42790C)
+    a.jsr(0x13405E)                                                      # forget the song list: it is the old card's
+    set_byte(PAGE, P_HOME); set_byte(DWN, 0); set_byte(SWCNT, 0); set_byte(SWPH, 0)
+    a.mov_b_from_abs(0x401014, 'r0l'); a.beq('sws_pl')
+    set_byte(SWST, SW_SHUT); set_byte(MSG, 7); a.rts()
+    a.label('sws_pl')                          # a plain card: spoil its registers. Power-on puts 1 1 0 0 there, so that means another card
+    a.mov_w_imm(0x5500, 0)
+    for r in (4, 6, 8): a.mov_w_to_abs(0, ATA_REG + r)
+    set_byte(DRIVE_PRESENT, 0); set_byte(SWST, SW_PLAIN); set_byte(MSG, 9); a.rts()                    # the caller goes on: no disk, home menu
+
+    a.label('sw_watch')                        # every main loop pass on our screen
+    a.mov_b_from_abs(SWPH, 'r0l'); a.bne16('sw_run')
+    a.mov_b_from_abs(SWST, 'r0l'); a.beq16('sww_x')
+    a.mov_b_from_abs(PAGE, 'r0h'); a.cmp_b_imm(P_HOME, 'r0h'); a.beq('sww_1'); set_byte(SWST, SW_OFF); a.rts()      # left home: he goes on without a disk
+    a.label('sww_1')
+    a.jsr('now_ms1'); a.mov_l_from_abs(SWT, 2); a.sub_l(2, 1); a.cmp_l_imm(SW_MS, 1); a.bcs16('sww_x')
+    a.jsr('now_ms1'); a.mov_l_to_abs(1, SWT)
+    a.mov_b_from_abs(SWST, 'r0l'); a.cmp_b_imm(SW_PLAIN, 'r0l'); a.beq('sww_pl')
+    a.mov_b_imm(0x25, 'r1h')                                             # READ CAPACITY: says if a medium is in and never makes a ZuluIDE load one
+    a.cmp_b_imm(SW_SHUT, 'r0l'); a.bne16('sw_tx'); a.mov_b_from_abs(SWCNT, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.bne16('sw_tx')
+    a.mov_b_imm(0x1E, 'r1h'); a.bra16('sw_tx')                           # ALLOW MEDIUM REMOVAL
+    a.label('sww_pl')
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.bne('sww_not')
+    for r, v in ((4, 1), (6, 1), (8, 0), (10, 0)): a.mov_b_from_abs(ATA_REG + r, 'r0h'); a.cmp_b_imm(v, 'r0h'); a.bne('sww_not')
+    a.mov_b_from_abs(SWCNT, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SWCNT); a.cmp_b_imm(3, 'r0l'); a.bcs('sww_x')     # still so after a second
+    a.bra16('sw_open')
+    a.label('sww_not'); set_byte(SWCNT, 0)
+    a.label('sww_x'); a.rts()
+
+    a.label('sw_open')                         # a card is there: open it. Several tries, the last one ends in NO DISK
+    a.mov_w_imm(0xB100, 0); a.mov_w_to_abs(0, CF_PSEL)                   # its first partition
+    a.jsr(DISK_CHECK)
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq('swo_no')
+    set_byte(SWST, SW_OFF); set_byte(DWN, 0); set_byte(DISKLESS, 0); set_byte(MSG, 0); a.jmp(DISK_GO)
+    a.label('swo_no')
+    a.mov_b_from_abs(SWST, 'r0l'); a.beq('sww_x')                        # asked for once
+    a.cmp_b_imm(SW_PLAIN, 'r0l'); a.beq('swo_end')
+    a.mov_b_from_abs(SWCNT, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SWCNT); a.cmp_b_imm(5, 'r0l'); a.bcs('sww_x')
+    a.label('swo_end'); set_byte(SWST, SW_OFF); set_byte(MSG, 4); a.jmp('draw')
+
+    a.label('sw_tx')                           # r1h = command: hand it to the drive the boot ROM's way (0x2BE0; its interrupt leaves the status in 40107A)
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('sww_x')                             # busy (a ZuluIDE looking for its card): next time
+    a.mov_w_imm(0, 0)
+    for i in range(6): a.mov_w_to_abs(0, 0x401082 + 2 * i)
+    a.mov_b_to_abs('r1h', 0x401082)
+    a.mov_w_to_abs(0, 0x40107A); a.mov_w_to_abs(0, 0x40107C)
+    a.mov_w_imm(0xA000, 2); a.mov_w_to_abs(2, ATA_REG + 0x0C)
+    a.mov_w_to_abs(0, ATA_REG + 2); a.mov_w_to_abs(0, ATA_REG + 4); a.mov_w_to_abs(0, ATA_REG + 10)
+    a.mov_w_imm(0x8000, 0); a.mov_w_to_abs(0, ATA_REG + 8)
+    a.mov_b_to_abs('r1h', 0x401015); set_byte(0x401081, 1); set_byte(DISK_CMD, 0xA0)
+    a.mov_w_to_abs(2, ATA_REG + 0x0E)
+    set_byte(SWPH, 1)
+    a.label('sw_stamp'); a.jsr('now_ms0'); a.mov_l_to_abs(0, SWQ); a.rts()
+
+    a.label('sw_run')                          # a command is under way
+    a.mov_w_from_abs(0x40107A, 0); a.btst_imm(0, 'r0h'); a.bne('swr_i')
+    a.jsr('now_ms0'); a.mov_l_from_abs(SWQ, 1); a.sub_l(1, 0); a.cmp_l_imm(SW_LIMIT, 0); a.bcs16('sww_x')
+    a.mov_b_imm(0x0F, 'r1l'); a.bra16('swr_end')                           # no answer
+    a.label('swr_i')
+    a.btst_imm(0, 'r0l'); a.beq('swr_ok')
+    a.mov_b_from_abs(ATA_REG + 2, 'r1l')                                 # error: the sense key is in the error register's upper half
+    for _ in range(4): a.shlr_b('r1l')
+    a.bne16('swr_end'); a.mov_b_imm(0x0F, 'r1l'); a.bra16('swr_end')
+    a.label('swr_ok')
+    a.mov_w_imm(0, 1); a.mov_b_from_abs(SWPH, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('swr_2')
+    a.mov_b_imm(0x0F, 'r1l'); a.btst_imm(3, 'r0l'); a.beq16('swr_end')     # it does not ask for the packet
+    a.mov_w_imm(0, 1); a.mov_w_to_abs(1, 0x40107A)
+    for i in range(6): a.mov_w_from_abs(0x401082 + 2 * i, 0); a.mov_w_to_abs(0, ATA_REG)
+    set_byte(0x401081, 2); set_byte(SWPH, 2); a.bra16('sw_stamp')
+    a.label('swr_2'); a.btst_imm(3, 'r0l'); a.beq16('swr_end')
+    a.mov_w_to_abs(1, 0x40107A)                                          # its 8 bytes, then one more interrupt
+    for i in range(4): a.mov_w_from_abs(ATA_REG, 0)
+    a.bra16('sw_stamp')
+    a.label('swr_end')                         # r1l = sense key, 0 = fine
+    set_byte(SWPH, 0); set_byte(0x401081, 0); set_byte(0x401015, 0); set_byte(DISK_CMD, 0)
+    a.mov_b_from_abs(SWST, 'r0l'); a.cmp_b_imm(SW_IN, 'r0l'); a.beq('swe_in'); a.cmp_b_imm(SW_OUT, 'r0l'); a.beq('swe_out')
+    a.cmp_b_imm(SW_SHUT, 'r0l'); a.bne16('sww_x')
+    a.cmp_b_imm(2, 'r1l'); a.beq('swe_gone')                             # no medium already
+    a.mov_b_from_abs(SWCNT, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.beq('swe_wait')                        # that was ALLOW MEDIUM REMOVAL
+    a.inc_b('r0l'); a.cmp_b_imm(5, 'r0l'); a.bcc('swe_all'); a.mov_b_rr('r1l', 'r1l'); a.bne('swe_cnt')                       # an old "medium changed" first
+    a.label('swe_all'); a.mov_b_imm(0xFF, 'r0l')
+    a.label('swe_cnt'); a.mov_b_to_abs('r0l', SWCNT); a.rts()
+    a.label('swe_wait'); set_byte(SWST, SW_OUT); a.rts()
+    a.label('swe_out'); a.cmp_b_imm(2, 'r1l'); a.beq('swe_gone'); a.cmp_b_imm(6, 'r1l'); a.bne16('sww_x')                    # 6 = changed between two looks
+    a.label('swe_gone'); set_byte(SWST, SW_IN); set_byte(SWCNT, 0); set_byte(MSG, 8)
+    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('sww_x'); a.jmp('draw')
+    a.label('swe_in'); a.mov_b_rr('r1l', 'r1l'); a.bne16('sww_x')
+    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('sww_x'); a.bra16('sw_open')
     a.label('cd_rest')                         # the user's setting back
     a.mov_b_from_abs(CDOLD, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.beq('cdr_x'); a.mov_b_to_abs('r0l', SONGCONF); set_byte(CDOLD, 0xFF)
     a.label('cdr_x'); a.rts()
     a.label('cd_eject')                        # its last step, for save + eject: with a switch under way save, then open the other one
-    a.mov_w_from_abs(CDSW, 0); a.cmp_b_imm(0x53, 'r0h'); a.bne16('cde_st')
+    a.mov_w_from_abs(CDSW, 0); a.cmp_b_imm(0x53, 'r0h'); a.bne16('cde_st'); a.cmp_b_imm(4, 'r0l'); a.beq16('sw_eject')
     a.mov_b_imm(0xB1, 'r0h'); a.push_w(0); a.mov_w_imm(0, 0); a.mov_w_to_abs(0, CDSW); a.bsr16('cd_rest')
     a.mov_w_from_abs(CD_FLAG, 0); a.jsr(0x14845A)                        # save as the eject does (PSEL still the old one)
     a.pop_w(0); a.mov_w_to_abs(0, CF_PSEL)
@@ -2656,6 +2777,8 @@ def build():
     a.label('smsg_k')
     a.mov_w_from_abs(KEY_EVENT, 0); a.cmp_w_imm(K_EXIT, 0); a.bne('smsg_x')
     a.label('smsg_go'); set_byte(DISKLESS, 1); set_byte(DWN, DW_LOOKS)
+    a.mov_b_from_abs(SWST, 'r0l'); a.beq('smsg_nw'); set_byte(DWN, 0)      # a card swap is under way: it does the looking
+    a.label('smsg_nw')
     a.jsr('now_ms0'); a.mov_l_to_abs(0, DWT)
     a.mov_w_imm(SCREEN, 0); a.jsr(FORCE_SCREEN)            # EXIT = diskless: our home menu
     a.label('smsg_x'); a.mov_w_imm(0, 0); a.rts()

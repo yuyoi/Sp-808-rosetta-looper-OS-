@@ -1495,4 +1495,20 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - Other waits: 0x10985A (busy up to 0x40000 polls, plus the stream service), 0x1089C6, 0x108A5C, 0x108B64 (no limit). 0x1089C6 can write DSP1
   (r0 bit 12) and is NOT in our GATES list.
 - Tools for the next one: Neo's patch sends the interrupted PC, `tools/pcwhere.py` names it (SYSCR = 0x31: EXR, spare byte, CCR, PC).
-- **Reserved for Neo's patch:** flash 0x1BF800 and up (1130 bytes on 2026-12-29, "COLOUR 3", up to 0x1BFC69), RAM 0x43DFF0-0x43DFFF.
+- **Reserved for Neo's patch:** flash 0x1BF800-0x1BFFD9 (0x1BFFDA on = Roland's end mark; used up to 0x1BFD3B on 2026-12-29: 1340 bytes, "COLOUR 6"), RAM 0x43DFF0-0x43DFFF.
+
+## v2.20: another card with the power on (2026-12-29, emulator only)
+- LAB > CARD > SWAP CARD. `sw_go` opens Roland's eject screen (song question), `cd_eject` ends in `sw_eject`: save, disk closed, song list forgotten, **no START STOP eject**
+  (a ZuluIDE takes that as "next image" and opens the old card again at the next TEST UNIT READY). Then "no disk" -> our home menu, where `sw_watch` does the rest.
+- **One command at a time, never waited for:** `sw_tx` sends the packet as the boot ROM does (0x2BE0), the ROM's interrupt leaves the status in 0x40107A, `sw_run` picks it up at a later
+  main loop pass. A ZuluIDE without a card is deaf for a second at a time while it tries to open one; the menus keep running (longest pass 0.1 ms).
+- **READ CAPACITY every 0.4 s** is the question. Error register / 16 = sense key: 2 = no medium, 6 = changed, 0 = in. TEST UNIT READY is not used: it makes a ZuluIDE load an image.
+  First until it says 0 (an old "changed" is out of the way), then ALLOW MEDIUM REMOVAL, then 2 or 6 must be seen once before 0 counts. So a card changed within the 5 s
+  between two looks of the ZuluIDE is not missed, and the old card is not opened again.
+- ALLOW MEDIUM REMOVAL matters: with the lock on, the ZuluIDE (2026.12.28, `load_image` -> `set_load_deferred`) puts off the image of the new card, and a real Zip's button does nothing.
+- **Plain CF / SD adapters:** nothing to ask. The registers are filled with 55h; 1 1 0 0 + status 50h for a second = a card that has just got power. Bridges that do not reset when the
+  SD card changes: choose the row again (bus resets, as at power-on).
+- Leaving the home menu ends it (nothing is loaded over a take); the row works without a disk too and then looks at once.
+- Not covered: a card pulled WITHOUT the row. Roland's driver takes "medium changed" for "fine", so the next write would go to the new card with the old FAT.
+- `tools/ide_model.py` ZuluZip = the ZuluIDE written after its source, or a real Zip (lock, spin-up). `tools/test_swap.py`: 12 cases on Roland's and the boot ROM's own code.
+- 0x401015 / 0x401081 / 0x40107A-7D / 0x401082-8D = the boot ROM's packet state. Roland's own drive check (0x1060C6, every 250 ticks) runs only with a disk open.

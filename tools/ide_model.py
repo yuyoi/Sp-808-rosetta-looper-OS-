@@ -200,3 +200,140 @@ class IdeEmu(h8emu.Emu):
         self.ww(base + 10, 0)
         self.onchip[dte] &= ~bit                                      # DTCE cleared at the end (DISEL)
         self.dtc_pend, self.dtc_runs = vec, self.dtc_runs + 1
+
+
+class ZuluZip:
+    """A ZuluIDE (RP2040 firmware 2026.12.28) acting as an ATAPI ZIP100, written after its source (ide_atapi.cpp, ide_zipdrive.cpp, ZuluIDE.cpp), with an SD
+    card that can be pulled and put in. `ms` = a function giving the time. What it does about the card: a look every 5 s; gone = image closed + medium
+    ejected; from then on it tries to mount one every second (deaf meanwhile); a card there = image opened, medium in, unit attention.
+    real=True: an Iomega drive instead: the disk goes and comes at once, and only when it is not locked; 2 s to spin up."""
+    def __init__(self, image, ms, real=False):
+        self.ms, self.real, self.img, self.slot = ms, real, image, image     # img = the medium it works on, slot = the card that is in
+        self.ejected = image is None; self.ua = 0x2900; self.told = False; self.lock = False; self.sense = (0, 0)
+        self.sd = image is not None; self.sd_t = ms(); self.deaf = 0; self.todo = None; self.ready = 0
+        self.log, self.writes, self.nien = [], [], False
+        self.sig(0x00)
+    def sig(self, st):
+        self.err, self.count, self.sector, self.cyl_lo, self.cyl_hi, self.dev, self.st = 1, 1, 1, 0x14, 0xEB, 0xA0, st
+        self.buf, self.pos, self.dir, self.pkt, self.irq = b'', 0, None, None, False
+    # ---- the card
+    def swap(self, image):
+        """the user's hand. False = the drive is locked (a real Zip only)"""
+        if self.real:
+            if image is None and self.lock: return False
+            self.img = self.slot = image; self.ejected = image is None
+            if image is not None: self.ua = 0x2800; self.told = False; self.ready = self.ms() + 2000
+            return True
+        self.slot = image; return True
+    def open_card(self):
+        self.img, self.ejected, self.ua, self.told = self.slot, False, 0x2800, False
+    def loop(self):
+        """the firmware's main loop: called whenever somebody looks at the drive"""
+        t = self.ms()
+        if not self.real and t >= self.deaf:
+            if self.sd and t - self.sd_t > 5000:
+                self.sd_t = t
+                if self.slot is not self.img: self.sd = False; self.img = None; self.ejected = True
+            elif not self.sd and t - self.sd_t > 1000:
+                self.deaf = t + (300 if self.slot is not None else 1000); self.sd_t = self.deaf
+                if self.slot is not None: self.sd = True; self.open_card()
+        if self.todo and t >= self.deaf: f, self.todo = self.todo, None; f()
+    # ---- registers
+    @property
+    def status(self): self.loop(); return 0x80 if self.todo else self.st
+    def read_reg(self, r):
+        st = self.status
+        if r == 7: self.irq = False
+        return [None, self.err, self.count, self.sector, self.cyl_lo, self.cyl_hi, self.dev, st][r]
+    def write_reg(self, r, v):
+        v &= 0xFF
+        if r == 1: self.feat = v
+        elif r == 2: self.count = v
+        elif r == 3: self.sector = v
+        elif r == 4: self.cyl_lo = v
+        elif r == 5: self.cyl_hi = v
+        elif r == 6: self.dev = v
+        elif r == 7: self.irq = False; self.dir = None; self.todo = lambda: self.command(v); self.loop()
+    def devctl(self, v):
+        if v & 4: self.lock = False; self.todo = None; self.sig(0x00)
+        self.nien = bool(v & 2)
+    def command(self, c):
+        if c == 0xA0: self.limit = self.cyl_hi << 8 | self.cyl_lo; self.pkt = bytearray(); self.count, self.st, self.irq = 1, 0x58, True
+        elif c == 0xA1: self.log.append((self.ms(), 'A1')); self.limit = 512; self.send(self.identify()); self.ata = True
+        elif c == 0x08: self.log.append((self.ms(), '08')); self.sig(0x00)
+        elif c in (0xEC, 0x20, 0x24): self.sig(0x51); self.err = 4; self.irq = True
+        elif c in (0xEF, 0x00): self.st, self.err, self.irq = 0x50, 0, True
+        else: self.st, self.err, self.irq = 0x51, 4, True
+    def identify(self):
+        w = [0] * 256; w[0] = 0x80A0; w[49], w[53], w[65:69] = 0x0E00, 2, [0, 0, 0x1F4, 0x1F4]; w[127] = 0x0101
+        def text(s, n): s = s.ljust(2 * n); return [ord(s[2 * i]) << 8 | ord(s[2 * i + 1]) for i in range(n)]
+        w[23:27], w[27:47] = text('14.A', 4), text('IOMEGA  ZIP 100       ATAPI', 20)
+        return b''.join(struct.pack('<H', x) for x in w)
+    # ---- packets
+    def ok(self): self.sense = (0, 0) if not self.ua else self.sense; self.end(0x50, 0)
+    def end(self, st, err): self.dir = None; self.st, self.err, self.count, self.cyl_lo, self.cyl_hi, self.irq = st, err, 3, 0xFE, 0xFF, True
+    def bad(self, key, asc): self.sense = (key, asc); self.end(0x51, 4 | key << 4)
+    def send(self, d): self.ata = False; self.buf, self.pos, self.dir = bytes(d), 0, 'in'; self.block()
+    def recv(self, n, f): self.buf, self.pos, self.dir, self.then = bytearray(n), 0, 'out', f; self.block()
+    def block(self):
+        n = min(self.limit or 0xFFFE, len(self.buf) - self.pos); self.stop = self.pos + n
+        self.cyl_lo, self.cyl_hi, self.count, self.st, self.irq = n & 0xFF, n >> 8, 2 if self.dir == 'in' else 0, 0x58, True
+    def there(self): return self.img is not None and not self.ejected
+    def packet(self):
+        p, op = self.pkt, self.pkt[0]; self.pkt = None; self.log.append((self.ms(), '%02X' % op) + ((p[4],) if op in (0x1B, 0x1E) else ()))
+        be = lambda a, n: int.from_bytes(p[a:a + n], 'big')
+        if op == 0x03:
+            k, a = self.sense if not self.ua or self.sense[0] else (0, self.ua)
+            d = bytearray(18); d[0], d[2], d[7], d[12], d[13] = 0xF0 if k else 0x80, k, 11, a >> 8, a & 255
+            self.ua = 0; self.sense = (0, 0); self.send(d[:p[4]]); return
+        if op == 0x12: d = bytearray(122); d[1], d[3], d[4] = 0x80, 1, 0x75; d[8:32] = b'IOMEGA  ZIP 100         '; self.send(d[:p[4]]); return       # (inserting on INQUIRY: only after an eject by the host)
+        if op == 0x1B:
+            if p[4] & 2 and not p[4] & 1:
+                if self.lock: self.bad(5, 0x5302); return
+                self.ejected = True
+            self.ok(); return
+        if op == 0x00:
+            if self.ejected and not self.real and self.img is not None: self.open_card(); self.ua = 0; self.bad(6, 0x2800); return            # the ZuluIDE's "next image"
+            if not self.there(): self.bad(2, 0x3A00); return
+            if self.real and self.ms() < self.ready: self.bad(2, 0x0401); return
+            if self.ua: a, self.ua = self.ua, 0; self.bad(6, a); return
+            self.ok(); return
+        if self.ua and self.told: self.ua, self.told = 0, False
+        if self.ua: self.told = True; self.bad(6, self.ua); return
+        self.told = False
+        if op == 0x1E: self.lock = bool(p[4] & 1); self.ok(); return
+        if op == 0x5A: self.send((bytes([0, 38, 0, 0, 0, 0, 0, 0, 0x2F, 10]) + bytes(30))[:be(7, 2)]); return
+        if op == 0x55: self.recv(be(7, 2), self.ok); return
+        if op == 0x0D: self.ok(); return
+        n = len(self.img) // 512 if self.img is not None else 0
+        if op == 0x23: self.send((b'\0\0\0\x08' + n.to_bytes(4, 'big') + b'\2\0\2\0')[:be(7, 2)]); return
+        if op == 0x06: d = bytearray(64); d[0], d[1] = 2, 0x3E; d[2] = 0 if self.there() else 4; self.send(d); return
+        if op in (0x25, 0x28, 0xA8, 0x2A, 0xAA, 0x04):
+            if not self.there(): self.bad(2, 0x3A00); return
+            if self.real and self.ms() < self.ready: self.bad(2, 0x0401); return
+            if op == 0x25: self.send((n - 1).to_bytes(4, 'big') + (512).to_bytes(4, 'big')); return
+            lba, cnt = be(2, 4), be(7, 2) if op in (0x28, 0x2A) else be(6, 4)
+            if lba + cnt > n: self.bad(5, 0x2100); return
+            if self.slot is not self.img: self.bad(3, 0); return                               # another card is in and it has not noticed: the read fails
+            if op in (0x28, 0xA8): self.send(self.img[lba * 512:(lba + cnt) * 512]); return
+            def put(): self.writes.append(lba); self.img[lba * 512:(lba + cnt) * 512] = self.buf; self.ok()
+            self.recv(cnt * 512, put); return
+        self.bad(5, 0x2000)
+    # ---- data port
+    def read_data(self):
+        if self.dir != 'in': return 0xFFFF
+        v = self.buf[self.pos] | (self.buf[self.pos + 1] << 8 if self.pos + 1 < len(self.buf) else 0); self.pos += 2
+        if self.pos >= self.stop:
+            if self.pos < len(self.buf): self.block()
+            elif self.ata: self.dir = None; self.st = 0x50
+            else: self.todo = self.ok; self.dir = None; self.st = 0x50; self.loop()
+        return v
+    def write_data(self, v):
+        if self.pkt is not None:
+            self.pkt += bytes((v & 0xFF, v >> 8 & 0xFF))
+            if len(self.pkt) == 12: self.st = 0x50; self.todo = self.packet; self.loop()
+            return
+        if self.dir != 'out' or self.pos >= len(self.buf): return
+        self.buf[self.pos], self.buf[self.pos + 1] = v & 0xFF, v >> 8 & 0xFF; self.pos += 2
+        if self.pos >= len(self.buf): self.dir = None; self.st = 0x50; self.then()
+        elif self.pos >= self.stop: self.block()
