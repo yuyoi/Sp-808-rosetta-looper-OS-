@@ -1497,7 +1497,7 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - Tools for the next one: Neo's patch sends the interrupted PC, `tools/pcwhere.py` names it (SYSCR = 0x31: EXR, spare byte, CCR, PC).
 - **Reserved for Neo's patch:** flash 0x1BF800-0x1BFFD9 (0x1BFFDA on = Roland's end mark; used up to 0x1BFD3B on 2026-12-29: 1340 bytes, "COLOUR 6"), RAM 0x43DFF0-0x43DFFF.
 
-## v2.20: another card with the power on (2026-12-29, emulator only)
+## v2.20: another card with the power on (2026-12-29; v2.23 works on hardware with the same card)
 - LAB > CARD > SWAP CARD. `sw_go` opens Roland's eject screen (song question), `cd_eject` ends in `sw_eject`: save, disk closed, song list forgotten, **no START STOP eject**
   (a ZuluIDE takes that as "next image" and opens the old card again at the next TEST UNIT READY). Then "no disk" -> our home menu, where `sw_watch` does the rest.
 - **One command at a time, never waited for:** `sw_tx` sends the packet as the boot ROM does (0x2BE0), the ROM's interrupt leaves the status in 0x40107A, `sw_run` picks it up at a later
@@ -1559,5 +1559,8 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - The question shows our versions right: Roland's number code made 1.22 of 1222 and of 1223. From 1110 on it gets (n - 1000) x 10.
 - **On hardware (SP-808EX, ZuluIDE, 2026-12-29): v2.21 -> v2.23 over Wi-Fi with the card in, YES by hand.** 95 blocks, 6 sent again, about 65 s of sending. The disk was there straight after the restart: 60001C = 00,
   signature 01 01 14 EB, volume open about 10 s later, no error, bank 4 with 16 pads, and the watch's log (0x43C880) stayed empty. So **`drive_sig`, the wake-up before the restart (v2.21), works on the real drive.**
-  The byte 0x1BFFD9 = 1 gave AUTO at power-on (0x43BF00 = 01, 0x43DFEC = 80). RAM does not survive the restart (4 test bytes at 0x43C8F0 were 00 after it). Not tried yet: the countdown, the song save, SWAP CARD.
+  The byte 0x1BFFD9 = 1 gave AUTO at power-on (0x43BF00 = 01, 0x43DFEC = 80). RAM does not survive the restart (4 test bytes at 0x43C8F0 were 00 after it). Not tried yet: the countdown, the song save.
+  It came through a power cut too.
+- **SWAP CARD on hardware (v2.23, ZuluIDE, the same card out and back in, by hand):** the question stood for 7 minutes, both checksums the same (59151E87 007BA702), Roland's save fine right after our reads, card out,
+  back in, open again about 20 s after the wait for it began, volume 0C7E, no error, bank 4 with all pads. Not tried yet: a different card.
 - `tools/test_auto.py` (row, remote keys, POKE, power-on, the question drawn by Roland's own code) and more cases in `tools/test_wu.py`.
