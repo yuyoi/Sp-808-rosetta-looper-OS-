@@ -1513,10 +1513,13 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - `tools/ide_model.py` ZuluZip = the ZuluIDE written after its source, or a real Zip (lock, spin-up). `tools/test_swap.py`: 12 cases on Roland's and the boot ROM's own code.
 - 0x401015 / 0x401081 / 0x40107A-7D / 0x401082-8D = the boot ROM's packet state. Roland's own drive check (0x1060C6, every 250 ticks) runs only with a disk open.
 
-## v2.21: the disk after an update, third try (2026-12-29, emulator only)
+## v2.21: the disk after an update, third try (2026-12-29, works on the unit)
+- **On the unit, v2.20 -> v2.21 over Wi-Fi from exactly that fault: the disk came back by itself.** 63 blocks, 4 sent again. The log at 0x43C880: `1D 41 04 03 01 FE FF 41`, `1C 00 00 01 01 14 EB 41`:
+  one 08h with the bit set and the signature was there. Drive found about 5 s after the home menu, bank and song loaded at about 10 s. So the theory below holds for 08h.
+  Not seen on hardware yet: `drive_sig`, which needs an update started FROM v2.21. The bus resets with the bit were not needed, so not tried.
 - **On the unit (v2.18 -> v2.20 over Wi-Fi, disk in, no eject): update right (91 blocks in 56 s, 10 frames sent again, YES to done 76 s, home menu some 30 s later), disk NOT back.** Same picture as with the
   eject: 60001C 50 -> 41 about 3 s after the home menu, 600004-0A = 03 01 FE FF, present 0, error word 1. So the eject (v2.16) was not the cause.
-- **Theory, fits all of it, not proven:** while bit 3 of the high byte of the gate array's mode register 0x200010 is clear, writes to the ZuluIDE arrive as 0. The ROM clears it at every start
+- **Cause (a theory until the run above):** while bit 3 of the high byte of the gate array's mode register 0x200010 is clear, writes to the ZuluIDE arrive as 0. The ROM clears it at every start
   (0x8E92: 41F1), sets it only after it has SEEN an ATAPI signature (0x1002) and clears it for ATA (0x1078). So its 16 bus resets (0xF30) always run with it clear. After a power-off the ZuluIDE
   shows 01 01 14 EB by itself and nobody notices; after an update the last command's registers are there and stay. Our retries (v2.14-v2.20) ran with it clear too: 08h taken for command 00h = the 41.
 - **The restart is a plain jump** (0x99DA ... 0x9A0C -> 0x8DF6), no watchdog reset. The start code sets bus control, port directions, DMAC, DTC and timers again.
