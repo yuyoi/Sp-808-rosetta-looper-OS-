@@ -567,8 +567,8 @@ def is_patched(img):
 # ---- stock Roland OS + CF, as SP808.PRG (layout and accept rules: make_prg.py) ----
 SIZE = 0xC0000
 VER_HDR = (0x0E, 0xBFFEE)                                         # version word in the header + its trailer copy
-STOCK = {1050: ('SP-808 OS 1.05', 0x26670, 1052),                # running-version immediate (mov.w #ver,r0), new version (+1 = before cf_menu)
-         1001: ('SP-808EX OS 1.001', 0x2CCAE, 1003)}
+STOCK = {1050: ('SP-808 OS 1.05', 0x26670, 1053),                # running-version immediate (mov.w #ver,r0), new version (+1 = before cf_menu)
+         1001: ('SP-808EX OS 1.001', 0x2CCAE, 1004)}
 
 
 def version(img):

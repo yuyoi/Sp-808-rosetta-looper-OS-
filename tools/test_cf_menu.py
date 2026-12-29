@@ -40,9 +40,9 @@ def run(path):
     lines = []
     for a in (0x400410, 0x400418, 0x40042C, 0x400434, 0x40043C): e.stubs[a] = lambda e: None
     e.stubs[0x400414] = lambda e: e.set16(0, 0); e.stubs[0x400440] = lambda e: lines.append(cstr(e, e.g32(0))); e.stubs[k['strlen']] = lambda e: e.set16(0, len(cstr(e, e.g32(0))))
-    e.set16(0, 0); e.call(k['native'][1][0]); check(e.rb(k['cur'] + 1) == first + 2, 'menu has', e.rb(k['cur'] + 1) + 1, 'rows')
-    e.set16(0, 2); e.call(k['draw']); check(lines[-4:] == ['Open Partition %d?' % (i + 1) for i in range(4)] and len(lines) == o['rows'] + 4, 'drawn:', lines)
-    widest = max(len(x) for x in lines[:-4]); check(all(len(x) <= widest for x in lines[-4:]), 'not wider than Roland\'s widest row (%d)' % widest)
+    e.set16(0, 0); e.call(k['native'][1][0]); check(e.rb(k['cur'] + 1) == first + 3, 'menu has', e.rb(k['cur'] + 1) + 1, 'rows')
+    e.set16(0, 2); e.call(k['draw']); check(lines[-5:] == cf_menu.ROW_TEXT and len(lines) == o['rows'] + 5, 'drawn:', lines)
+    widest = max(len(x) for x in lines[:-5]); check(all(len(x) <= widest for x in lines[-5:]), 'not wider than Roland\'s widest row (%d)' % widest)
 
     def state(now=1, cnt=4, typ=0, disk=2, conf=1, loaded=0x80, flags=0):
         e.wb(cf_menu.PNOW, now); e.wb(cf_menu.PCNT, cnt); e.wb(cf_menu.TYPE, typ); e.wb(o['disk'], disk); e.wb(k['conf'], conf); e.ww(o['state'], 0x0100 | loaded | flags)
@@ -78,6 +78,17 @@ def run(path):
             e.set16(0, 6); e.call(k['cb']); ok &= [c[0] for c in calls] == ['save', 'wait', 'off', 'forget', 'mount', 'go on'] and calls[0][1] == 1 and psel == [0, 0xB100 | n - 1]
             ok &= e.rw(o['state']) == 0 and e.rw(cf_menu.PEND) == 0 and e.rb(k['conf']) == conf
             check(ok, 'SongSave Confirm %d, partition %d: asks, saves, opens it' % (conf, n), ['%04X' % x for x in psel])
+    # Change the Card?: asks, saves, closes, waits for YES (NO does nothing), and only then looks for a drive, from the start
+    e.stubs[0x4003D4] = log('clear'); e.stubs[o['yesno']] = lambda e: (calls.append(('key', keys[0], e.rb(0x401001))), e.set16(0, keys.pop(0)))
+    for conf, cnt, now in ((1, 4, 1), (0, 1, 1), (1, 0, 0)):
+        keys = [0, 0, 1]; state(conf=conf, cnt=cnt, now=now); e.wb(0x401001, 1); choose(first - 1 + 4); ok = calls == [('goto', 2)]; del calls[:], lines[:]
+        e.set16(0, 2); e.call(k['ej']); ok &= not calls and e.rw(o['flag']) == 1; e.set16(0, 9); e.ww(k['key'], 0xB1); e.call(k['ej']); ok &= [c[0] for c in calls if c[0] != 'clear'] == ['ask']; del calls[:]
+        e.set16(0, 6); e.call(k['cb']); names = [c[0] for c in calls]
+        ok &= names == ['save', 'wait', 'off', 'forget', 'clear', 'key', 'key', 'key', 'clear', 'mount', 'go on'] and psel == [0, 0xB100] and all(c[2] for c in calls if c[0] == 'key') and e.rb(0x401001) == 0 and e.rw(cf_menu.PEND) == 0
+        check(ok and lines == ['TAKE THE CARD OUT', 'PUT THE NEW ONE IN', 'THEN PRESS YES'], 'change the card, SongSave Confirm %d, card with %d partitions:' % (conf, cnt), names if not ok else 'saves, closes, waits for YES')
+    for name, kw, text in (('a Zip', dict(typ=1), "Can't Execute."), ('no disk', dict(disk=0), 'No Disk is Open.')):
+        state(**kw); choose(first - 1 + 4); check(calls[0][0] == 'popup' and calls[0][1][0] == text and e.rw(cf_menu.ARM) == 0, 'change the card refused, %s' % name)
+    e.stubs[0x4003D4] = lambda e: e.set16(0, 0); e.wb(0x401001, 0)
     # cancelled, then a real eject
     state(); choose(first); e.set16(0, 2); e.call(k['ej']); check(e.rw(cf_menu.PEND) == 0x5201, 'on show for partition 2, then left')
     del calls[:]; e.set16(0, 2); e.call(k['ej']); e.set16(0, 6); e.call(k['cb']); check([c[0] for c in calls][:2] == ['save', 'EJECT'] and 'mount' not in [c[0] for c in calls], 'a later eject ejects', calls)

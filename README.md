@@ -120,7 +120,9 @@ folder and, optionally, your Zip / ZuluIDE disk image. It builds `SP808.PRG` and
 (a `.bak` is made first, and the file is read back to check it). Command line:
 `python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img]`.
 CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zip` for Roland's own OS + CF only
-(the EX build is made for the SP-808EX; a tester also runs it on a normal SP-808. It calls itself 1.003, so coming from Rosetta hold HOLD at power-on). See [CF cards](#cf-cards-no-zip-needed).
+(the EX build is made for the SP-808EX; a tester also runs it on a normal SP-808. It calls itself 1.004, so coming from Rosetta hold HOLD at power-on). See [CF cards](#cf-cards-no-zip-needed).
+**Change the card without switching off** (Roland's own OS + card support, not on hardware yet): System Edit Menu > "Change the Card?" saves the song, closes the card and waits.
+Swap it, press YES, and the new one opens. No eject button needed. CF and SD adapters are not all made for a swap with the power on, so **try it with cards you have a copy of**.
 
 ### CF cards (no Zip needed)
 
@@ -314,6 +316,6 @@ Last of October:
   before). It works on Rosetta and on Roland's stock OS 1.05 / SP-808EX 1.001 (Rosetta Patcher option).
   To try it: write an SP-808 disk image raw onto the card, install from the Zip / ZuluIDE first, then swap in the
   adapter (card as master). LAB > DISK INFO shows what the unit detected. Hardware: stock 1.05 + CF boots, samples, saves and survives a
-  power-cycle, and so does EX 1.001 + CF (on an SP-808EX with the first card version; with the v2.11 card code on a normal SP-808: boots and formats 1 GB partitions, SD35VC0 with an SD card and StarTech with a CF card). New on Roland's own OS (both, emulator-tested only): "Open Partition 1?" to "4?" at the end of the System Edit Menu; please report other cards and adapters on Discord.
+  power-cycle, and so does EX 1.001 + CF (on an SP-808EX with the first card version; with the v2.11 card code on a normal SP-808: boots and formats 1 GB partitions, SD35VC0 with an SD card and StarTech with a CF card). New on Roland's own OS (both, emulator-tested only): "Open Partition 1?" to "4?" and "Change the Card?" at the end of the System Edit Menu; please report other cards and adapters on Discord.
 - [ ] Strip the groove/song screens.
 - [ ] Doom.

@@ -1373,6 +1373,16 @@ Repeat structure, found by comparing opcode bytes:
 - **v2.15 on the unit (44.1 kHz, VARI on):** tap / LLEN_MS / clock / heard, in s: 1.21 / 1.372 / 1.374 / 1.377, 2.51 / 2.625 / 2.625 / 2.627, 6.01 / 6.140 / 6.139 / 6.144,
   22.01 / 22.104 / 22.104 / 22.098. Two loops locked the same at 20 s and 55 s. Not tried: VARI off, 32 kHz, faders, 3 and 4 loops, arp and LFO speed by ear.
 
+### "Change the Card?" on Roland's stock OS (2026-12-29, `tools/cf_menu.py`, emulator only)
+- Asked for by a tester on 1.05 + an SD adapter (no eject button on a card adapter, so no safe swap without a power-off; asked for a key combination). It is a menu row: EX item 16, 1.05 item 15. Versions 1.004 / 1.053.
+- Same way as a partition switch (4E05, PEND 5204): Roland's eject screen asks about the song and saves, the disk is closed. Then text, and Roland's YES/NO routine (EX 0x14FA4A,
+  1.05 0x1485DE) until YES. Nothing touches the drive in between: without the wait Roland's Insert screen would open the old card again at once.
+- After YES: 0x401001 = 0 (no drive known), PSEL = B100, mount: the boot ROM resets the bus and identifies the card from the start. No card = Roland's Insert screen, which goes on looking.
+  It never makes files on the new card. A real Zip or a ZuluIDE (type 1) is refused, those have their own eject.
+- **The SP can eject by software:** ROM 0x1228 (0x400398) sends allow removal + START STOP UNIT; the ZuluIDE's log showed "Device ejecting media" for it.
+- Tests: `test_cf_menu.py` (menu, order of the steps), `test_cf_change.py` (two card models swapped while it waits, a blank one, an empty adapter; both OSes, 12 cases).
+  Not known: which adapters stand a swap with the power on, and what an empty one does to the interrupt line.
+
 ### Partitions on Roland's stock OS (2026-12-29, `tools/cf_menu.py`, emulator only)
 - Asked for by a tester on EX 1.001 + CF. `cf_patch.stock()` adds four rows to the System Edit Menu; Rosetta builds are not touched (they have LAB > PARTITIONS).
   Versions are now 1.003 (EX) and 1.052 (1.05), so a unit on 1.002 / 1.051 offers the update by itself.
