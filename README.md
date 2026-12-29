@@ -2,7 +2,7 @@
 
 <p align="center"><a href="https://discord.gg/R3CQkFdRtf"><img src="https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Join the Discord"></a></p>
 
-# SP-808 Rosetta Looper OS
+# SP-808 Rosetta Legacy OS
 
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Current version: **v2.11** (December 2026).
@@ -12,9 +12,10 @@ SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is 
 - **Up to four 1 GB partitions** (LAB > PARTITIONS), about 16.5 hours of samples on a 4 GB card. Works on hardware.
 - **WAVs from the PC onto the pads:** [SP-808 Disk Studio](https://github.com/yuyoi/sp-808-disk-studio). Works on hardware.
 
-**In the works: colour touch screen, separate tracks and file transfer over Wi-Fi.** Two ESP32-S3 boards inside the SP-808.
-Idea and hardware design by yuyoi. The first board is being built, nothing is tested on hardware yet, so please don't copy it yet:
-[plans and code](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/lane/colour/hw/colour_screen).
+**Two versions:**
+- **Legacy (this page):** the OS for a stock SP-808 with its stock screen. No soldering.
+- **[Neo](https://github.com/yuyoi/sp-808-rosetta-neo):** the same OS plus a colour touch screen, Wi-Fi and separate track outputs, with two ESP32-S3 boards inside the unit.
+  Idea and hardware design by yuyoi. Early days: the live picture, pads and two tracks over Wi-Fi work on the first real unit.
 
 > **Keep a copy of your songs.** If your unit suddenly asks to format a card that worked, don't: copy the card first. Formatting erases it.
 
