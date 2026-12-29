@@ -168,6 +168,8 @@ python -I tools/fat_add.py disk.img build_v10/SP808.PRG --replace      # put it 
 
 On the SP-808: power on with the disk in, answer **YES** to "Update System?", then power-cycle when it asks for
 the Zip. Hold **HOLD** at power-on to force the prompt. **Back up your disk image first.**
+**If it restarts by itself after an update, switch it off and on once more:** on our unit the disk was missing after that restart
+(no sounds on the pads) and came back with a normal power-on.
 
 **Recovery** (built into the boot ROM, the OS can't break it): power on holding [STATUS] + [EFFECTS] above fader A,
 then play Roland's `SP808#1-8.MID` into MIDI IN.

@@ -1354,7 +1354,9 @@ Repeat structure, found by comparing opcode bytes:
 - **Which failure it was on the unit:** the read call 0x104640 was seen, but never the disk routine under it (0x106198). So it gave up
   before touching the drive: no volume mounted (0x40F446 = 0) or no valid start cluster for the bank file. The emulator with no
   volume loops through the same addresses; a drive that hangs in the middle of a read does not (0x401000 stays 0x20 there and
-  the service returns at once). Why the disk was not there after that restart is not known yet.
+  the service returns at once). It was the OS's own restart right after an update
+  (seen once); after a normal power-on the disk, the bank and the pads were there. Why that restart misses the disk is open:
+  read 0x40F446, 0x401000, 0x401001, 0x40101E right after the next one, before a power cycle.
 - **Fix:** `bank_load` = the same Roland steps (0x137AFA, then 0x120C30 + 0x137D9E until done) with: no volume = NO DISK at once;
   4 s = BANK NOT LOADED; EXIT leaves; LOADING BANK after 0.3 s. On the way out the request is taken back (0x427578 bit 7, 0x422138
   bit 1, state 0x4275A6 = idle) and the bank becomes "none", so a later pad hit loads it again. If Roland is still SAVING the
