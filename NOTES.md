@@ -1369,6 +1369,10 @@ Repeat structure, found by comparing opcode bytes:
 - **No eject:** the call at 0x1486BE is gone. The RUNNING OS does the update, so this helps updates started from v2.16 on. A real Zip keeps its disk in.
 - **Disk watch:** ready without a signature = at every 2nd look (4 s) ATAPI DEVICE RESET (60000C = A000, 60000E = 0800, words) and a bus reset in turns; busy = a bus reset
   at every 4th look, as before. This helps right after an update TO v2.16. 60000E is only written, never read.
+- **On the unit (v2.15 -> v2.17, so still with the eject): the disk did NOT come back, the watch ran to its end.** 60001C 50 -> 41 about 2.6 s after the home menu (time of the first 08h),
+  then no change for 8 minutes; 600004-0A stayed 03 01 FE FF. Off and on is still needed once after an update from v2.15 or older.
+  By the ZuluIDE's source (tag v2026.12.28) 08h writes the signature and status 0, and so does a bus reset. 41 (ready + error, no DSC) comes from one place, its answer to command 00h.
+  Not explained. Next to look at, only if the disk is also missing after an update without the eject: the error register 0x600002, and the ZuluIDE's debug log.
 - Tests: `test_disk_watch.py` has the registers read on the unit, a drive that hears only one of the two resets, one that hears none, and a card that refuses the command.
 - **v2.15 on the unit (44.1 kHz, VARI on):** tap / LLEN_MS / clock / heard, in s: 1.21 / 1.372 / 1.374 / 1.377, 2.51 / 2.625 / 2.625 / 2.627, 6.01 / 6.140 / 6.139 / 6.144,
   22.01 / 22.104 / 22.104 / 22.098. Two loops locked the same at 20 s and 55 s. Not tried: VARI off, 32 kHz, faders, 3 and 4 loops, arp and LFO speed by ear.

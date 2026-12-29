@@ -173,7 +173,7 @@ On the SP-808: power on with the disk in, answer **YES** to "Update System?", th
 the Zip. Hold **HOLD** at power-on to force the prompt. **Back up your disk image first.**
 **With a ZuluIDE: update its own firmware first.** On our unit 2024.08.20 froze the drive for seconds now and then; with 2026.12.28 that has not come back so far.
 **If it restarts by itself after an update:** the disk can be missing at first (no sounds on the pads). Switch it off and on once more.
-v2.16 should no longer need that (emulator-tested): it looks for the disk by itself on the home menu, and updates started from v2.16 don't eject the disk any more.
+With a ZuluIDE you need that **once more when you come from v2.15 or older** (seen on hardware with v2.15 -> v2.17: the disk did not come back by itself). Updates started from v2.16 on don't eject the disk any more, which should end this (not on hardware yet).
 
 **Recovery** (built into the boot ROM, the OS can't break it): power on holding [STATUS] + [EFFECTS] above fader A,
 then play Roland's `SP808#1-8.MID` into MIDI IN.
