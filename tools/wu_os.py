@@ -25,7 +25,7 @@ FLASH_IT = 0x4005BC                                                      # Rolan
 
 
 def code(x):
-    """x = addresses from build_v10: now (now_ms0), page, home, cur, screen, busy (bytes that must be 0), force, state (disk), check, go"""
+    """x = addresses from build_v10: now (now_ms0), page, home, cur, screen, busy (bytes that must be 0), cmd (the disk command that is running), force, state (disk), check, go"""
     a = Asm(BASE)
     def sb(v, addr): a.mov_b_imm(v, 'r0l'); a.mov_b_to_abs('r0l', addr)
     a.bra16('run'); a.label('head'); a.raw(wp.HEAD)                       # HEAD at BASE + 4
@@ -43,6 +43,9 @@ def code(x):
     a.mov_w_from_abs(x['cur'], 0); a.cmp_w_imm(x['screen'], 0); a.bne16('stop')
     a.mov_b_from_abs(x['page'], 'r0l'); a.cmp_b_imm(x['home'], 'r0l'); a.bne16('stop')
     for v in x['busy']: a.mov_b_from_abs(v, 'r0l'); a.bne16('stop')
+    a.mov_b_from_abs(x['state'], 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('r_nodisk')     # a drive without a disk leaves its last command there (A0, on the unit)
+    a.mov_b_from_abs(x['cmd'], 'r0l'); a.bne16('stop')
+    a.label('r_nodisk')
     a.mov_l_imm(DEC + 3, 2)                                              # START's payload; DEC + 3 is odd: byte by byte
     a.mov_b_ld_disp(1, 2, 'r0l'); a.mov_b_to_abs('r0l', FLAGS)
     for src, dst, n in ((4, NVER, 2), (10, NCRC, 4), (14, NBLK, 2)):

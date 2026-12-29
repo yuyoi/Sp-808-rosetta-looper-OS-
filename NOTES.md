@@ -1349,6 +1349,9 @@ Repeat structure, found by comparing opcode bytes:
 - **v2.17 refuses every update while a disk is mounted (BUSY), seen on the unit; fixed in v2.18.** It checked 0x40F447 for a running disk command, but that is the low byte of the volume's
   cluster count (0x40F446 = 0C7E on the unit). The right one is 0x401000. The tests had set that byte to 0; now they use a mounted disk's real values and a booted unit's RAM as it is.
   A unit with v2.17 takes one when it is started without a disk.
+- **First update over Wi-Fi on the unit: v2.17 -> v2.18, 3 frames, 104 bytes, no card in the ZuluIDE.** From YES: state 3 at 0 s, 4 at 1 s, 5 at 5 s, restart at about 21 s, home menu at about 50 s.
+  The question stood for 4 minutes, no problem. One frame was sent twice, no error. Not run on hardware: with a disk in (song save, does the disk stay), over a MIDI cable, a large update.
+- **v2.19:** without a card the drive leaves 0x401000 = A0 (read on the unit: present 1, error word 1, volume 0), so v2.18 would refuse as BUSY there. The byte counts only while a disk is mounted now.
 - `tools/wu_pack.py` = format, packer and a reference receiver in one file, `--test old.PRG new.PRG` checks it. Only what changed is sent: v2.15 -> v2.16 = 54 frames, 11.5 KB;
   v2.14 -> v2.17 = 93 frames, 20 KB; a whole OS without an old file 2131 frames, 460 KB. Frames are at most 231 bytes: the boot ROM's MIDI queue holds 256.
 - The new image is built at 0x440000 (sample RAM) from the running flash + the blocks, then its CRC-32 is checked. Nothing goes to flash before that. YES is pressed on the unit.

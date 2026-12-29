@@ -48,14 +48,14 @@ class Rig:
         for a, v in wu.INIT: e.wb(a, v)
         e.wb(wu.TRANSPORT, 2); e.ww(bm.CUR_SCREEN, bm.SCREEN); e.wb(bm.PAGE, bm.P_HOME); e.wb(bm.DISK_STATE, disk); e.ww(wu.V_RUN, struct.unpack('>H', img[14:16])[0])
         for a in (bm.MSTATE, bm.LRUN, bm.KACTIVE, 0x401000, wu.SAVE_FLAG): e.wb(a, 0)
-        e.ww(bm.VOL_CLUSTERS, 0x0C7E if disk else 0); e.wb(bm.DRIVE_PRESENT, 1)      # read on the unit: a mounted Zip, idle
+        e.ww(bm.VOL_CLUSTERS, 0x0C7E if disk else 0); e.wb(0x401000, 0 if disk else 0xA0); e.wb(bm.DRIVE_PRESENT, 1)      # read on the unit: a mounted Zip, idle / the drive without a card
         def now(e): self.tick(1); e.er[0] = self.t                          # time goes on in the loops that only wait (the real one: test_loop_len)
         s[bm.build()[1]['now_ms0']] = now
         self.flash = None
     @staticmethod
     def x():
         L = bm.build()[1]
-        return dict(now=L['now_ms0'], page=bm.PAGE, home=bm.P_HOME, cur=bm.CUR_SCREEN, screen=bm.SCREEN, busy=(bm.MSTATE, bm.LRUN, bm.KACTIVE, 0x401000), force=bm.FORCE_SCREEN,
+        return dict(now=L['now_ms0'], page=bm.PAGE, home=bm.P_HOME, cur=bm.CUR_SCREEN, screen=bm.SCREEN, busy=(bm.MSTATE, bm.LRUN, bm.KACTIVE), cmd=0x401000, force=bm.FORCE_SCREEN,
                     state=bm.DISK_STATE, check=bm.DISK_CHECK, go=bm.DISK_GO)
     def junk(self, n):                                               # Roland's routines keep er2-er6 only
         self.log.append(n); self.e.er[0], self.e.er[1] = 0xDEADBEE1, 0xBADC0DE3
@@ -254,6 +254,7 @@ def unit(old, new, boot, ram0):
         u.stubs[L['crc32']] = crc; u.stubs[L['copy']] = copy
         for a, v in wu.INIT: u.wb(a, v)
         for a in (0x4017EE, 0x4017EF, 0x401F33, bm.DISK_STATE): u.wb(a, 0)                 # all else as the booted unit left it, with its disk mounted
+        u.wb(0x401000, 0xA0); u.wb(bm.DRIVE_PRESENT, 1); u.ww(bm.VOL_CLUSTERS, 0)            # no card in the drive, as read on the unit
         u.ww(bm.CUR_SCREEN, bm.SCREEN); u.wb(bm.PAGE, bm.P_HOME); u.put(fs[0])
         while u.rw(0x4017EE) >> 8 != u.rw(0x4017EE) & 255: u.steps = 0; u.call(L['midi'])
         step = u.step
