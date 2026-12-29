@@ -1557,4 +1557,7 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   kept at 0x43DFEE. What Roland's save leaves there on hardware is not known yet. **Not testable in the emulator: his whole song save.** A changed song has to be checked on the unit before AUTO is trusted.
 - **To read:** 0x43DFEC = 80h with AUTO on, + seconds left. In STATUS, NEXT = seconds left while the state is 2 (0 = waits for a finger), one answer per second.
 - The question shows our versions right: Roland's number code made 1.22 of 1222 and of 1223. From 1110 on it gets (n - 1000) x 10.
+- **On hardware (SP-808EX, ZuluIDE, 2026-12-29): v2.21 -> v2.23 over Wi-Fi with the card in, YES by hand.** 95 blocks, 6 sent again, about 65 s of sending. The disk was there straight after the restart: 60001C = 00,
+  signature 01 01 14 EB, volume open about 10 s later, no error, bank 4 with 16 pads, and the watch's log (0x43C880) stayed empty. So **`drive_sig`, the wake-up before the restart (v2.21), works on the real drive.**
+  The byte 0x1BFFD9 = 1 gave AUTO at power-on (0x43BF00 = 01, 0x43DFEC = 80). RAM does not survive the restart (4 test bytes at 0x43C8F0 were 00 after it). Not tried yet: the countdown, the song save, SWAP CARD.
 - `tools/test_auto.py` (row, remote keys, POKE, power-on, the question drawn by Roland's own code) and more cases in `tools/test_wu.py`.
