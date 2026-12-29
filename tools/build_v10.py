@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1217, '2.17'              # 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1218, '2.18'              # 2.18 = updates over Wi-Fi / MIDI also with a disk in; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -679,6 +679,7 @@ DISKLESS = LANE_RAM['lead'][0] + 0x30                                   # 1 = le
 DWN, DWT = LANE_RAM['lead'][0] + 0x38, LANE_RAM['lead'][0] + 0x3C       # looks left; time of the last one (long)
 DW_LOOKS, DW_MS = 30, 2000                                              # one minute, and only while the home menu stays open
 ATA_ALT, ATA_REG, DRIVE_PRESENT, DISK_STATE = 0x60001C, 0x600000, 0x401001, 0x40F937
+DISK_CMD = 0x401000                                                     # the disk command that is running, 0 = none
 import wu_os                                                               # v2.17: OS update without the card, own code at 0x19C000
 INIT_LEAD += wu_os.INIT
 UPD_EJECT = 0x1486BE                                                       # jsr eject, before the flash write of an update
@@ -5211,7 +5212,7 @@ def main(raw, outdir):
     assert bytes(img[o:o + 4]) == bytes([0x5E]) + GETKEY.to_bytes(3, 'big'), 'key dispatcher call site'
     img[o:o + 4] = bytes([0x5E]) + labels['rk_getkey'].to_bytes(3, 'big')
     assert CODE_BASE + len(blob) < wu_os.BASE and wu_os.BASE + wu_os.ROOM <= ANIM_BASE
-    wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE, 0x40F447),
+    wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE, DISK_CMD),
                           force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO))
     def ram_init(a):                        # once per power-on, before the animation
         a.mov_l_imm(MAGIC, 0); a.mov_l_to_abs(0, CANARY)

@@ -5,7 +5,7 @@
 # SP-808 Rosetta Legacy OS
 
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
-SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.17** (December 2026): the OS can take its next update over Wi-Fi or a MIDI cable instead of the card, and v2.16 is for a disk that stays missing after an update. Both are **tested in the emulator, not on hardware yet**. v2.15 fixed the loop length, and all times and tempos are real now (they ran 31 % fast): on a real SP-808, takes of 1 to 22 s and an overdub have the right length and stay together. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
+SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress. Newest: **v2.18** (December 2026): the OS can take its next update over Wi-Fi or a MIDI cable instead of the card (new in v2.17, which refused it as soon as a disk was in), and v2.16 is for a disk that stays missing after an update. The updates without the card are **tested in the emulator, not on hardware yet**. v2.15 fixed the loop length, and all times and tempos are real now (they ran 31 % fast): on a real SP-808, takes of 1 to 22 s and an overdub have the right length and stay together. The last version with real use is v2.11 ([commit 0c85f2d](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/tree/0c85f2d)).
 
 **New**
 - **SD and CF cards work instead of the Zip drive**, on hardware. CF works with Roland's own OS too. How to: [CF cards](#cf-cards-no-zip-needed).
@@ -191,8 +191,8 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8sdis.py`, `tools/xref.py`, `tools/q.py` | H8S disassembler, xref builder (`xref.py image.bin tools/xref.pkl`), "who references this address" |
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
-| `tools/wu_pack.py` | OS updates over Wi-Fi or a MIDI cable, no card needed: format and packer. `tools/wu_os.py` = the receiver, in the OS from v2.17 (emulator-tested; the sending side is still in the works) |
-| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.17; v0.7b-e are LCD diagnostics) |
+| `tools/wu_pack.py` | OS updates over Wi-Fi or a MIDI cable, no card needed: format and packer. `tools/wu_os.py` = the receiver, in the OS from v2.17, works with a disk in from v2.18 (emulator-tested; the sending side is still in the works) |
+| `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.18; v0.7b-e are LCD diagnostics) |
 | `tools/esp.py`, `tools/dspdump.py`, `tools/fxcapture.py` | ESP2 DSP decoder / disassembler / cycle simulator; DSP programs out of the image; live FX programs captured by running the stock loader in the emulator |
 | `tools/keysdsp.py`, `tools/test_v10.py` | our DSP1 sampler program (+ model test) and the KEYS end-to-end test |
 | `tools/mixmap.py` | runs Roland's mixer API in the emulator and maps every parameter onto DSP0 words |

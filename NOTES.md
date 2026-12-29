@@ -1346,6 +1346,9 @@ Repeat structure, found by comparing opcode bytes:
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
 ### OS update without the card, over Wi-Fi or MIDI (2026-12-29, yuyoi's idea; the receiver is in v2.17, emulator only)
+- **v2.17 refuses every update while a disk is mounted (BUSY), seen on the unit; fixed in v2.18.** It checked 0x40F447 for a running disk command, but that is the low byte of the volume's
+  cluster count (0x40F446 = 0C7E on the unit). The right one is 0x401000. The tests had set that byte to 0; now they use a mounted disk's real values and a booted unit's RAM as it is.
+  A unit with v2.17 takes one when it is started without a disk.
 - `tools/wu_pack.py` = format, packer and a reference receiver in one file, `--test old.PRG new.PRG` checks it. Only what changed is sent: v2.15 -> v2.16 = 54 frames, 11.5 KB;
   v2.14 -> v2.17 = 93 frames, 20 KB; a whole OS without an old file 2131 frames, 460 KB. Frames are at most 231 bytes: the boot ROM's MIDI queue holds 256.
 - The new image is built at 0x440000 (sample RAM) from the running flash + the blocks, then its CRC-32 is checked. Nothing goes to flash before that. YES is pressed on the unit.
