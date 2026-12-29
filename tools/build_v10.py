@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1213, '2.13'              # 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1214, '2.14'              # 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -668,7 +668,12 @@ INIT_LEAD += [(RM_CMD, 0)] + [(RM_REG + i, 0) for i in range(8)]
 MSG_SCREEN, MSG_HANDLER, FORCE_SCREEN = 3, 0x1481C2, 0x13FC8A
 MSG_INDEX = 0x43B3A7                            # which message (table 0x168340); 0 = "Please Insert / Zip Disk."
 DISKLESS = LANE_RAM['lead'][0] + 0x30                                   # 1 = left the disk message with EXIT
-INIT_LEAD += [(DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF)]
+# v2.14 disk watch: no drive found at power-on (seen on hw after an update's own restart) = look again from the home menu
+DWN, DWT = LANE_RAM['lead'][0] + 0x38, LANE_RAM['lead'][0] + 0x3C       # looks left; time of the last one (long)
+DW_LOOKS, DW_MS = 30, 2000                                              # one minute, and only while the home menu stays open
+ATA_ALT, ATA_REG, DRIVE_PRESENT, DISK_STATE = 0x60001C, 0x600000, 0x401001, 0x40F937
+DISK_CHECK, DISK_GO = 0x10570C, 0x14807E                                # stock: detect + mount; go on by the result (load screen)
+INIT_LEAD += [(DWN, 0), (DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF)]
 STRS_LEAD += [('s_ksynth', 'SYNTH ONLY'), ('s_vtag', 'V' + VER_TXT)]   # v1.99: menu status
 KSTAB = RAM_BASE + 0x45C
 KSET_TABS = [('KEYS SOUND', [('RELEASE', KREL, 0, len(REL_MS) - 1, None, ('t', 'rel_ms', 'MS')),
@@ -2268,7 +2273,40 @@ def build():
         a.label(on_); a.mov_w_imm(0x10 + p_, 0); a.jsr(LED_ON)
         a.label(nx_)
     a.rts()
+    # Roland's "Please Insert Zip Disk" screen checks the drive again and again, up to 5 s dead each time; we skip that screen, so
+    # a drive that was not ready at power-on stayed lost until a power cycle. Here: read its registers only, now and then reset it,
+    # and call Roland's check once it shows the signature of a drive that is there.
+    a.label('disk_watch')
+    a.mov_b_from_abs(DWN, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('dwa_x')
+    a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.bne16('dwa_off')
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.bne16('dwa_off')
+    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('dwa_off')     # left home: maybe sampling without a disk,
+    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_from_abs(DWT, 1); a.sub_l(1, 0); a.cmp_l_imm(DW_MS, 0); a.bcs16('dwa_x')
+    a.cmp_l_imm(3 * DW_MS, 0); a.bcc16('dwa_off')                                                  # (or was on a stock screen): never load over that
+    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, DWT)
+    a.mov_b_from_abs(DWN, 'r1l'); a.add_b_imm(0xFF, 'r1l'); a.mov_b_to_abs('r1l', DWN)
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('dwa_rst')                       # busy
+    a.mov_b_from_abs(ATA_REG + 4, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')                 # after a reset: 1, 1 and
+    a.mov_b_from_abs(ATA_REG + 6, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')
+    a.mov_b_from_abs(ATA_REG + 8, 'r0h'); a.cmp_b_imm(0x14, 'r0h'); a.bne('dwa_ata')              # 14 EB = a Zip,
+    a.mov_b_from_abs(ATA_REG + 10, 'r0h'); a.cmp_b_imm(0xEB, 'r0h'); a.beq('dwa_go'); a.bra('dwa_rst')
+    a.label('dwa_ata'); a.cmp_b_imm(0, 'r0h'); a.bne('dwa_rst')                                   # 00 00 + status 5x = a card
+    a.mov_b_from_abs(ATA_REG + 10, 'r0h'); a.cmp_b_imm(0, 'r0h'); a.bne('dwa_rst')
+    a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.beq('dwa_go')
+    a.label('dwa_rst')                         # every 4th look (8 s): reset the drive, read it at the next look
+    a.and_b_imm(3, 'r1l'); a.cmp_b_imm(3, 'r1l'); a.bne('dwa_x')
+    a.mov_w_imm(0x0C00, 0); a.mov_w_to_abs(0, ATA_ALT)
+    a.mov_w_imm(500, 0); a.label('dwa_p'); a.dec_w1(0); a.bne('dwa_p')                             # (needs 5 us)
+    a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, ATA_ALT)
+    a.label('dwa_x'); a.rts()
+    a.label('dwa_go')
+    a.jsr(DISK_CHECK)
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq('dwa_x')                                            # not yet: next look
+    set_byte(DWN, 0); set_byte(DISKLESS, 0); a.jmp(DISK_GO)
+    a.label('dwa_off'); set_byte(DWN, 0); a.rts()
+
     a.label('keys_idle')                       # every main-loop pass while on screen 5
+    a.bsr16('disk_watch')
     a.mov_b_from_abs(KACTIVE, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('ki_nokn')
     a.bsr16('keys_knobs')
     a.label('ki_nokn')
@@ -2599,7 +2637,8 @@ def build():
     a.label('smsg_st'); a.jmp(MSG_HANDLER)
     a.label('smsg_k')
     a.mov_w_from_abs(KEY_EVENT, 0); a.cmp_w_imm(K_EXIT, 0); a.bne('smsg_x')
-    a.label('smsg_go'); set_byte(DISKLESS, 1)
+    a.label('smsg_go'); set_byte(DISKLESS, 1); set_byte(DWN, DW_LOOKS)
+    a.mov_l_from_abs(TICK_MS, 0); a.mov_l_to_abs(0, DWT)
     a.mov_w_imm(SCREEN, 0); a.jsr(FORCE_SCREEN)            # EXIT = diskless: our home menu
     a.label('smsg_x'); a.mov_w_imm(0, 0); a.rts()
     a.label('rk_on'); a.push_l(1)                                                   # r0l = 14 / 15 (MIDI ch 15 / 16)

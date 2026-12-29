@@ -1345,6 +1345,26 @@ Repeat structure, found by comparing opcode bytes:
   and older too.
 - **To check on a unit:** a blip when PLAY restarts a muted loop, clicks on mute, and the direction of the faders.
 
+### v2.14 (2026-12-29): a disk that comes up late is found without a power cycle
+- **Seen on hardware (2 of 2 updates, Zip-type ZuluIDE):** after the OS's own restart at the end of an update there is no disk. Read
+  with no pad touched: 0x40F446 = 0, 0x401000 = 0, 0x401001 (drive present) = 0, 0x40101E = 0, and 1 about 5 s later. That 1 with
+  present = 0 means the boot ROM's detection (0xF30: 16 resets, about 5 s in all) never saw the signature of a drive.
+- For comparison, a cold start of the same v2.13 (times from the screen board's power-on): 4.5 s present 0, error 0; 10.0 s present 1;
+  12.8 s volume 0x0C7E; 14.2 s bank loaded, pads lit. The error word stays 0 all the way.
+- **What the update does:** 0x1486BE sends an eject to the drive, 0x1486C2 flashes, then the ROM jumps to its reset entry (0x8DF6). The
+  adapter keeps its power and its state. Its log also shows "STATUS stuck at busy for 16 seconds, resetting to zero" at other times.
+  Likely, NOT proven: it is busy for longer than the 5 s the detection waits. The eject or the reset could be the trigger.
+- **Why it stayed lost is ours:** Roland's "Please Insert Zip Disk" screen (0x14821A, event 6) runs the whole check again and again until a
+  disk is there. Rosetta skips that screen since v1.99b, so nobody looked again.
+- **Fix, `disk_watch`** (from `keys_idle`): on the home menu, every 2 s for one minute, it reads the drive's registers (0x60001C, 0x600004-0A).
+  Signature 01 01 14 EB, or 01 01 00 00 with status 5x -> Roland's check 0x10570C, then 0x14807E (load screen), as his screen does.
+  No signature: a drive reset at every 4th look. No waiting, so the menu stays quick, also with no drive at all.
+- It ends for good when the user leaves the home menu, so a late disk never loads a song over pads sampled without one.
+- A real Zip drive without a disk has present = 1: not watched. Putting a disk in later still needs a power cycle there (as before).
+- **Tested in the emulator only:** `tools/test_disk_watch.py` (9 cases), and the real OS + boot ROM with a card that comes up late, up to the
+  loaded bank; v2.13 stays without a disk in the same test. The card model is ATA, the Zip signature is only faked.
+- **To check on the unit:** after an update TO v2.14, wait on the home menu for a minute without touching anything.
+
 ### v2.13 (2026-12-29): KEYS no longer hangs on a bank that can't be loaded
 - **Seen on hardware** (v2.12 + Neo's patch): dead for minutes after a pad hit on the DDS-DSP pages, LCD interrupt still running.
   About 100 sampled PCs: 0x137CC2-137DD6, 0x120C30-120F76, 0x1221A6-12220E, 0x122B2A-66, 0x104640-1046BA; stack 0x179D44 (our
@@ -1363,10 +1383,17 @@ Repeat structure, found by comparing opcode bytes:
   old bank at that moment, that part is left alone.
 - **Tested in the emulator:** `tools/test_bank_load.py`, and Roland's own code on a card image: good disk 12 ms with the same pad table
   as before, no disk, failing reads, a drive that hangs, EXIT. Full suite clean too; Neo's patch and update tests pass on it.
-  Not run on hardware yet.
+  On the unit (no disk, DDS-DSP > OSCILLATORS): two pad hits, the picture came within 0.05 s and the buttons worked. The 4 s
+  limit and EXIT are not tried there yet. With the disk in: 0 stalls in 51 rounds (middle 52 ms, slowest 641 ms).
 - 0x401000 = the disk command that is running (0x20 read, 0x30 write, 0xEC identify; 0 = none).
-- **Still open:** v2.11 stalled too, 1.9-14 s, 6 times in 299 rounds (2 on VOICES, 4 on OSC; the other rounds 54 ms). No PCs were
-  sampled then, so it is not known to be the same thing. Other waits without a limit: 0x10985A (busy up to 0x40000 polls, plus the
-  stream service), 0x1089C6, 0x108A5C, 0x108B64. 0x1089C6 can write DSP1 (r0 bit 12) and is NOT in our GATES list.
+- **A second, different stall, with the disk in** (v2.13 + Neo's patch, 303 rounds on VOICES / OSC / ENVELOPE / S-EDIT): 2 stalls, 6.5 and
+  3.5 s, both on VOICES, both ended by themselves (v2.11: 6 in 299, 1.9-14 s). 31 of 32 PCs = 0x2090-0x20A4, the boot ROM's wait for BSY
+  (0x2076, up to 0xFFFF0 polls). The unit's ZuluIDE has firmware 2024.08.20 and logs "STATUS stuck at busy for 16 seconds". ZuluIDE's
+  PR 164 (2025-01) describes such a state after a DATA read without DRQ and cuts the time to 10 ms. Test: newer Zulu firmware, same rounds.
+- Read in the ROM, no DATA read without DRQ in the normal Zip path: READ(12) with 512 bytes per block (0x2A7A), the interrupt 0xB44 tests DRQ,
+  the DTC moves 2 x 256 bytes. The second half starts without a new look at DRQ, and with 0xFFF0DF bit 0 the audio interrupt starts the
+  armed DTC later. Those are the weak spots if a drive drops DRQ early.
+- Other waits: 0x10985A (busy up to 0x40000 polls, plus the stream service), 0x1089C6, 0x108A5C, 0x108B64 (no limit). 0x1089C6 can write DSP1
+  (r0 bit 12) and is NOT in our GATES list.
 - Tools for the next one: Neo's patch sends the interrupted PC, `tools/pcwhere.py` names it (SYSCR = 0x31: EXR, spare byte, CCR, PC).
 - **Reserved for Neo's patch:** flash 0x1BF800 and up (1130 bytes on 2026-12-29, "COLOUR 3", up to 0x1BFC69), RAM 0x43DFF0-0x43DFFF.
