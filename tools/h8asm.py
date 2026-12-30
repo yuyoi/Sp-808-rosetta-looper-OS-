@@ -71,6 +71,7 @@ class Asm:
     def add_l_imm(self, imm, n): self._b(0x7A, 0x10 | n, *struct.pack('>I', imm & 0xFFFFFFFF))
     def sub_l_imm(self, imm, n): self._b(0x7A, 0x30 | n, *struct.pack('>I', imm & 0xFFFFFFFF))
     def adds4(self, n): self._b(0x0B, 0x90 | n)                                         # adds #4,ern (n=7: sp)
+    def inc_w1(self, n): self._b(0x0B, 0x50 | n)                                        # inc.w #1,rn
     def dec_w1(self, n): self._b(0x1B, 0x50 | n)                                        # dec.w #1,rn
     def jsr_ind(self, n): self._b(0x5D, n << 4)                                         # jsr @ern
     def jsr(self, addr):

@@ -18,7 +18,7 @@ class Eng(test_v09.Sim):
     def __init__(self, image, labels, kb_ms=1.5, seek=2.0, start=0, mono=True):
         super().__init__(image, labels); e = self.e; self.mono, self.take_start = mono, start; self.kb_ms, self.seek = kb_ms, seek
         self.mem, self.heard, self.tick, self.owner, self.reads, self.under = {}, {p: [] for p in range(16)}, 0.0, {}, 0, 0
-        e.native += [(0x100020, 0x100578), (0x104756, 0x104856), (0x120768, 0x1225C2), (0x12263C, 0x122640), (0x1230A2, 0x1230D0), (0x13735E, 0x13743A), (0x13749E, 0x1375A8),
+        e.native += [(0x100020, 0x100578), (0x104756, 0x104856), (0x1BE200, 0x1BE400), (0x120768, 0x1225C2), (0x12263C, 0x122640), (0x1230A2, 0x1230D0), (0x13735E, 0x13743A), (0x13749E, 0x1375A8),
                      (0x1375A8, 0x13764E), (0x13764E, 0x137668), (0x14E85E, 0x14E8B8), (0x14E9F4, 0x14EAB8), (0x14EBFA, 0x14ED46), (0x14EDD8, 0x14EEAA), (0x14F2DC, 0x14F304),
                      (0x14F3F4, 0x14F432), (0x1504DC, 0x150D40)]
         s = e.stubs; del s[bm.PAD_NOTE_ON]; self.cue_ms = None
@@ -50,6 +50,7 @@ class Eng(test_v09.Sim):
     def read(self, e):                                                 # boot ROM disk read: er0 = first sector, r1l = sectors, long on the stack = to
         lba, n, to = e.g32(0), e.g8(9), e.rl(e.er[7]); self.reads += 1; self.wait(self.seek + n * .5 / self.kb_ms / 1.0)
         for k in range(n): self.mem[to + 512 * k] = (lba // 64 + 2, lba % 64 + k)
+        self.e.wl(to + 512 * n - 4, 0)                                 # (the data came: the card build's mark is gone, cf_patch.py RGUARD)
     def wait(self, ms): self.t += ms; self.e.wl(bm.TICK_MS, bm.ticks(self.t)); self.audio()
     def clock(self, e):
         super().clock(e); self.audio()
