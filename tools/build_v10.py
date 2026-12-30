@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1225, '2.25'              # 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1226, '2.26'              # 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -603,6 +603,11 @@ INIT_LOOP.append((LMUTE, 0))
 # only after it moved (LFLIVE bit), or a new loop could come up silent.
 LFREF, LFLIVE = LANE_RAM['loop'][0] + 0x26, LANE_RAM['loop'][0] + 0x2A          # 4 bytes: fader when the loop was made; bits
 INIT_LOOP.append((LFLIVE, 0))
+# v2.26 overdub decay: every overdub turns the loops under it down by LDEC x 10 %. Each loop remembers the setting it was made
+# with (LDSTP), the levels are worked out from those (lp_gains), so undo brings the older loops back up.
+LDEC, LDSTP, LGAIN = (LANE_RAM['loop'][0] + o for o in (0x30, 0x31, 0x35))      # 0-9; 4 bytes each: 0-9 / 0-0x80
+LDEC_MAX = 9
+INIT_LOOP += [(LDEC, 0)] + [(LGAIN + i, 0x80) for i in range(4)]
 V_OWNER, V_OF_PAD, V_STRIP, V_MULT, V_CB = 0x43B631, 0x43B635, 0x43B649, 0x43B6C4, 0x43B6DC
 V_CB_NONE, V_CALC, STRIP_PUSH = 0x14F432, 0x14F56E, 0x135882
 FX_LOAD_PATCH, FX_PATCH_BUF = 0x1081D6, 0x42235E   # stock: load the FX patch at er0 (algorithm word first); current patch
@@ -910,6 +915,8 @@ def build():
     a.cmp_b_imm(P_LAB, 'r1l'); a.beq('id_mpc')
     a.cmp_b_imm(P_MFX, 'r1l'); a.beq('id_mpc')
     a.cmp_b_imm(P_TUNE, 'r1l'); a.beq('id_mpc')
+    a.cmp_b_imm(P_LOOP, 'r1l'); a.bne('id_nlp'); a.jmp('lp_dial')
+    a.label('id_nlp')
     a.cmp_b_imm(P_HOME, 'r1l'); a.bne16('done')
     a.mov_w_imm(K_DOWN, 5); a.mov_w_rr(0, 0); a.bpl('id_key')
     a.mov_w_imm(K_UP, 5); a.bra('id_key')
@@ -4931,10 +4938,29 @@ def build():
         a.label(live)
         a.mov_b_rr('r0l', 'r6l'); a.beq(go); a.inc_b('r6l')      # 0 = off, 127 = full
         a.label(go)
+        a.mov_b_from_abs(LGAIN + i, 'r0l'); a.mulxu_b('r0l', 6); a.add_w_imm(64, 6); a.shll_w(6); a.mov_b_rr('r6h', 'r6l')      # x the decay
         a.btst_abs(i, LMUTE); a.beq(nx); a.mov_b_imm(0, 'r6l')
         a.label(nx)
         a.mov_b_from_abs(LAYPAD + i, 'r0l'); a.bsr16('lp_voice')
     a.label('lvl_out'); a.pop_l(6); a.pop_l(5); a.rts()
+
+    a.label('lp_gains')                                         # LGAIN of every loop = the product of what the loops made after it took off
+    a.push_l(4); a.mov_w_imm(0x8000, 4)
+    for i in range(MAX_LAYERS - 1, -1, -1):
+        nx = uniq('lgn')
+        a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i, 'r0l'); a.bls(nx)
+        a.mov_w_rr(4, 0); a.add_w_imm(128, 0); a.mov_b_to_abs('r0h', LGAIN + i)
+        a.mov_b_from_abs(LDSTP + i, 'r1l'); a.mov_b_imm(10, 'r0l'); a.sub_b_rr('r1l', 'r0l'); a.extu_w(0)
+        a.mulxu_w(0, 4); a.mov_w_imm(10, 0); a.divxu_w(0, 4)
+        a.label(nx)
+    a.pop_l(4); a.rts()
+
+    a.label('lp_dial')                                          # VALUE dial on the LOOP page (r0 = turn): the decay for the next overdubs
+    a.mov_b_from_abs(LDEC, 'r1l'); a.mov_w_rr(0, 0); a.bpl('ldi_up')
+    a.mov_b_rr('r1l', 'r1l'); a.beq('ldi_x'); a.dec_b('r1l'); a.bra('ldi_set')
+    a.label('ldi_up'); a.cmp_b_imm(LDEC_MAX, 'r1l'); a.bcc('ldi_x'); a.inc_b('r1l')
+    a.label('ldi_set'); a.mov_b_to_abs('r1l', LDEC); a.bsr16('lp_redraw')
+    a.label('ldi_x'); a.jmp('done')
 
     a.label('lp_voice')                                         # r0l = pad, r6l = level 0-0x80 for the voice that plays it
     a.extu_w(0); a.extu_l(0); a.mov_l_rr(0, 5); a.mov_l_imm(V_OF_PAD, 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r0l')
@@ -4961,6 +4987,7 @@ def build():
     layer_idx(NLAYER, 'r0h', 'lp_masks')
     a.mov_b_from_abs(LPEND, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LPEND)
     a.mov_b_from_abs(LMUTE, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LMUTE)
+    a.bsr16('lp_gains')                                         # the loops under it come back up
     a.mov_b_from_abs(NLAYER, 'r0l'); a.bne('lu_out')
     a.jsr(ALL_PADS_OFF); set_byte(LRUN, 0); set_byte(LPEND, 0); set_byte(LSTATE, LS_EMPTY)
     a.label('lu_out')
@@ -5040,10 +5067,11 @@ def build():
         a.mov_b_to_abs('r6h', LAYPAD + li)
         if li: a.mov_l_from_abs(LTAKE_PH, 0); a.mov_l_to_abs(0, LAYPH + 4 * li)
         a.mov_b_from_abs(ADC_TAB + li, 'r0l'); a.shlr_b('r0l'); a.mov_b_to_abs('r0l', LFREF + li)
+        a.mov_b_from_abs(LDEC, 'r0l'); a.mov_b_to_abs('r0l', LDSTP + li)
         a.bclr_abs(li, LFLIVE); a.bclr_abs(li, LMUTE); a.bset_abs(li, LPEND); a.bra16('ld_reg')
         a.label(nx)
     a.label('ld_reg')
-    a.mov_b_from_abs(NLAYER, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', NLAYER)
+    a.mov_b_from_abs(NLAYER, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', NLAYER); a.bsr16('lp_gains')
     set_byte(LSTATE, LS_PLAY); a.bra16('ld_end')
     a.label('ld_short')                                         # under 100 ms: drop it
     a.mov_b_rr('r6h', 'r0l'); a.bsr16('lp_free_pad'); set_byte(LMSG, 5)
@@ -5152,6 +5180,8 @@ def build():
         if help_: D.text(1, 27, help_, 'font_tiny')
         else: emit_meter(27)
         a.label(nx)
+    a.mov_l_imm(TXT, 1); puts_ram('DEC '); a.mov_b_from_abs(LDEC, 'r0l'); a.beq('lw_dz'); a.add_b_imm(0x30, 'r0l'); a.mov_b_st('r0l', 1); a.adds1(1)      # "DEC 10%"
+    a.label('lw_dz'); puts_ram('0%\0'); D.text(42, 2, TXT, 'font_tiny')
     # big time: the take while recording layer 1, the loop position while running, else the loop length
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_REC1, 'r0l'); a.bne('lw_t1')
     a.mov_l_from_abs(REC_MS, 0); a.bra('lw_t')
@@ -5224,7 +5254,7 @@ def build():
     a.label('icon_stop'); a.raw(gfxlib.bitmap(STOP_ICON))
     a.label('lp_masks'); a.raw(bytes([0, 1, 3, 7, 15, 31]))
     for lbl, s in (LP_MSGS + [('s_ls0', 'READY'), ('s_ls1', 'REC'), ('s_ls2', 'SAVE'), ('s_ls3', 'PLAY'),
-                              ('s_ls4', 'DUB'), ('s_ls5', 'STOP'), ('s_lh0', 'SMPL=REC  EXIT=HOME'),
+                              ('s_ls4', 'DUB'), ('s_ls5', 'STOP'), ('s_lh0', 'SMPL=REC  EXIT=HOME  DIAL=DECAY'),
                               ('s_lh2', 'SAVING LAYER...'), ('s_lh3', 'SMPL=DUB  A-D=MUTE  <=UNDO'),
                               ('s_lh5', 'SMPL=DUB  <=UNDO  DN=CLEAR'), ('s_lmute', 'MUTE'), ('s_dbghelp', 'TRACE  ENTER=BACK')] +
                        [('s_L%d' % (i + 1), 'L%d' % (i + 1)) for i in range(MAX_LAYERS)]):

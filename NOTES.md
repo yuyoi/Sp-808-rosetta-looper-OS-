@@ -1582,3 +1582,10 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - KGATE bit 2 holds off Roland's DSP1 writes. Leaving (EXIT, SYSTEM, any other screen) gives the routes back and loads MFX / VOICE or the stock effect again. The KEYS sample is overwritten: KSTATE = idle.
 - **For another screen (Neo):** 0x43D740 page runs, 0x43D742 error, 0x43D746 a note is there, 0x43D747 note 0-11 from C (FF = none), 0x43D748 octave + 1, 0x43D749 A4 - 430, 0x43D764 cents x 4 (signed word), 0x43D766 peak.
 - Test: `tools/test_tuner.py` (20 strings, 32 kHz, VARI, shuffled readback lines, no readback, mute, leaving in every way, and one string through the DSP chip model).
+
+## v2.26: overdub decay (2026-12-30, emulator only)
+- lvk's request. LOOP page: VALUE dial = `LDEC` 0-9 (x 10 %, 0x43D030), shown as DEC n % next to the state. LEFT stays undo, so the dial has its own way in (`lp_dial`), not the arrow keys.
+- An overdub here is exactly one round, so one overdub = one step. Each loop keeps the setting it was made with (`LDSTP`), and `lp_gains` works out `LGAIN` (0-0x80) = the product of (1 - decay) of all loops made after it.
+  Nothing is stored that undo would have to take back: it just works the levels out again.
+- The level goes on top of the fader through Roland's per-voice multiplier (as in v2.12); mute still wins. A pad played outside the looper has its full level: the wave is not touched.
+- Test: `tools/test_loop_decay.py`.
