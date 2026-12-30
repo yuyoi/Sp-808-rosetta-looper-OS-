@@ -30,7 +30,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] An effect printed into one loop while it records
 - [ ] Stock effects always come back after KEYS
 - [e] A slow CF / SD card no longer leaves old card content in a take (v2.31, card builds); LAB > CARD WRITES counts it. To do: loops stutter while a take is saved; click when a fourth loop starts by its pad
-- [e] Guitar tuner page (v2.25; on hardware v2.25-v2.29 said NO DSP READBACK; v2.30 sends the number as a level meter, not on hardware yet): string letter over a centre mark, left = flat, right = sharp, outputs muted while it is open (tester's request; later maybe as an effect in Roland's EX OS, if there is room)
+- [e] Guitar tuner page (v2.25; on hardware v2.25-v2.29 said NO DSP READBACK; v2.30 sends the number as a level meter: that works on hardware, but it hears no string; v2.32 shows input and tuner level): string letter over a centre mark, left = flat, right = sharp, outputs muted while it is open (tester's request; later maybe as an effect in Roland's EX OS, if there is room)
 
 ## 3. Sampling
 - [x] MPC page: record to a pad, 4 record modes

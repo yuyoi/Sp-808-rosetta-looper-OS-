@@ -25,6 +25,7 @@ STRIDE, N, MAXL, M = 8, 512, 192, 320
 PROBE = [(64, 0), (42, 64), (21, 32), (0, 0)]                          # numbers sent: coefficients co, p2 -> the meter word co << 8 | p2 << 1
 PWORD = [co << 8 | p2 << 1 for co, p2 in PROBE]; NCH = 14
 METER, SELECT, ROLAND_CH, DSP0_RAW, SHADOW0 = 0x200008, 0x400354, 0x4277FA, 0x1088C0, 0x410362    # meter word, its channel; Roland's next channel; DSP word write, its copy in RAM
+INPUT_L, INPUT_R = 0x4277FC + 6 * 10, 0x4277FC + 6 * 11                 # what Roland's meter loop read last for the input (it goes on while the page is open)
 SAMPLES_WAIT, BURST = 8, 32                                              # samples to wait for an answer; samples read in one pass
 QUIET, GAINS = 262, (4, 8, 16, 32, 64, 127)
 A4_LO, A4_HI = 430, 450
@@ -389,8 +390,8 @@ def code(G, main):
     a.mulxu_w(1, 0); a.mov_w_from_abs(TSV, 1); a.sub_w_rr(0, 1); a.mov_w_to_abs(1, TCENT)
     a.mov_b_imm(12, 'r0l'); a.divxu_b('r0l', 2); a.mov_b_to_abs('r2h', TNOTE); a.mov_b_to_abs('r2l', TOCT)
     a.bra('tn_shown')
-    a.label('tn_none')                                                   # nothing to hear: the last note stays for 1.5 s
-    a.mov_b_from_abs(THAVE, 'r0l'); a.beq('tn_wait2'); a.jsr('now_ms0'); a.mov_l_from_abs(TT, 1); a.sub_l(1, 0); a.cmp_l_imm(1500, 0); a.bcs('tn_wait2')
+    a.label('tn_none')                                                   # nothing to hear: the last note stays for 1.5 s; without one the levels go on
+    a.mov_b_from_abs(THAVE, 'r0l'); a.beq('tn_shown'); a.jsr('now_ms0'); a.mov_l_from_abs(TT, 1); a.sub_l(1, 0); a.cmp_l_imm(1500, 0); a.bcs('tn_wait2')
     setb(THAVE, 0); setb(TNOTE, 0xFF); a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, TCV)
     a.label('tn_shown'); a.jsr('draw')
     a.label('tn_wait2'); state(S_CLOCK); a.rts()
@@ -423,8 +424,13 @@ def code(G, main):
     a.label('tn_hex4')                                                   # 2 bytes @er3 -> 4 digits @er1
     a.push_l(4); a.mov_b_imm(2, 'r4l'); a.label('tn_h1'); a.mov_b_ldinc(3, 'r0l'); a.push_l(3); a.jsr('hex2'); a.pop_l(3); a.dec_b('r4l'); a.bne('tn_h1')
     a.mov_b_imm(0, 'r0l'); a.mov_b_st('r0l', 1); a.pop_l(4); a.rts()
-    a.label('tn_x1'); a.mov_b_from_abs(THAVE, 'r0l'); a.bne('tn_x2')
-    D.text(25, 9, 's_tnplay'); D.text(39, 20, 's_tnmute', 'font_tiny'); a.jmp('d_flush')
+    a.label('tn_x1'); a.mov_b_from_abs(THAVE, 'r0l'); a.bne16('tn_x2')
+    D.text(25, 5, 's_tnplay'); D.text(39, 16, 's_tnmute', 'font_tiny')
+    # v2.32: where does the sound get lost? The input as Roland's level meter has it (L, R), and the peak the tuner found in its samples
+    D.text(1, 26, 's_tnin', 'font_tiny'); D.text(77, 26, 's_tnhrd', 'font_tiny')
+    for x, var in ((13, INPUT_L), (33, INPUT_R), (105, TPK)):
+        a.mov_l_imm(var, 3); a.mov_l_imm(TXT, 1); a.bsr16('tn_hex4'); D.text(x, 26, TXT, 'font_tiny')
+    a.jmp('d_flush')
     a.label('tn_x2')                                                     # ---- the letter over the centre mark ----
     a.mov_b_from_abs(TNOTE, 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l2(0); a.mov_l_imm('tn_lets', 1); a.add_l_rr(1, 0); a.mov_l_ld(0, 0)
     a.mov_b_imm(57, 'r1l'); a.mov_b_imm(1, 'r1h'); a.bsr16('gfx_bitmap')
@@ -466,13 +472,13 @@ def code(G, main):
     a.label('tn_gains'); a.raw(bytes(GAINS)); a.label('tn_shp'); a.raw(bytes(len(n) > 1 for n in NOTES))
     for n in 'ABCDEFG': a.label('tn_g' + n); a.raw(gfxlib.bitmap(big(n)))
     a.label('tn_sharp'); a.raw(gfxlib.bitmap(big('#', 2)))
-    for l, s in (('s_tna4', 'A='), ('s_tnvari', 'VARI'), ('s_tnerr', 'NO DSP READBACK'), ('s_tnexit', 'EXIT = BACK'), ('s_tnplay', 'PLAY A STRING'),
+    for l, s in (('s_tna4', 'A='), ('s_tnvari', 'VARI'), ('s_tnerr', 'NO DSP READBACK'), ('s_tnexit', 'EXIT = BACK'), ('s_tnplay', 'PLAY A STRING'), ('s_tnin', 'IN'), ('s_tnhrd', 'TUNER'),
                  ('s_tnmute', 'OUTPUTS MUTED'), ('s_tnflat', 'FLAT'), ('s_tnsharp', 'SHARP')): a.label(l); a.string(s)
     a.align2()
     return a.assemble(), a.labels
 
 
-INIT = [(TACT, 0), (TNOTE, 0xFF), (THAVE, 0), (TA4, 440 - A4_LO)]
+INIT = [(TPK, 0), (TPK + 1, 0), (TACT, 0), (TNOTE, 0xFF), (THAVE, 0), (TA4, 440 - A4_LO)]
 
 
 def apply(img, G, main):

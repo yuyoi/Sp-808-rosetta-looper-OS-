@@ -136,6 +136,11 @@ def job(a):
             mx = {r[2]: r[3] for r in s.routing if r[1] == 7 and r[2] < 9}; chk(mx == {0: 0x0A, 1: 0x0C, 2: 0x0E, 4: 0, 5: 0, 7: 0, 8: 0}, 'inserts: input tapped, MASTER and AUX get nothing back %s' % mx)
             chk(e.rb(bm.KGATE) == 4, "Roland's DSP writes are held off")
             r = random.Random(1); s.sig = lambda n: random.Random(n).uniform(-.02, .02); s.run(1500); chk(s.note() is None, 'noise: no note (%s)' % (s.note(),))
+            # v2.32: the levels under PLAY A STRING follow Roland's input meters and the tuner's own peak
+            e.ww(T.INPUT_L, 0x1234); e.ww(T.INPUT_R, 0x0ABC); s.run(300); seen = {}; k = s.pic(); pk = e.rw(T.TPK); chk(pk > 0, 'levels: the tuner hears the noise (%04X)' % pk); out.append((True, k))
+            row = lambda: s.pic().split('\n')[26:32]; r1 = row(); e.ww(T.INPUT_L, 0x5678); t0 = s.t; s.until(lambda: row() != r1, 1500); r2 = row(); out.append((True, 'levels: new number after %d ms' % (s.t - t0)))
+            dx = [x for x in range(100) if any(a_[x] != b_[x] for a_, b_ in zip(r1, r2))]; chk(dx and 13 <= min(dx) and max(dx) < 30, 'levels: the input number follows the meter, only at its place (%s)' % (dx[:1] + dx[-1:]))
+            s.sig = lambda n: 0.0; s.run(700); chk(e.rw(T.TPK) == 0 and s.note() is None, 'levels: silence at the tuner = 0000 while the input meter shows something')
             for f, txt in ((82.41 * 2 ** (-14 / 1200), 'E2, 14 flat'), (110.0, 'A2 in tune'), (185.0 * 2 ** (31 / 1200), 'F#3, 31 sharp')):
                 n0 = s.n; g = string(f, 7); s.sig = lambda n: g(max(0, n - n0)); s.until(lambda: near(s.note(), f), 3000); s.run(300); chk(near(s.note(), f), '%s -> %s' % (txt, s.note())); out.append((True, s.pic()))
             s.sig = lambda n: 0.0; s.run(800); chk(s.note() is not None, 'string stopped: the note stays for a moment'); s.run(1500); chk(s.note() is None, 'and goes')

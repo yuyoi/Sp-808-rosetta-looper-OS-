@@ -1659,3 +1659,10 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   pads are cued at 0x4C0000 + pad * 0x10000. Roland's file code uses 0x480000-0x4BFFFF only for a second drive (r0l >= 1), for the main one RAM below 0x440000 and 0x5D0000 / 0x5E0000, so it does not hit a playing voice.
 - `work/exp/realrec.py` (not in the repo) runs Roland's recorder for real in the looper model: 3-4 loops, mono and stereo, slower card, 0.6 s of file work after each take: every block right, none late. So the looper itself is not the cause in the model.
 - Open: the stutter while a take is saved (the file work does not serve the voices), and clicks when a fourth loop is started by its pad.
+
+## v2.32: the tuner page shows its levels (2026-12-30, emulator only)
+- **Hardware result (tester, v2.30):** no NO DSP READBACK any more: the way through the level meters works on a real unit, and the sample clock could be counted (else error 2). But it stays on PLAY A STRING with a guitar at the MIC input, level up. So the samples it reads back are silent, or nearly.
+  Gain goes up to 127 before it gives up, so it is not a matter of a weak pickup.
+- Under PLAY A STRING: `IN llll rrrr` = Roland's own input meters (words 0x4277FC + 6 * 10 / 11, their loop goes on while the page is open), `TUNER pppp` = the peak in the samples the tuner got. IN moves, TUNER 0000: the insert point or the delay RAM. Both 0: nothing comes in.
+  The numbers are renewed after every measurement (about 0.4 s with a noisy input).
+- **v2.31 and the tester's noise:** the picture of the take shows about 0.5 s of full-level noise with hard edges in a quiet stereo recording = one 32 KB block. Disk Studio couldn't decode that take either (a clipped recording would decode). Both fit a block that was never written. Whether v2.31 cures it: open.
