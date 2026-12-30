@@ -202,6 +202,20 @@ ICONS = {
         '..X.XXX.XXX.X..',
         '..XX..X.X..XX..',
         '......XXX......'],
+    'card': [                     # CARD: an SD card
+        '..XXXXXXXXX....',
+        '..X........X...',
+        '..X.X.X.X.X.X..',
+        '..X.X.X.X.X.X..',
+        '..X.X.X.X.X.X..',
+        '..X.........X..',
+        '..X.........X..',
+        '..X.XXXXXXX.X..',
+        '..X.X.....X.X..',
+        '..X.X.....X.X..',
+        '..X.XXXXXXX.X..',
+        '..X.........X..',
+        '..XXXXXXXXXXX..'],
 }
 REC_DOT = ['..XXX..', '.XXXXX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..']
 REC_RING = ['..XXX..', '.X...X.', 'X.....X', 'X.....X', 'X.....X', '.X...X.', '..XXX..']

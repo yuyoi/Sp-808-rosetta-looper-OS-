@@ -1564,3 +1564,8 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **SWAP CARD on hardware (v2.23, ZuluIDE, the same card out and back in, by hand):** the question stood for 7 minutes, both checksums the same (59151E87 007BA702), Roland's save fine right after our reads, card out,
   back in, open again about 20 s after the wait for it began, volume 0C7E, no error, bank 4 with all pads. Not tried yet: a different card.
 - `tools/test_auto.py` (row, remote keys, POKE, power-on, the question drawn by Roland's own code) and more cases in `tools/test_wu.py`.
+
+## v2.24: CARD tile on the home menu (2026-12-30, emulator only)
+- Tenth tile `card`, index 9, after SYS so that 0-8 keep their numbers (Neo's page and the tests use them). ENTER = LAB with the CARD tab and the cursor on SWAP CARD; it starts nothing. EXIT, EXIT = back on the tile.
+- LEFT on the first tile = the last one, RIGHT on the last = the first. UP / DOWN and the VALUE dial still stop at the ends. So SWAP CARD from MPC = LEFT, ENTER, RIGHT.
+- Test: `screens` in `tools/test_swap.py`.

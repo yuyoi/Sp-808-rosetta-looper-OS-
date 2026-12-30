@@ -269,7 +269,7 @@ def main(image_path, out):
     sim.call('gate_coef'); print('gate: Roland write while KEYS active -> %d writes' % (len(sim.dsp_log) - n0))
     # EDIT tile: home, cursor to EDIT, ENTER
     sim.key(bm.K_EXIT); sim.run(10)
-    for _ in range(4): sim.key(bm.K_LEFT)
+    for _ in range(4): sim.key(bm.K_UP)                       # (LEFT goes round at the first tile since v2.24)
     for _ in range(3): sim.key(bm.K_RIGHT)
     sim.key(bm.K_ENTER); sim.run(20)
     print('EDIT tile -> page', e.rb(bm.PAGE), 'active', e.rb(bm.KACTIVE), 'state', sim.kstate())

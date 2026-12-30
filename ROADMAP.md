@@ -14,6 +14,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] Loop 1 starts without a gap after the closing tap (needs timing on the unit)
 - [e] Faders A-D = levels of loops 1-4 (v2.12)
 - [ ] Redo after undo, replace one loop
+- [ ] Overdub decay: 0 % = off, 10 % = the loops armed for recording play at 0.9 x their level after each round, 20 % = 0.8 x, and so on (lvk's request)
 - [ ] Loops of 2x and 4x the length
 - [ ] Bounce: all loops + the input into one new loop
 - [ ] Count-in, tempo from the loop, loop length to whole bars

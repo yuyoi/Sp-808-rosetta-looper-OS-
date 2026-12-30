@@ -114,7 +114,7 @@ def main(image_path, out):
     e.wb(bm.CUR, [t for t, _ in bm.TILES].index('keys')); sim.key(bm.K_ENTER); sim.run(30)
     print('KEYS       KLOADED %d (VOICE words not rewritten while KEYS owns DSP1)' % e.rb(bm.KLOADED))
     sim.key(bm.K_EXIT); sim.run(30)
-    for _ in range(12): sim.key(bm.K_LEFT)
+    for _ in range(12): sim.key(bm.K_UP)
     for _ in range([t for t, _ in bm.TILES].index('mfx')): sim.key(bm.K_RIGHT)
     sim.key(bm.K_ENTER); sim.run(40)
     print('KEYS exit  VLOADED %d KLOADED %d words' % (e.rb(bm.VLOADED), e.rb(bm.KLOADED)), check('after keys'))

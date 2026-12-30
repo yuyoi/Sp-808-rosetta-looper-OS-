@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1223, '2.23'              # 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1224, '2.24'              # 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -758,7 +758,8 @@ P_HOME, P_MPC, P_LOOP, P_KEYS, P_KSET, P_DDS, P_ROUTE, P_LAB, P_MFX = 0, 1, 2, 3
 SM_NEXT, SM_CLASSIC, SM_TAP, SM_HOLD = 0, 1, 2, 3
 MS_IDLE, MS_ARMED, MS_REC = 0, 1, 2
 
-TILES = [('mpc', 'MPC'), ('loop', 'LOOP'), ('keys', 'KEYS'), ('edit', 'S-EDIT'), ('dds', 'DDS-DSP'), ('route', 'ROUTING'), ('lab', 'LAB'), ('mfx', 'MFX'), ('sys', 'SYS')]   # 4 shown, scrolls
+TILES = [('mpc', 'MPC'), ('loop', 'LOOP'), ('keys', 'KEYS'), ('edit', 'S-EDIT'), ('dds', 'DDS-DSP'), ('route', 'ROUTING'), ('lab', 'LAB'), ('mfx', 'MFX'), ('sys', 'SYS'),
+         ('card', 'CARD')]   # 4 shown, scrolls; v2.24 CARD = straight to LAB > CARD (last, so the others keep their numbers)
 SMODE_NAMES = ['NEXT FREE', 'CLASSIC', 'TAP', 'HOLD']
 POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED'),
           ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK'),
@@ -964,14 +965,20 @@ def build():
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_STOP, 'r0l'); a.bne16('done')
     a.bsr16('lp_clear'); a.bra16('done')
 
-    a.label('k_home')                                     # tiles: LEFT/RIGHT work like UP/DOWN
+    a.label('k_home')                                     # tiles: LEFT/RIGHT work like UP/DOWN, and go round at the ends (v2.24)
+    a.mov_b_from_abs(CUR, 'r0l')
     a.cmp_w_imm(K_LEFT, 5); a.bne('kh_r'); a.mov_w_imm(K_UP, 5)
+    a.cmp_b_imm(0, 'r0l'); a.bne('kh_go'); set_byte(CUR, len(TILES) - 1); a.bra16('redraw')
     a.label('kh_r')
     a.cmp_w_imm(K_RIGHT, 5); a.bne('kh_go'); a.mov_w_imm(K_DOWN, 5)
+    a.cmp_b_imm(len(TILES) - 1, 'r0l'); a.bne('kh_go'); set_byte(CUR, 0); a.bra16('redraw')
     a.label('kh_go')
     move_cursor(len(TILES) - 1, 'redraw')
     a.cmp_w_imm(K_ENTER, 5); a.bne16('done')
-    a.mov_b_from_abs(CUR, 'r0l'); a.cmp_b_imm(len(TILES) - 1, 'r0l'); a.beq16('goto_sys')
+    a.mov_b_from_abs(CUR, 'r0l'); a.cmp_b_imm([t for t, _ in TILES].index('sys'), 'r0l'); a.beq16('goto_sys')
+    a.cmp_b_imm([t for t, _ in TILES].index('card'), 'r0l'); a.bne('kh_page')
+    set_byte(LTAB, [t for t, _ in LAB_TABS].index('CARD')); set_byte(LCURX, 0); set_byte(KDMENU, 0); set_byte(PAGE, P_LAB); a.bra16('redraw')
+    a.label('kh_page')
     a.add_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', PAGE)
     a.cmp_b_imm(P_KEYS, 'r0l'); a.beq('kh_keys'); a.cmp_b_imm(P_KSET, 'r0l'); a.beq('kh_keys')
     a.cmp_b_imm(P_DDS, 'r0l'); a.bne16('redraw')
@@ -1149,6 +1156,9 @@ def build():
     a.label('k_other')
     a.cmp_w_imm(K_EXIT, 5); a.bne16('done')
     a.mov_b_from_abs(PAGE, 'r0l'); a.add_b_imm(0xFF, 'r0l'); a.mov_b_to_abs('r0l', CUR)
+    a.cmp_b_imm(P_LAB - 1, 'r0l'); a.bne('ko_home'); a.mov_b_from_abs(LTAB, 'r0l'); a.cmp_b_imm([t for t, _ in LAB_TABS].index('CARD'), 'r0l'); a.bne('ko_home')
+    set_byte(CUR, [t for t, _ in TILES].index('card'))                                                  # v2.24: back on the CARD tile
+    a.label('ko_home')
     set_byte(PAGE, P_HOME)
 
     a.label('redraw')
