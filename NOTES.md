@@ -1589,3 +1589,13 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   Nothing is stored that undo would have to take back: it just works the levels out again.
 - The level goes on top of the fader through Roland's per-voice multiplier (as in v2.12); mute still wins. A pad played outside the looper has its full level: the wave is not touched.
 - Test: `tools/test_loop_decay.py`.
+
+## v2.27: redo, and undo that can't hit a foreign pad (2026-12-30, emulator only)
+- **Bug, since the first looper (v0.9):** `lp_undo` / `lp_clear` emptied pad `LAYPAD[n]` of the *current* bank. After a bank or song change that is another sample. Now each loop remembers its bank (`LBNK`), wave (`LWAVE`)
+  and recorded end (`LEND`, pad entry +20). `lp_mine`: 0 = exactly ours, 1 = same wave number but another end (edited, or another song with the same numbers), 2 = something else. Only 0 is ever freed.
+- PLAY and overdub ask `lp_same` first (0 or 1 is fine for playing), else message 6 OTHER BANK / SONG. Back in the right bank everything works again.
+- Undo keeps the loop: `LRED` counts the undone ones, they sit behind the live ones in the same tables. RIGHT = `lp_redo`: starts at the loop's own phase, from empty it starts everything from the top.
+- `lp_drop` frees them: when a new loop is registered (not when it starts, a cancelled take keeps redo alive), on clear, when no pad or no disk space is free, on leaving the LOOP page and for any stock screen, so a saved song
+  has no leftovers.
+- To check on hardware: that pad entry +20 stays as it is when Roland's own menus change the pad's level or play mode. If it doesn't, undo leaves such a pad alone (nothing gets lost, the sample just stays).
+- Test: `tools/test_loop_redo.py`.

@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1226, '2.26'              # 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1227, '2.27'              # 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -607,6 +607,10 @@ INIT_LOOP.append((LFLIVE, 0))
 # with (LDSTP), the levels are worked out from those (lp_gains), so undo brings the older loops back up.
 LDEC, LDSTP, LGAIN = (LANE_RAM['loop'][0] + o for o in (0x30, 0x31, 0x35))      # 0-9; 4 bytes each: 0-9 / 0-0x80
 LDEC_MAX = 9
+# v2.27: what a loop's pad held when the loop was made: wave, recorded end (pad entry +20), bank. Another bank or song in between = not ours:
+# lp_undo / lp_clear used to empty whatever sample was on that pad by then. LRED = undone loops kept for redo (they follow the live ones).
+LWAVE, LEND, LBNK, LRED = (LANE_RAM['loop'][0] + o for o in (0x3A, 0x44, 0x54, 0x58))      # 4 words, 4 longs, 4 bytes, byte
+INIT_LOOP.append((LRED, 0))
 INIT_LOOP += [(LDEC, 0)] + [(LGAIN + i, 0x80) for i in range(4)]
 V_OWNER, V_OF_PAD, V_STRIP, V_MULT, V_CB = 0x43B631, 0x43B635, 0x43B649, 0x43B6C4, 0x43B6DC
 V_CB_NONE, V_CALC, STRIP_PUSH = 0x14F432, 0x14F56E, 0x135882
@@ -755,7 +759,7 @@ RAM_VARS = (PAGE, CUR, WARN, MSTATE, REC_PAD, REC_HOLD, MSG, MCUR, D_PATH, D_T0,
             LSTATE, LOOPTAKE, NLAYER, LP_DISCARD, LPEND, LRUN, LMSG, LPRESSED, LST_AT_PRESS,
             LP_WRITTEN, LDEBUG, TR_POS, KSTATE, KLOADED, KNEXT)
 LP_MSGS = [('s_lm1', 'BANK FULL'), ('s_lm2', '4 LAYERS MAX'), ('s_lm3', 'TAKE CANCELED'), ('s_lm4', 'DISK FULL'),
-           ('s_lm5', 'TOO SHORT')]                                  # LMSG 1-5
+           ('s_lm5', 'TOO SHORT'), ('s_lm6', 'OTHER BANK / SONG')]          # LMSG 1-6
 PLAY_ICON = ['X......', 'XXX....', 'XXXXX..', 'XXXXXXX', 'XXXXX..', 'XXX....', 'X......']
 STOP_ICON = ['.......', '.XXXXX.', '.XXXXX.', '.XXXXX.', '.XXXXX.', '.XXXXX.', '.......']
 MAGIC = 0x4A535721
@@ -883,6 +887,8 @@ def build():
     a.bra16('done')
 
     a.label('leave')                              # to a stock screen: KEYS must not keep the master routed
+    a.btst_abs(0, LOOPTAKE); a.bne('lv_rd'); a.bsr16('lp_drop')                  # (redo is for the LOOP page only; a take keeps it)
+    a.label('lv_rd')
     set_byte(SWST, SW_OFF)                        # and no card is opened behind it
     a.jsr(tuner.OFF); a.bsr16('bt_off'); a.bsr16('keys_guard_off'); a.bra16('done')
     a.label('idle')
@@ -977,6 +983,8 @@ def build():
     a.cmp_b_imm(LS_STOP, 'r0l'); a.bne16('done')
     a.label('kl_undo'); a.bsr16('lp_undo'); a.bsr16('lp_redraw'); a.bra16('done')
     a.label('kl_nl')
+    a.cmp_w_imm(K_RIGHT, 5); a.bne('kl_nr'); a.bsr16('lp_redo'); a.bra16('done')      # v2.27: RIGHT = the undone layer again
+    a.label('kl_nr')
     a.cmp_w_imm(K_DOWN, 5); a.bne16('done')                       # DOWN = clear all (only when stopped)
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_STOP, 'r0l'); a.bne16('done')
     a.bsr16('lp_clear'); a.bra16('done')
@@ -3471,7 +3479,7 @@ def build():
     a.cmp_w_imm(K_PLAY, 0); a.bne('g3_stop')
     a.btst_abs(0, LOOPTAKE); a.bne16('ret1')                      # a take runs: PLAY waits
     a.mov_b_from_abs(NLAYER, 'r0l'); a.beq16('ret1')
-    set_byte(LMSG, 0); a.bsr16('lp_restart'); a.bra16('ret1')
+    set_byte(LMSG, 0); a.bsr16('lp_same'); a.bne16('ret1'); a.bsr16('lp_restart'); a.bra16('ret1')
     a.label('g3_stop')
     a.cmp_w_imm(K_STOP, 0); a.bne16('ret1')
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_BUSY, 'r0l'); a.beq16('ret1')     # the take is being saved
@@ -4784,7 +4792,7 @@ def build():
 
     a.label('lp_idle')                                          # screen 5 idle
     a.bsr16('lp_clock'); a.bsr16('lp_sched')
-    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne('li_out')
+    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne16('lp_drop')
     a.btst_abs(0, LRUN); a.beq('li_out')
     since(LDRAW_T); a.cmp_l_imm(LP_FRAME_MS, 0); a.bcs('li_out')
     a.bra16('lp_draw')
@@ -4805,6 +4813,7 @@ def build():
     a.push_l(6)
     a.mov_b_rr('r0l', 'r6l')
     a.jsr(FIRST_FREE_PAD); a.cmp_w_imm(0xFFFF, 0); a.bne('lt_pad')
+    a.bsr16('lp_drop'); a.jsr(FIRST_FREE_PAD); a.cmp_w_imm(0xFFFF, 0); a.bne('lt_pad')       # the undone loops make room
     trace('A', lambda: a.mov_w_imm(0xFFFF, 0))
     set_byte(LMSG, 1); a.bsr16('lp_redraw'); a.bra16('lt_out')
     a.label('lt_pad')
@@ -4818,7 +4827,7 @@ def build():
     set_byte(LOOPTAKE, 1); set_byte(PAGE, P_LOOP)
     a.mov_b_rr('r6h', 'r0l'); a.bsr16('start_rec')
     a.mov_b_from_abs(MSTATE, 'r0l'); a.cmp_b_imm(MS_REC, 'r0l'); a.beq('lt_out')
-    a.bsr16('lp_end_take'); set_byte(LMSG, 4)                   # no room on the disk
+    a.bsr16('lp_end_take'); a.bsr16('lp_drop'); set_byte(LMSG, 4)                   # no room on the disk
     a.mov_b_imm(LS_EMPTY, 'r0l'); a.mov_b_rr('r6l', 'r6l'); a.beq('lt_back'); a.mov_b_imm(LS_PLAY, 'r0l')
     a.label('lt_back'); a.mov_b_to_abs('r0l', LSTATE); a.bsr16('lp_redraw')
     a.label('lt_out')
@@ -4851,6 +4860,8 @@ def build():
     a.cmp_b_imm(LS_STOP, 'r0l'); a.beq('lpp_ply')                # v2.12: stopped = all loops start, the next one records in sync
     a.cmp_b_imm(LS_PLAY, 'r0l'); a.bne('lpp_n3')
     a.label('lpp_ply')
+    a.bsr16('lp_same'); a.beq('lpp_own'); a.rts()
+    a.label('lpp_own')
     a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(MAX_LAYERS, 'r0l'); a.bcs('lpp_dub')
     set_byte(LMSG, 2); a.bra16('lp_redraw')
     a.label('lpp_dub')
@@ -4977,13 +4988,60 @@ def build():
     a.mov_w_imm(0x1000, 8); a.jsr(STRIP_PUSH)
     a.label('lpv_x'); a.rts()
 
-    a.label('lp_undo')                                          # stop + free the last layer
+    a.label('lp_mine')                                          # r0l = loop 0-3 -> r0l: its pad 0 = is as recorded, 1 = the same wave, but edited,
+    a.push_l(4); a.push_l(5); a.push_l(6); a.sub_l_imm(32, 7)   # 2 = holds something else (another bank or song); Z = 0
+    a.extu_w(0); a.extu_l(0); a.mov_l_rr(0, 5)
+    a.mov_l_imm(LBNK, 1); a.add_l_rr(5, 1); a.mov_b_ld(1, 'r6l'); a.mov_b_from_abs(CUR_BANK, 'r0l'); a.cmp_b_rr('r6l', 'r0l'); a.bne('lpm_no')
+    a.mov_l_imm(LAYPAD, 1); a.add_l_rr(5, 1); a.mov_b_ld(1, 'r6h')
+    a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_GET); a.mov_w_rr(0, 0); a.beq('lpm_no')
+    a.add_l_rr(5, 5); a.mov_l_imm(LWAVE, 1); a.add_l_rr(5, 1); a.mov_w_ld(1, 0); a.mov_w_disp(12, 7, 4); a.cmp_w_rr(0, 4); a.bne('lpm_no')
+    a.add_l_rr(5, 5); a.mov_l_imm(LEND, 1); a.add_l_rr(5, 1); a.mov_l_ind(1, 0); a.mov_l_ld_disp(20, 7, 4); a.cmp_l_rr(0, 4); a.beq('lpm_eq')
+    a.mov_b_imm(1, 'r0l'); a.bra('lpm_x')
+    a.label('lpm_eq'); a.mov_b_imm(0, 'r0l'); a.bra('lpm_x')
+    a.label('lpm_no'); a.mov_b_imm(2, 'r0l')
+    a.label('lpm_x'); a.add_l_imm(32, 7); a.pop_l(6); a.pop_l(5); a.pop_l(4); a.mov_b_rr('r0l', 'r0l'); a.rts()
+
+    a.label('lp_same')                                          # Z = 1: all loops are where they were recorded, else the message
+    for i in range(MAX_LAYERS):
+        a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.bcs('lps_ok')
+        a.mov_b_imm(i, 'r0l'); a.bsr16('lp_mine'); a.cmp_b_imm(2, 'r0l'); a.beq('lps_no')
+    a.label('lps_ok'); a.sub_w_rr(0, 0); a.rts()
+    a.label('lps_no'); set_byte(LMSG, 6); a.bsr16('lp_redraw'); a.mov_w_imm(1, 0); a.rts()
+
+    a.label('lp_drop')                                          # free the undone loops for good
+    a.mov_b_from_abs(LRED, 'r0l'); a.bne('lpd_go'); a.rts()
+    a.label('lpd_go'); a.push_l(6)
+    a.label('lpd_l')
+    a.mov_b_from_abs(LRED, 'r6l'); a.beq('lpd_x'); a.dec_b('r6l'); a.mov_b_to_abs('r6l', LRED)
+    a.mov_b_from_abs(NLAYER, 'r0l'); a.add_b_rr('r0l', 'r6l'); a.mov_b_rr('r6l', 'r0l'); a.bsr16('lp_mine'); a.bne('lpd_l')
+    a.extu_w(6); a.extu_l(6); a.mov_l_imm(LAYPAD, 1); a.add_l_rr(6, 1); a.mov_b_ld(1, 'r0l'); a.bsr16('lp_free_pad'); a.bra('lpd_l')
+    a.label('lpd_x'); a.pop_l(6); a.rts()
+
+    a.label('lp_redo')
+    a.mov_b_from_abs(LRED, 'r0l'); a.beq('lrd_no'); a.btst_abs(0, LOOPTAKE); a.beq('lrd_go')
+    a.label('lrd_no'); a.rts()
+    a.label('lrd_go')
+    a.mov_b_from_abs(NLAYER, 'r0l'); a.bsr16('lp_mine'); a.beq('lrd_own'); a.bsr16('lp_drop'); set_byte(LMSG, 6); a.bra16('lp_redraw')
+    a.label('lrd_own')
+    a.mov_b_from_abs(LRED, 'r0l'); a.dec_b('r0l'); a.mov_b_to_abs('r0l', LRED)
+    a.mov_b_from_abs(NLAYER, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', NLAYER); a.bsr16('lp_gains')
+    a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_EMPTY, 'r0l'); a.beq16('lp_restart')      # the first loop: from the top
+    a.cmp_b_imm(LS_PLAY, 'r0l'); a.bne16('lp_redraw')
+    for i in range(1, MAX_LAYERS):
+        nx = uniq('lrn')
+        a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.bne(nx); a.bset_abs(i, LPEND); a.label(nx)      # joins at its own place
+    a.bra16('lp_redraw')
+
+    a.label('lp_undo')                                          # stop the last layer and keep it for redo
     a.push_l(6)
     a.mov_b_from_abs(NLAYER, 'r6l'); a.beq16('lu_out')
-    a.dec_b('r6l'); a.mov_b_to_abs('r6l', NLAYER)
-    layer_idx(NLAYER, 'r6h', LAYPAD)
-    a.mov_b_rr('r6h', 'r0l'); a.extu_w(0); a.mov_b_imm(0, 'r1l'); a.jsr(STOP_PAD)
-    a.mov_b_rr('r6h', 'r0l'); a.bsr16('lp_free_pad')
+    a.dec_b('r6l'); a.mov_b_rr('r6l', 'r0l'); a.bsr16('lp_mine'); a.mov_b_rr('r0l', 'r6h'); a.beq('lu_own')
+    a.bsr16('lp_drop'); a.bra('lu_dec')                         # its pad holds something else now: only forgotten, nothing is freed
+    a.label('lu_own'); a.mov_b_from_abs(LRED, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', LRED)      # kept for redo
+    a.label('lu_dec'); a.mov_b_to_abs('r6l', NLAYER)
+    a.cmp_b_imm(2, 'r6h'); a.bcc('lu_nst')
+    layer_idx(NLAYER, 'r0l', LAYPAD); a.extu_w(0); a.mov_b_imm(0, 'r1l'); a.jsr(STOP_PAD)
+    a.label('lu_nst')
     layer_idx(NLAYER, 'r0h', 'lp_masks')
     a.mov_b_from_abs(LPEND, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LPEND)
     a.mov_b_from_abs(LMUTE, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LMUTE)
@@ -4996,7 +5054,7 @@ def build():
     a.label('lp_clear')
     a.label('lcl_loop')
     a.mov_b_from_abs(NLAYER, 'r0l'); a.beq('lcl_done'); a.bsr16('lp_undo'); a.bra('lcl_loop')
-    a.label('lcl_done')
+    a.label('lcl_done'); a.bsr16('lp_drop')
     a.jsr(ALL_PADS_OFF); set_byte(LRUN, 0); set_byte(LPEND, 0); set_byte(LSTATE, LS_EMPTY)
     a.bra16('lp_redraw')
 
@@ -5061,10 +5119,12 @@ def build():
     a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_SET)
     a.mov_w_imm(0, 8); a.mov_b_imm(0, 'r0l'); a.jsr(PAD_SET_POST)
     a.mov_w_imm(1, 0); a.jsr(PAD_REFRESH)
+    a.bsr16('lp_drop')                                          # a new loop: what was undone is gone for good
+    a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_GET); a.mov_w_disp(12, 7, 5); a.mov_l_ld_disp(20, 7, 4)       # how to know it again
     for li in range(MAX_LAYERS):                                # layer li = NLAYER: pad, phase, start pending
         nx = uniq('ldn')
         a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(li, 'r0l'); a.bne16(nx)
-        a.mov_b_to_abs('r6h', LAYPAD + li)
+        a.mov_b_to_abs('r6h', LAYPAD + li); a.mov_b_to_abs('r6l', LBNK + li); a.mov_w_to_abs(5, LWAVE + 2 * li); a.mov_l_to_abs(4, LEND + 4 * li)
         if li: a.mov_l_from_abs(LTAKE_PH, 0); a.mov_l_to_abs(0, LAYPH + 4 * li)
         a.mov_b_from_abs(ADC_TAB + li, 'r0l'); a.shlr_b('r0l'); a.mov_b_to_abs('r0l', LFREF + li)
         a.mov_b_from_abs(LDEC, 'r0l'); a.mov_b_to_abs('r0l', LDSTP + li)
@@ -5177,7 +5237,11 @@ def build():
         D.bitmap(1, 1, icon)
         a.label(nb)
         D.text(11, 1, lbl)
-        if help_: D.text(1, 27, help_, 'font_tiny')
+        if help_ in ('s_lh0', 's_lh3', 's_lh5'):
+            rd, rx = uniq('lwh'), uniq('lwg')
+            a.mov_b_from_abs(LRED, 'r0l'); a.bne(rd); D.text(1, 27, help_, 'font_tiny'); a.bra(rx)
+            a.label(rd); D.text(1, 27, 's_lhr0' if help_ == 's_lh0' else 's_lhr', 'font_tiny'); a.label(rx)
+        elif help_: D.text(1, 27, help_, 'font_tiny')
         else: emit_meter(27)
         a.label(nx)
     a.mov_l_imm(TXT, 1); puts_ram('DEC '); a.mov_b_from_abs(LDEC, 'r0l'); a.beq('lw_dz'); a.add_b_imm(0x30, 'r0l'); a.mov_b_st('r0l', 1); a.adds1(1)      # "DEC 10%"
@@ -5255,7 +5319,7 @@ def build():
     a.label('lp_masks'); a.raw(bytes([0, 1, 3, 7, 15, 31]))
     for lbl, s in (LP_MSGS + [('s_ls0', 'READY'), ('s_ls1', 'REC'), ('s_ls2', 'SAVE'), ('s_ls3', 'PLAY'),
                               ('s_ls4', 'DUB'), ('s_ls5', 'STOP'), ('s_lh0', 'SMPL=REC  EXIT=HOME  DIAL=DECAY'),
-                              ('s_lh2', 'SAVING LAYER...'), ('s_lh3', 'SMPL=DUB  A-D=MUTE  <=UNDO'),
+                              ('s_lhr', 'SMPL=DUB  <=UNDO  >=REDO'), ('s_lhr0', 'SMPL=REC  >=REDO  DIAL=DECAY'), ('s_lh2', 'SAVING LAYER...'), ('s_lh3', 'SMPL=DUB  A-D=MUTE  <=UNDO'),
                               ('s_lh5', 'SMPL=DUB  <=UNDO  DN=CLEAR'), ('s_lmute', 'MUTE'), ('s_dbghelp', 'TRACE  ENTER=BACK')] +
                        [('s_L%d' % (i + 1), 'L%d' % (i + 1)) for i in range(MAX_LAYERS)]):
         a.label(lbl); a.string(s)
