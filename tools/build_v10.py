@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1227, '2.27'              # 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1228, '2.28'              # 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -611,6 +611,18 @@ LDEC_MAX = 9
 # lp_undo / lp_clear used to empty whatever sample was on that pad by then. LRED = undone loops kept for redo (they follow the live ones).
 LWAVE, LEND, LBNK, LRED = (LANE_RAM['loop'][0] + o for o in (0x3A, 0x44, 0x54, 0x58))      # 4 words, 4 longs, 4 bytes, byte
 INIT_LOOP.append((LRED, 0))
+# v2.28 join: a new loop used to stay silent until its own start came round again. Roland's engine can start a pad in the middle and loop
+# from another point (loop mode L-E), so a loop now starts a little ahead of where the clock is, then runs from its real start. The pad
+# itself never changes: only its cue (the first two 32 KB blocks Roland keeps in RAM per pad, 0x4C0000 + pad * 64 KB) and the 16 bytes
+# the voice copies at note-on. The real cue goes back as soon as the voice has left those two blocks (LHEAD).
+_lj = LANE_RAM['loop'][0]
+LJPH, LCLOSE, LJENT, LJCUE = _lj + 0x5C, _lj + 0x60, _lj + 0x64, _lj + 0x74      # long: the phase it starts at; long: time of the closing tap;
+LJLAY, LJTRY, LHEAD, LCLOSED, LJOFF = (_lj + 0x78 + i for i in range(5))         # 16 bytes: the voice's entry; long: its two blocks. Bytes: loop
+INIT_LOOP += [(v, 0) for v in (LJLAY, LJTRY, LHEAD, LCLOSED, LJOFF)]             # + 1 that joins, tries, bits: cue is not the real one, tap time ok, 1 = off
+JOIN_MIN_MS, JOIN_TAIL_MS, JOIN_LEADS = 2000, 500, (300, 700, 1500)              # shorter loops wait for their start as before
+JOIN_LOST = 4300                              # units: more than this to go = the moment went by
+PAD_CUE, CUE_DIRTY, CUE_TAB, CUE_LOADED, CUE_MASK = 0x122000, 0x422130, 0x422176, 0x403340, 0x16A19A
+PAD_TAB, PAD_STATE, CH_PLAY, CH_STATE = 0x4225B4, 0x4275AE, 0xFFF0D8, 0xFFEF34
 INIT_LOOP += [(LDEC, 0)] + [(LGAIN + i, 0x80) for i in range(4)]
 V_OWNER, V_OF_PAD, V_STRIP, V_MULT, V_CB = 0x43B631, 0x43B635, 0x43B649, 0x43B6C4, 0x43B6DC
 V_CB_NONE, V_CALC, STRIP_PUSH = 0x14F432, 0x14F56E, 0x135882
@@ -1591,6 +1603,7 @@ def build():
     set_byte(KACTIVE, 1)
     a.bsr16('vu_release'); a.bsr16('bl_stop'); a.bsr16('pads_take')                  # pad LEDs show the held keys
     a.mov_b_from_abs(KLOADED, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('ke_loaded')
+    set_byte(KSTATE, KS_IDLE)                                                        # v2.28: MFX / VOICE used the delay RAM: pick again
     a.bsr16('keys_load')
     a.label('ke_loaded')
     a.bsr16('keys_bank_sync')
@@ -4765,6 +4778,7 @@ def build():
     a.mov_b_from_abs(LPEND, 'r0l'); a.beq16('ls_out')
     a.btst_abs(0, LRUN); a.bne16('ls_run')
     a.btst_imm(0, 'r0l'); a.beq16('ls_out')
+    a.mov_b_imm(0, 'r0l'); a.bsr16('lj_ready'); a.mov_b_rr('r1l', 'r1l'); a.bne16('ls_out')      # Roland would start it late, the clock not
     a.sub_l(0, 0); a.mov_l_to_abs(0, LPHASE); a.mov_w_to_abs(0, LACC)
     a.jsr('now_ms0'); a.mov_l_to_abs(0, LCLK_LAST)
     set_byte(LRUN, 1); a.bclr_abs(0, LPEND)
@@ -4772,23 +4786,137 @@ def build():
     trace('N', lambda: a.mov_w_imm(0, 0))                        # layer 1 note-on
     a.bra16('ls_out')
     a.label('ls_run')
-    for i in range(1, MAX_LAYERS):
-        nx, ok, spin = uniq('ls'), uniq('lo'), uniq('lsp')
+    for i in range(MAX_LAYERS):
+        nx, ok, spin, nj, near, on, plain = (uniq(k) for k in ('ls', 'lo', 'lsp', 'lsj', 'lsr', 'lsg', 'lsn'))
         a.btst_abs(i, LPEND); a.beq16(nx)
-        a.mov_l_from_abs(LAYPH + 4 * i, 0); a.mov_l_from_abs(LPHASE, 1); a.sub_l(1, 0)   # units to go
+        a.mov_l_from_abs(LAYPH + 4 * i, 0); a.mov_b_from_abs(LJLAY, 'r1l'); a.cmp_b_imm(i + 1, 'r1l'); a.bne(nj); a.mov_l_from_abs(LJPH, 0)
+        a.label(nj)
+        a.mov_l_from_abs(LPHASE, 1); a.sub_l(1, 0)               # units to go
         a.bcc(ok); a.mov_l_from_abs(LLEN, 1); a.add_l_rr(1, 0)
         a.label(ok)
-        a.cmp_l_imm(TRIG_WIN, 0); a.bhi16(nx)
+        a.cmp_l_imm(TRIG_WIN, 0); a.bls16(near)
+        a.mov_b_from_abs(LJLAY, 'r1l'); a.cmp_b_imm(i + 1, 'r1l'); a.bne16(nx); a.cmp_l_imm(JOIN_LOST, 0); a.bls16(nx)
+        a.mov_b_imm(i, 'r0l'); a.bsr16('lj_try'); a.bra16('ls_out')                    # the moment went by (a slow pass): a later one
+        a.label(near)
+        a.push_l(0); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_mine'); a.cmp_b_imm(2, 'r0l'); a.bne(own := uniq('lsm'))
+        a.pop_l(0); a.bclr_abs(i, LPEND); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_head1'); a.bra16('ls_out')      # its pad holds another sample now: not started
+        a.label(own); a.mov_b_imm(i, 'r0l'); a.bsr16('lj_ready'); a.pop_l(0); a.mov_b_rr('r1l', 'r1l'); a.beq(on)
+        a.mov_b_from_abs(LJLAY, 'r1l'); a.mov_b_imm(i, 'r0l'); a.cmp_b_imm(i + 1, 'r1l'); a.bne(plain); a.bsr16('lj_try'); a.bra16('ls_out')
+        a.label(plain); a.bsr16('lp_join'); a.bra16('ls_out')
+        a.label(on)
         a.bsr16('u2ms'); a.jsr('now_ms4'); a.add_l_rr(0, 4)              # er4 = start time
         a.label(spin)
         a.jsr('now_ms0'); a.sub_l(4, 0); a.bmi(spin)
-        a.bclr_abs(i, LPEND)
-        a.mov_b_from_abs(LAYPAD + i, 'r0l'); a.extu_w(0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
+        a.bclr_abs(i, LPEND); a.mov_b_from_abs(LJLAY, 'r1l'); a.cmp_b_imm(i + 1, 'r1l'); a.bne(uj := uniq('lsu'))
+        a.mov_b_imm(i, 'r0l'); a.bsr16('lj_on'); a.bra(ud := uniq('lsd'))
+        a.label(uj); a.mov_b_from_abs(LAYPAD + i, 'r0l'); a.extu_w(0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
+        a.label(ud)
         trace('N', lambda: a.mov_w_imm(i, 0))                    # layer i+1 note-on
         a.bsr16('lp_clock'); a.bra16('ls_out')                                         # one start per pass
         a.label(nx)
     a.label('ls_out')
-    a.pop_l(4); a.bra16('lp_levels')
+    a.pop_l(4); a.bsr16('lp_heads'); a.bra16('lp_levels')
+
+    # ---- v2.28 join (see LJPH) ----
+    def lj_pad(reg='r0l'): a.mov_b_rr(reg, 'r1l'); a.extu_w(1); a.extu_l(1); a.add_l_imm(LAYPAD, 1); a.mov_b_ld(1, 'r0l'); a.extu_w(0); a.extu_l(0)     # er0 = pad of loop reg
+    def lj_bit(reg): a.mov_b_rr(reg, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_imm('lp_masks', 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r0h'); a.inc_b('r0h')   # r0h = 1 << reg
+    a.label('lj_ready')                                         # r0l = loop -> r1l: 0 = its first blocks are in RAM (and, if it joins, the right ones)
+    a.push_l(2); a.mov_b_rr('r0l', 'r2l')
+    lj_pad(); a.add_l_rr(0, 0); a.mov_l_imm(CUE_MASK, 1); a.add_l_rr(0, 1); a.mov_w_ld(1, 1); a.mov_w_from_abs(CUE_DIRTY, 2 + 8); a.and_w_rr(2 + 8, 1); a.bne('ljr_no')
+    a.inc_b('r2l'); a.mov_b_from_abs(LJLAY, 'r1l'); a.cmp_b_rr('r2l', 'r1l'); a.bne('ljr_ok')
+    a.add_l_rr(0, 0); a.mov_l_from_abs(LJCUE, 2); a.push_l(0); a.add_l_imm(CUE_TAB, 0); a.mov_l_ind(0, 1); a.pop_l(0); a.cmp_l_rr(2, 1); a.bne('ljr_no')
+    a.add_l_imm(CUE_LOADED, 0); a.mov_l_ind(0, 1); a.cmp_l_rr(2, 1); a.bne('ljr_no')
+    a.label('ljr_ok'); a.mov_b_imm(0, 'r1l'); a.bra('ljr_x')
+    a.label('ljr_no'); a.mov_b_imm(1, 'r1l')
+    a.label('ljr_x'); a.pop_l(2); a.rts()
+
+    a.label('lp_join')                                          # r0l = loop that waits (LPEND) while the clock runs: start it soon, in its middle
+    a.btst_abs(0, LJOFF); a.bne('ljn_x'); a.btst_abs(0, LRUN); a.beq('ljn_x')
+    a.mov_w_from_abs(LLEN_MS, 1); a.cmp_w_imm(JOIN_MIN_MS, 1); a.bcs('ljn_x')
+    a.push_l(6); a.mov_b_rr('r0l', 'r6l'); a.mov_b_from_abs(LJLAY, 'r0l'); a.beq('ljn_go'); a.dec_b('r0l'); a.cmp_b_rr('r6l', 'r0l'); a.beq('ljn_go')
+    a.bsr16('lp_head1')                                         # another one was about to: it waits for its start again
+    a.label('ljn_go'); set_byte(LJTRY, 0); a.mov_b_rr('r6l', 'r0l'); a.pop_l(6); a.bra16('lj_try')
+    a.label('ljn_x'); a.rts()
+
+    a.label('lj_try')                                           # the next moment to start at, and the cue for it
+    a.push_l(2); a.push_l(3); a.push_l(4); a.push_l(5); a.push_l(6); a.sub_l_imm(32, 7)
+    a.mov_b_rr('r0l', 'r3l'); a.extu_w(3); a.extu_l(3); a.bsr16('lp_clock')
+    a.mov_b_from_abs(LJTRY, 'r0l'); a.cmp_b_imm(len(JOIN_LEADS), 'r0l'); a.bcc16('ljt_no')
+    a.mov_b_rr('r3l', 'r0l'); a.bsr16('lp_mine'); a.cmp_b_imm(2, 'r0l'); a.beq16('ljt_no')      # another bank or song by now
+    a.mov_b_rr('r3l', 'r0l'); lj_pad(); a.mov_b_rr('r0l', 'r6h'); a.mov_b_from_abs(CUR_BANK, 'r6l')
+    a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_GET); a.mov_w_rr(0, 0); a.beq16('ljt_no')
+    a.mov_l_rr(7, 0); a.bsr16('pad_units'); a.mov_l_rr(1, 4)    # er4 = its start
+    a.mov_l_from_abs(LLEN, 1); a.cmp_l_rr(0, 1); a.bne16('ljt_no')                     # one whole loop only
+    a.mov_l_rr(3, 0); a.shll_l2(0); a.mov_l_imm(LAYPH, 1); a.add_l_rr(0, 1); a.mov_l_ind(1, 1)
+    a.mov_l_from_abs(LPHASE, 5); a.sub_l(1, 5); a.bcc('ljt_p'); a.mov_l_from_abs(LLEN, 0); a.add_l_rr(0, 5)
+    a.label('ljt_p')                                            # er5 = where it would be by now
+    a.bsr16('lp_rate'); a.mov_b_from_abs(LJTRY, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', LJTRY)
+    a.extu_w(0); a.extu_l(0); a.add_l_rr(0, 0); a.mov_l_imm('lj_leads', 1); a.add_l_rr(0, 1); a.subs1(1); a.subs1(1); a.mov_w_ld(1, 0)
+    a.mulxu_w(2, 0); a.shr32(0, 13); a.add_l_rr(0, 5)
+    a.mov_w_imm(JOIN_TAIL_MS, 0); a.mulxu_w(2, 0); a.shr32(0, 13); a.add_l_rr(5, 0)
+    a.mov_l_from_abs(LLEN, 1); a.cmp_l_rr(1, 0); a.bcc16('ljt_no')                     # so late that its start comes first
+    a.mov_l_rr(3, 0); a.shll_l2(0); a.mov_l_imm(LAYPH, 1); a.add_l_rr(0, 1); a.mov_l_ind(1, 0); a.add_l_rr(5, 0)
+    a.mov_l_from_abs(LLEN, 1); a.cmp_l_rr(1, 0); a.bcs('ljt_q'); a.sub_l(1, 0)
+    a.label('ljt_q'); a.mov_l_to_abs(0, LJPH)
+    a.mov_l_imm(LJENT, 1)                                       # the voice's entry: start in the middle, end, loop point = the real start, L-E
+    a.mov_l_ld_disp(4, 7, 0); a.mov_l_st_disp(0, 4, 1); a.mov_l_ind(7, 0); a.mov_l_st_disp(0, 8, 1); a.mov_l_ld_disp(12, 7, 0)
+    a.and_w_imm(0xF0FF, 0); a.or_b_imm(0x06, 'r0h'); a.mov_l_st_disp(0, 12, 1)
+    a.push_l(1); a.mov_l_rr(4, 1); a.add_l_rr(5, 1); a.mov_w_disp(16, 7, 0); a.mov_w_rr(0, 8); a.mov_w_imm(0, 0); a.jsr(UNITS2POS); a.adds4(7)
+    a.mov_b_rr('r3l', 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', LJLAY)
+    lj_bit('r3l'); a.mov_b_from_abs(LHEAD, 'r0l'); a.or_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LHEAD)
+    a.mov_b_rr('r6h', 'r0l'); a.extu_w(0); a.mov_l_imm(LJENT, 1); a.jsr(PAD_CUE)
+    a.mov_b_rr('r6h', 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l2(0); a.add_l_imm(CUE_TAB, 0); a.mov_l_ind(0, 1); a.mov_l_to_abs(1, LJCUE)
+    a.bra('ljt_x')
+    a.label('ljt_no'); a.mov_b_rr('r3l', 'r0l'); a.bsr16('lp_head1')                   # as before: it waits for its start
+    a.label('ljt_x'); a.add_l_imm(32, 7); a.pop_l(6); a.pop_l(5); a.pop_l(4); a.pop_l(3); a.pop_l(2); a.rts()
+
+    a.label('lj_on')                                            # r0l = loop: start it now, in the middle
+    a.push_l(4); a.push_l(5); a.push_l(6); a.sub_l_imm(16, 7)
+    a.mov_b_rr('r0l', 'r6l'); lj_pad(); a.mov_l_rr(0, 4)
+    a.shll_l2(0); a.shll_l2(0); a.add_l_rr(0, 0); a.mov_l_rr(0, 5); a.add_l_imm(PAD_TAB, 5)
+    for k in (0, 4, 8, 12): a.mov_l_ld_disp(k, 5, 0); a.mov_l_st_disp(0, k, 7); a.mov_l_from_abs(LJENT + k, 0); a.mov_l_st_disp(0, k, 5)
+    a.mov_w_rr(4, 0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)                      # the voice copies the 16 bytes at once
+    for k in (0, 4, 8, 12): a.mov_l_ld_disp(k, 7, 0); a.mov_l_st_disp(0, k, 5)         # and the pad is as it was
+    a.mov_w_imm(14, 0); a.mulxu_w(4, 0); a.mov_l_imm(PAD_STATE + 1, 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r0l')
+    a.btst_imm(1, 'r0l'); a.beq('ljo_no'); set_byte(LJLAY, 0); a.bra('ljo_x')
+    a.label('ljo_no'); a.and_b_imm(0xFB, 'r0l'); a.mov_b_st('r0l', 1)                  # Roland put it off: take it back, it waits for its start
+    lj_bit('r6l'); a.mov_b_from_abs(LPEND, 'r0l'); a.or_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LPEND); a.mov_b_rr('r6l', 'r0l'); a.bsr16('lp_head1')
+    a.label('ljo_x'); a.add_l_imm(16, 7); a.pop_l(6); a.pop_l(5); a.pop_l(4)
+    trace('J', lambda: (a.mov_b_from_abs(LJTRY, 'r0l'), a.extu_w(0))); a.rts()
+
+    a.label('lp_head1')                                         # r0l = loop: if its cue is not the real one, the real one
+    a.push_l(6); a.mov_b_rr('r0l', 'r6l'); lj_bit('r6l'); a.mov_b_from_abs(LHEAD, 'r0l'); a.and_b_rr('r0l', 'r0h'); a.beq('lh1_x')
+    a.xor_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LHEAD)
+    a.mov_b_from_abs(LJLAY, 'r0l'); a.dec_b('r0l'); a.cmp_b_rr('r6l', 'r0l'); a.bne('lh1_n'); set_byte(LJLAY, 0)
+    a.label('lh1_n'); a.mov_b_rr('r6l', 'r0l'); a.bsr16('lp_cue')
+    a.label('lh1_x'); a.pop_l(6); a.rts()
+
+    a.label('lp_cue')                                           # r0l = loop: Roland loads the first two blocks of its pad again
+    a.push_l(6); a.sub_l_imm(32, 7); lj_pad(); a.mov_b_rr('r0l', 'r6h'); a.mov_b_from_abs(CUR_BANK, 'r6l')
+    a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_GET); a.mov_w_rr(0, 0); a.beq('lcu_x')
+    a.mov_b_rr('r6h', 'r0l'); a.extu_w(0); a.mov_l_rr(7, 1); a.jsr(PAD_CUE)
+    a.label('lcu_x'); a.add_l_imm(32, 7); a.pop_l(6); a.rts()
+
+    a.label('lp_hdnow')                                         # all pads are off: every cue back at once
+    for i in range(MAX_LAYERS): a.mov_b_imm(i, 'r0l'); a.bsr16('lp_head1')
+    a.rts()
+
+    a.label('lp_heads')                                         # every pass: a loop that joined has left its first two blocks -> the real cue
+    a.mov_b_from_abs(LHEAD, 'r0l'); a.bne('lhs_go'); a.rts()
+    a.label('lhs_go'); a.push_l(4); a.push_l(5); a.push_l(6)
+    for i in range(MAX_LAYERS):
+        nx, cue = uniq('lhn'), uniq('lhc')
+        a.btst_abs(i, LHEAD); a.beq16(nx); a.mov_b_from_abs(LJLAY, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.beq16(nx)
+        a.mov_b_from_abs(LAYPAD + i, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_rr(0, 6)
+        a.mov_l_imm(V_OF_PAD, 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r4l'); a.cmp_b_imm(4, 'r4l'); a.bcc16(cue)
+        a.extu_w(4); a.extu_l(4); a.mov_l_imm(V_OWNER, 1); a.add_l_rr(4, 1); a.mov_b_ld(1, 'r0h'); a.add_b_imm(0x10, 'r0l'); a.cmp_b_rr('r0h', 'r0l'); a.bne16(cue)
+        a.mov_l_imm('lp_masks', 1); a.add_l_rr(4, 1); a.mov_b_ld(1, 'r0h'); a.inc_b('r0h'); a.mov_b_from_abs(CH_PLAY, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.beq16(nx)
+        a.mov_w_imm(0x30, 0); a.mulxu_w(4, 0); a.add_l_imm(CH_STATE, 0); a.add_w_imm(0x4C, 6)
+        for k in (0, 0x10, 0x18, 0x20, 0x28): a.mov_w_disp(k, 0, 1); a.cmp_w_rr(6, 1); a.beq16(nx)      # play pointer, 4 ring blocks
+        a.label(cue); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_head1')
+        a.label(nx)
+    a.pop_l(6); a.pop_l(5); a.pop_l(4); a.rts()
+    a.align2(); a.label('lj_leads'); a.raw(b''.join(v.to_bytes(2, 'big') for v in JOIN_LEADS))
 
     a.label('lp_idle')                                          # screen 5 idle
     a.bsr16('lp_clock'); a.bsr16('lp_sched')
@@ -4810,7 +4938,7 @@ def build():
 
     # r0l = 0: first layer, 1: overdub. Records into the first free pad.
     a.label('lp_take')
-    a.push_l(6)
+    a.push_l(6); a.bclr_abs(0, LCLOSED)
     a.mov_b_rr('r0l', 'r6l')
     a.jsr(FIRST_FREE_PAD); a.cmp_w_imm(0xFFFF, 0); a.bne('lt_pad')
     a.bsr16('lp_drop'); a.jsr(FIRST_FREE_PAD); a.cmp_w_imm(0xFFFF, 0); a.bne('lt_pad')       # the undone loops make room
@@ -4855,6 +4983,7 @@ def build():
     a.label('lpp_n0')
     a.cmp_b_imm(LS_REC1, 'r0l'); a.bne('lpp_n1')
     set_byte(LSTATE, LS_BUSY); trace('S', lambda: a.mov_w_imm(1, 0)); a.bsr16('lp_redraw')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LCLOSE); set_byte(LCLOSED, 1)                # v2.28: the loop's time counts from here
     a.mov_w_imm(EV_STOCK_FINISH, 0); a.jmp(STOCK_SCR22)         # closes the loop: stock stops the take -> 0x23
     a.label('lpp_n1')
     a.cmp_b_imm(LS_STOP, 'r0l'); a.beq('lpp_ply')                # v2.12: stopped = all loops start, the next one records in sync
@@ -4911,13 +5040,18 @@ def build():
     a.label('lp_stop_all')
     trace_b('X', NLAYER)
     a.bsr16('lp_cancel')
-    a.jsr(ALL_PADS_OFF); set_byte(LRUN, 0); set_byte(LPEND, 0)
+    a.jsr(ALL_PADS_OFF); set_byte(LRUN, 0); set_byte(LPEND, 0); a.bsr16('lp_hdnow')
     a.mov_b_from_abs(NLAYER, 'r0l'); a.beq('lsa_e')
     set_byte(LSTATE, LS_STOP); a.bra16('lp_redraw')
     a.label('lsa_e'); set_byte(LSTATE, LS_EMPTY); a.bra16('lp_redraw')
 
     a.label('lp_restart')                                       # all layers from the top
-    a.jsr(ALL_PADS_OFF); set_byte(LRUN, 0)
+    a.jsr(ALL_PADS_OFF); set_byte(LRUN, 0); a.bsr16('lp_hdnow')
+    a.push_l(4); a.push_l(5); a.jsr('now_ms0'); a.mov_l_rr(0, 5)                       # all of them ready in RAM (0.4 s at most), or loop 1 comes late
+    a.label('lrs_w'); a.mov_b_from_abs(NLAYER, 'r4l')
+    a.label('lrs_l'); a.dec_b('r4l'); a.bmi('lrs_ok'); a.mov_b_rr('r4l', 'r0l'); a.bsr16('lj_ready'); a.mov_b_rr('r1l', 'r1l'); a.beq('lrs_l')
+    a.jsr('now_ms0'); a.sub_l(5, 0); a.cmp_l_imm(400, 0); a.bcc('lrs_ok'); a.jsr(DISK_SERVICE); a.bra('lrs_w')
+    a.label('lrs_ok'); a.pop_l(5); a.pop_l(4)
     layer_idx(NLAYER, 'r0l', 'lp_masks'); a.mov_b_to_abs('r0l', LPEND)
     set_byte(LSTATE, LS_PLAY); a.bra16('lp_redraw')
 
@@ -5029,7 +5163,7 @@ def build():
     a.cmp_b_imm(LS_PLAY, 'r0l'); a.bne16('lp_redraw')
     for i in range(1, MAX_LAYERS):
         nx = uniq('lrn')
-        a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.bne(nx); a.bset_abs(i, LPEND); a.label(nx)      # joins at its own place
+        a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.bne(nx); a.bset_abs(i, LPEND); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_join'); a.label(nx)      # joins at its own place
     a.bra16('lp_redraw')
 
     a.label('lp_undo')                                          # stop the last layer and keep it for redo
@@ -5041,7 +5175,7 @@ def build():
     a.label('lu_dec'); a.mov_b_to_abs('r6l', NLAYER)
     a.cmp_b_imm(2, 'r6h'); a.bcc('lu_nst')
     layer_idx(NLAYER, 'r0l', LAYPAD); a.extu_w(0); a.mov_b_imm(0, 'r1l'); a.jsr(STOP_PAD)
-    a.label('lu_nst')
+    a.label('lu_nst'); a.mov_b_from_abs(NLAYER, 'r0l'); a.bsr16('lp_head1')
     layer_idx(NLAYER, 'r0h', 'lp_masks')
     a.mov_b_from_abs(LPEND, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LPEND)
     a.mov_b_from_abs(LMUTE, 'r0l'); a.and_b_rr('r0h', 'r0l'); a.mov_b_to_abs('r0l', LMUTE)
@@ -5105,6 +5239,8 @@ def build():
     a.label('ld_l2')
     a.mov_w_to_abs(0, LLEN_MS); a.mov_l_to_abs(4, LLEN)
     a.sub_l(0, 0); a.mov_l_to_abs(0, LAYPH); set_byte(LRUN, 0)
+    a.btst_abs(0, LCLOSED); a.beq('ld_set'); a.mov_l_ind(7, 1); a.cmp_l_rr(1, 4); a.bne('ld_set')      # (cut to 60 s: from the top, as before)
+    a.mov_l_to_abs(0, LPHASE); a.mov_w_to_abs(0, LACC); a.mov_l_from_abs(LCLOSE, 0); a.mov_l_to_abs(0, LCLK_LAST); set_byte(LRUN, 1)   # it goes on since the tap
     a.bra('ld_set')
     a.label('ld_dub')
     a.mov_l_from_abs(LLEN, 0); a.cmp_l_rr(0, 4); a.bcs('ld_set'); a.mov_l_rr(0, 4)   # exactly one loop
@@ -5132,6 +5268,8 @@ def build():
         a.label(nx)
     a.label('ld_reg')
     a.mov_b_from_abs(NLAYER, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', NLAYER); a.bsr16('lp_gains')
+    a.mov_b_from_abs(NLAYER, 'r0l'); a.dec_b('r0l'); a.bsr16('lp_cue')                  # (the cue was made for the end before the cut)
+    a.mov_b_from_abs(NLAYER, 'r0l'); a.dec_b('r0l'); a.bsr16('lp_join')
     set_byte(LSTATE, LS_PLAY); a.bra16('ld_end')
     a.label('ld_short')                                         # under 100 ms: drop it
     a.mov_b_rr('r6h', 'r0l'); a.bsr16('lp_free_pad'); set_byte(LMSG, 5)

@@ -11,7 +11,8 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [x] Loop 1: record, close, play
 - [e] Overdub that ends by itself after one loop
 - [e] PLAY / STOP keys, STATUS A-D mute a loop while it keeps its place, EXIT goes home while the loops play (v2.12)
-- [ ] Loop 1 starts without a gap after the closing tap (needs timing on the unit)
+- [e] A new loop is heard about 0.3 s after its take ends, in time; loop 1 keeps the time of the closing tap (v2.28)
+- [ ] Loop 1 with no gap at all after the closing tap (needs timing on the unit)
 - [e] Faders A-D = levels of loops 1-4 (v2.12)
 - [e] Redo after undo (v2.27)
 - [ ] Replace one loop

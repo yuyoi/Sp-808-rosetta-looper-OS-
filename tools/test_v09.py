@@ -41,6 +41,10 @@ class Sim:
         def note(what):
             return lambda e: self.log.append((round(self.t, 1), what, e.g16(0)))
         s[bm.PAD_NOTE_ON] = note('on'); s[bm.STOP_PAD] = note('stop')
+        self.joins, self.cue_ms, self.due = [], 60, {}       # v2.28: (ms, pad, start / end / loop point, wave, flags) of the loops started in the middle
+        if hasattr(bm, 'PAD_CUE'):
+            e.native += [(0x122000, 0x1220BC)]               # Roland's cue request runs; the disk needs cue_ms per pad
+            s[bm.PAD_NOTE_ON] = self.note_on
         s[bm.ALL_PADS_OFF] = lambda e: self.log.append((round(self.t, 1), 'alloff', 0))
         s[bm.WAVE_FREE] = note('free')
         s[bm.ENTRY_EMPTY] = lambda e: [e.wb(e.g32(0) + i, EMPTY[i]) for i in range(32)]
@@ -58,6 +62,16 @@ class Sim:
         s[bm.STOCK_SCR22] = self.stock22; s[bm.STOCK_SCR23] = self.stock23
         e.on_step = self.clock
 
+    def note_on(self, e):
+        p = e.g16(0) & 15; self.log.append((round(self.t, 1), 'on', p)); st = bm.PAD_STATE + 14 * p + 1; e.wb(st, e.rb(st) | 2)
+        ent = bytes(e.rb(bm.PAD_TAB + 32 * p + i) for i in range(16))
+        if any(ent): self.joins.append((round(self.t, 1), p) + struct.unpack('>IIIHBB', ent)[:5])
+    def disk(self):                                      # the two blocks of every pad asked for arrive cue_ms later
+        e = self.e; d = e.rw(bm.CUE_DIRTY)
+        for p in range(16):
+            if not d >> p & 1: self.due.pop(p, None); continue
+            if self.t >= self.due.setdefault(p, self.t + self.cue_ms):
+                e.wl(bm.CUE_LOADED + 4 * p, e.rl(bm.CUE_TAB + 4 * p)); d &= ~(1 << p); e.ww(bm.CUE_DIRTY, d); del self.due[p]
     def lock(self, on):                                  # 0x42790E bit 1 (+ bit 2 with 0x13F2C2)
         b = self.e.rb(0x42790E); self.e.wb(0x42790E, (b | 2) if on else (b & 0xF9))
     def goto(self, e):                                   # 0x13FC0E: ignored while locked
@@ -65,7 +79,9 @@ class Sim:
         self.pending = e.g16(0); e.s16(0, 1)
     def clock(self, e):
         old = int(self.t); self.t += 1 / 2000
-        if int(self.t) != old: e.wl(bm.TICK_MS, bm.ticks(self.t))
+        if int(self.t) != old:
+            e.wl(bm.TICK_MS, bm.ticks(self.t))
+            if hasattr(bm, 'PAD_CUE') and self.e.rw(bm.CUE_DIRTY): self.disk()
 
     def units_per_ms(self):                              # at the song's rate and VARI
         return (44.1 if self.e.rb(0x4225B2) == 1 else 32) / 16 * self.e.rw(0x403312) / 1000

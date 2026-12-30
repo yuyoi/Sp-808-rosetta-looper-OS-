@@ -33,7 +33,7 @@ def main(image_path, out):
     sim.tap(); sim.run(2000); sim.tap(); sim.run(300); L = e.rw(bm.LLEN_MS)
     sim.run(500); sim.tap(); sim.run(L + 600)
     check(sim.state() == 'PLAY' and e.rb(bm.NLAYER) == 2, '2 loops recorded, %d ms long' % L)
-    sim.run(L + 100); z = ons(0, 0)[-1]; ph2 = phase(ons(0, 1)[-1], z)
+    sim.run(L + 100); z = ons(0, 0)[-1]; ph2 = e.rl(bm.LAYPH + 4) / test_v09.UNITS_PER_MS     # (v2.28: it comes in in its middle)
 
     lvl = {0: 0x80, 1: 0x80}                               # a stand-in for Roland's voices: pad p plays on voice p
     pushed = []

@@ -11,6 +11,7 @@ import struct
 
 FLASH, RAM_LO, RAM_HI = 0x100000, 0x400000, 0x800000      # RAM incl. sample RAM (size on the unit unknown)
 ONCHIP = 0xFFF000                                         # on-chip RAM / registers (plain memory here)
+LOWCHIP = 0xFFDC00                                        # on-chip RAM below that (the channels' playback state is in here)
 
 
 class Emu:
@@ -18,7 +19,7 @@ class Emu:
         self.flash = bytearray(image)
         self.odd = set()                                     # odd word/long accesses (pc, address)
         self.ram = bytearray(RAM_HI - RAM_LO)
-        self.onchip = bytearray(0x1000)
+        self.onchip = bytearray(0x1000); self.lowchip = bytearray(ONCHIP - LOWCHIP)
         self.hw = bytearray(0x3000)                          # DSP host port window 0xC00000-0xC02FFF (plain memory)
         self.hwrd = bytearray(8)                             # what reads of 0xC00000-7 return (status, readback regs)
         self.boot = None                                     # optional boot ROM image mapped at 0x000000 (1 MB)
@@ -40,6 +41,7 @@ class Emu:
         if RAM_LO <= a < RAM_HI: return self.ram[a - RAM_LO]
         if a < FLASH and self.boot is not None: return self.boot[a]
         if a >= ONCHIP: return self.onchip[a - ONCHIP]
+        if a >= LOWCHIP: return self.lowchip[a - LOWCHIP]
         if 0xC00000 <= a < 0xC00008: return self.hwrd[a - 0xC00000]      # DSP readback / status registers
         if 0xC00000 <= a < 0xC03000: return self.hw[a - 0xC00000]
         raise RuntimeError('read %06X at pc %06X' % (a, self.pc))
@@ -47,6 +49,7 @@ class Emu:
         a &= 0xFFFFFF
         if RAM_LO <= a < RAM_HI: self.ram[a - RAM_LO] = v & 0xFF; return
         if a >= ONCHIP: self.onchip[a - ONCHIP] = v & 0xFF; return
+        if a >= LOWCHIP: self.lowchip[a - LOWCHIP] = v & 0xFF; return
         if 0xC00000 <= a < 0xC03000: self.hw[a - 0xC00000] = v & 0xFF; return
         raise RuntimeError('write %06X at pc %06X' % (a, self.pc))
     # The H8S ignores address bit 0 on word / long accesses (no address error): model that, and log each odd one
@@ -464,6 +467,11 @@ class Emu:
             a = 0xFFFF00 | b1; op, arg = self.rb(pc + 2), self.rb(pc + 3)
             self.bitop(op, arg, lambda: self.rb(a), lambda v: self.wb(a, v)); self.pc = pc + 4; return
         if b0 == 0x00 and b1 == 0x00: self.pc = pc + 2; return
+        if b0 == 0x7B and b1 in (0x5C, 0xD4):                # eepmov.b (r4l bytes) / eepmov.w (r4): @er5+ -> @er6+
+            n = self.g8(12) if b1 == 0x5C else self.g16(4)
+            for _ in range(n): self.wb(self.er[6], self.rb(self.er[5])); self.er[5] = (self.er[5] + 1) & 0xFFFFFFFF; self.er[6] = (self.er[6] + 1) & 0xFFFFFFFF
+            self.s8(12, 0) if b1 == 0x5C else self.s16(4, 0)
+            self.pc = pc + 4; return
         raise RuntimeError('unknown opcode %02X %02X at %06X' % (b0, b1, pc))
 
     def flash_bytes(self, a, n): return bytes(self.rb(a + i) for i in range(n))

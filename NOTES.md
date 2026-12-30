@@ -1599,3 +1599,18 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   has no leftovers.
 - To check on hardware: that pad entry +20 stays as it is when Roland's own menus change the pad's level or play mode. If it doesn't, undo leaves such a pad alone (nothing gets lost, the sample just stays).
 - Test: `tools/test_loop_redo.py`.
+
+## v2.28: a new loop comes in at once (2026-12-30, emulator only)
+- **How Roland starts a pad:** every pad has its first two 32 KB blocks in RAM (0x4C0000 + pad * 0x10000). `0x122000`(r0 = slot, er1 = pad entry) asks for them: block pair at 0x422176 + 4 * slot, dirty bit in 0x422130; the disk
+  service 0x120C30 loads them (loaded pair at 0x403340 + 4 * pad) and clears the bit. Note-on 0x13735E copies 16 bytes of the pad entry to 0x43B670 + 16 * voice; with the dirty bit set it is only queued (bit 2 of 0x4275AE + 14 * pad + 1).
+  A channel is 0x30 bytes at 0xFFEF34: read pointer, end pointer, ring index, 4 ring entries (buffer, start / end offset). The boot ROM's audio interrupt (0x82C) walks it, 0x120F78 refills it.
+- **Join:** loop mode L-E = start anywhere, then loop from the loop point. `lj_try` makes such an entry in RAM (`LJENT`: start = where the loop will be in 300 / 700 / 1500 ms, loop point = the real start) and has it cued.
+  `lp_sched` starts it at that moment (`LJPH`): `lj_on` swaps the 16 bytes in the pad table around the note-on and puts them back at once. The song and the pad never change. Not loaded in time or a slow pass: the next lead, then the
+  old way (its own start, one round later). `lp_heads` cues the real start again as soon as the voice has left those two blocks (`LHEAD`), stop / undo / restart do it at once.
+- **Loop 1:** the clock runs from the closing tap (`LCLOSE`), not from the moment the take was written. A take cut at 60 s starts from the top as before.
+- **Restart** waits until all pads are loaded (0.4 s at most). Before, Roland could queue loop 1 while our clock already ran.
+- A loop that waits for its start is dropped if its pad holds another sample by then (bank or song change).
+- `LJOFF` (0x43D07C) = 1 switches joining off without a new build.
+- **KEYS bug fixed:** after MFX or VOICE had used DSP1, KEYS still believed its sample was there and played what was left in the delay RAM. It asks for a pad again now.
+- To check on hardware: a click or a wrong bit at the join, the disk time per pad (LAB trace, letter J = tries), whether loop 1 sits right after the closing tap (the take ends a little after it).
+- Test: `tools/test_loop_join.py`. Its `engine` part runs Roland's own note-on, cue, disk service and refill code; the audio interrupt, the disk and the mixer are modelled. `tools/h8emu.py` knows `eepmov` and the on-chip RAM from 0xFFDC00 now.

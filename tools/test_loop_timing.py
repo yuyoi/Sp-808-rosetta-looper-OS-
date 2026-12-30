@@ -44,8 +44,8 @@ def main(image_path, out):
     print('loop 1:', ' '.join('%s%04X@%d' % x for x in r))
     letters = ''.join(x[0] for x in r)
     check(sim.state() == 'PLAY', 'layer 1 plays')
-    check(letters.endswith('RQSEPBWDGN'), 'close-tap pipeline traced (R Q S E P B W D G N)')
-    tail = [x[2] for x in r[-10:]]
+    check(letters.endswith('RQSEPBWDGJN'), 'close-tap pipeline traced (R Q S E P B W D G J N)')
+    tail = [x[2] for x in r[-11:]]
     check(tail == sorted(tail) and tail[0] == 0, 'ms counts from the closing press and only rises')
     for m in (1, 2):
         e.wb(bm.LDEBUG, m); sim.call('lp_draw'); shots.append(('trace page %d (%s)' % (m, 'values' if m == 1 else 'ms'), sim.shot()))
