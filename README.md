@@ -158,7 +158,7 @@ two Zip-only commands, and `tools/cf_patch.py` skips them on a card (a Zip behav
 1. **Card:** write an SP-808 disk image raw onto the CF card (Win32 Disk Imager / HDD Raw Copy, not a Windows
    format), or format it in the unit once the patch is in.
 2. **Adapter:** a passive IDE-to-CF adapter in place of the Zip drive, card as **master**, 5 V connected. Reported by
-   testers so far: StarTech 35BAYCF2IDE works; a near-identical board marked **CF-101** (made in Taiwan) works; Addonics and a black generic look-alike work; the SD adapter **SD35VC0**
+   testers so far: StarTech 35BAYCF2IDE works; a near-identical board marked **CF-101** (made in Taiwan) works; the SD adapter **SD35VC0** (also written SD35VCO)
    works from v2.09 on, with cards formatted in the SP-808 (older versions ask to format after every power cycle); a board
    marked CF-IDE40 V.E0 did not work.
 
