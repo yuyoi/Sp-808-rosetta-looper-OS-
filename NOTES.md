@@ -1567,5 +1567,18 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 
 ## v2.24: CARD tile on the home menu (2026-12-30, emulator only)
 - Tenth tile `card`, index 9, after SYS so that 0-8 keep their numbers (Neo's page and the tests use them). ENTER = LAB with the CARD tab and the cursor on SWAP CARD; it starts nothing. EXIT, EXIT = back on the tile.
-- LEFT on the first tile = the last one, RIGHT on the last = the first. UP / DOWN and the VALUE dial still stop at the ends. So SWAP CARD from MPC = LEFT, ENTER, RIGHT.
+- LEFT on the first tile = the last one, RIGHT on the last = the first. UP / DOWN and the VALUE dial still stop at the ends. So SWAP CARD from MPC = LEFT, ENTER, RIGHT (v2.25: LEFT twice, the tuner is last now).
 - Test: `screens` in `tools/test_swap.py`.
+
+## v2.25: guitar tuner page (2026-12-30, emulator only)
+- Eleventh tile `tuner`, index 10, page 11 (`P_TUNE`). Host code `tools/tuner.py` at 0x1BA800 (four jumps first: idle, off, draw, key), its DSP1 program `tools/tundsp.py` as a table at 0x1BC000.
+- **Input:** insert slot 0 on MIC/LINE PRE-EQ. DSP1 low-passes (L + R) / 2 (four one-poles, 1 kHz) into its delay RAM, one word per sample, and counts samples. The CPU asks for a sample by its number
+  and gets it through the host readback, so nothing has to run in real time on the H8S: 512 samples, every 8th = 93 ms.
+- **Readback:** 0xC00004-7, only the low 4 bits of each byte are used by Roland's code. Which DSP bit arrives where is not known from the ROM, so `tn_on` sends 24 single bits and learns it. Log: 24 words at
+  0x43D710, bit 23 first. If the upper 16 don't come back on one line each: NO DSP READBACK (TERR 0x43D742 = 1; 2 = the sample counter stands still). **This is the first thing to look at on hardware.**
+- **Pitch:** normalised autocorrelation (McLeod) over lags 0-192, first peak at 13/16 of the best, parabola, then again at 2, 4, 8.. periods. `measure()` in tuner.py is the same sum in Python and the test wants them
+  equal to the bit. Made-up strings from B0 to A5: error at most 2.5 cents at the bottom, under 1 from E2 up. The song's sample rate and VARI are taken into account.
+- **Mute:** slots 1 / 2 are inserted on MASTER (0x0C) and AUX OUT (0x0E) with return level 0, so those buses get nothing back. Measured with Roland's own DSP0 mixer program: input 1.0, MASTER 0, AUX 0.
+- KGATE bit 2 holds off Roland's DSP1 writes. Leaving (EXIT, SYSTEM, any other screen) gives the routes back and loads MFX / VOICE or the stock effect again. The KEYS sample is overwritten: KSTATE = idle.
+- **For another screen (Neo):** 0x43D740 page runs, 0x43D742 error, 0x43D746 a note is there, 0x43D747 note 0-11 from C (FF = none), 0x43D748 octave + 1, 0x43D749 A4 - 430, 0x43D764 cents x 4 (signed word), 0x43D766 peak.
+- Test: `tools/test_tuner.py` (20 strings, 32 kHz, VARI, shuffled readback lines, no readback, mute, leaving in every way, and one string through the DSP chip model).

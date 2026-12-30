@@ -216,6 +216,20 @@ ICONS = {
         '..X.XXXXXXX.X..',
         '..X.........X..',
         '..XXXXXXXXXXX..'],
+    'tuner': [                    # TUNER: a tuning fork, ringing
+        '....XX...XX....',
+        '.X..XX...XX..X.',
+        'X...XX...XX...X',
+        'X...XX...XX...X',
+        'X...XX...XX...X',
+        '.X..XX...XX..X.',
+        '....XXX.XXX....',
+        '.....XXXXX.....',
+        '......XXX......',
+        '.......X.......',
+        '......XXX......',
+        '......XXX......',
+        '.......X.......'],
 }
 REC_DOT = ['..XXX..', '.XXXXX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..']
 REC_RING = ['..XXX..', '.X...X.', 'X.....X', 'X.....X', 'X.....X', '.X...X.', '..XXX..']

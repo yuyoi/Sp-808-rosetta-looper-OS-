@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1224, '2.24'              # 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1225, '2.25'              # 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -755,11 +755,14 @@ PLAY_ICON = ['X......', 'XXX....', 'XXXXX..', 'XXXXXXX', 'XXXXX..', 'XXX....', '
 STOP_ICON = ['.......', '.XXXXX.', '.XXXXX.', '.XXXXX.', '.XXXXX.', '.XXXXX.', '.......']
 MAGIC = 0x4A535721
 P_HOME, P_MPC, P_LOOP, P_KEYS, P_KSET, P_DDS, P_ROUTE, P_LAB, P_MFX = 0, 1, 2, 3, 4, 5, 6, 7, 8
+P_TUNE = 11                                                               # v2.25 (= the tile's number + 1, like the others)
+import tuner
+INIT_LEAD += tuner.INIT
 SM_NEXT, SM_CLASSIC, SM_TAP, SM_HOLD = 0, 1, 2, 3
 MS_IDLE, MS_ARMED, MS_REC = 0, 1, 2
 
 TILES = [('mpc', 'MPC'), ('loop', 'LOOP'), ('keys', 'KEYS'), ('edit', 'S-EDIT'), ('dds', 'DDS-DSP'), ('route', 'ROUTING'), ('lab', 'LAB'), ('mfx', 'MFX'), ('sys', 'SYS'),
-         ('card', 'CARD')]   # 4 shown, scrolls; v2.24 CARD = straight to LAB > CARD (last, so the others keep their numbers)
+         ('card', 'CARD'), ('tuner', 'TUNER')]   # 4 shown, scrolls; v2.24 CARD = straight to LAB > CARD; v2.25 TUNER (new ones last, so the others keep their numbers)
 SMODE_NAMES = ['NEXT FREE', 'CLASSIC', 'TAP', 'HOLD']
 POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED'),
           ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK'),
@@ -876,8 +879,9 @@ def build():
 
     a.label('leave')                              # to a stock screen: KEYS must not keep the master routed
     set_byte(SWST, SW_OFF)                        # and no card is opened behind it
-    a.bsr16('bt_off'); a.bsr16('keys_guard_off'); a.bra16('done')
+    a.jsr(tuner.OFF); a.bsr16('bt_off'); a.bsr16('keys_guard_off'); a.bra16('done')
     a.label('idle')
+    a.jsr(tuner.IDLE)                             # v2.25: the tuner runs, or gives the DSP back when its page is gone
     a.bsr16('keys_guard')                         # KEYS on/off follows the page, whatever changed it
     a.bsr16('seg_tick')                           # 7-segment line ticker
     a.bsr16('lp_idle')                            # looper clock, layer starts, LOOP page refresh
@@ -885,9 +889,11 @@ def build():
     a.bsr16('boot_lights')                        # boot: the pad light sweep
     a.bsr16('bt_mask')                            # LAB BUTTONS: every key to our screen while it is shown
     a.bsr16('lab_idle')                           # LAB: live analog bars
+    a.mov_b_from_abs(tuner.TACT, 'r0l'); a.bne('id_tuner')                       # (the tuner owns the DSP: MFX waits)
     a.bsr16('mfx_guard')                          # MFX: (re)load our DSP1 program while it is on
     a.bsr16('mfx_ctrl')                           # MFX: knobs / D-Beam / footswitch -> slot levels
     a.bsr16('mfx_padleds')                        # MFX: pads 1-3 lit = slots on
+    a.label('id_tuner')
     a.mov_b_from_abs(BOOTSND, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('id_dial')   # boot sound: pad 16, once
     set_byte(BOOTSND, 1)
     a.mov_w_imm(BOOT_PAD, 0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
@@ -903,6 +909,7 @@ def build():
     a.cmp_b_imm(P_ROUTE, 'r1l'); a.beq('id_mpc')
     a.cmp_b_imm(P_LAB, 'r1l'); a.beq('id_mpc')
     a.cmp_b_imm(P_MFX, 'r1l'); a.beq('id_mpc')
+    a.cmp_b_imm(P_TUNE, 'r1l'); a.beq('id_mpc')
     a.cmp_b_imm(P_HOME, 'r1l'); a.bne16('done')
     a.mov_w_imm(K_DOWN, 5); a.mov_w_rr(0, 0); a.bpl('id_key')
     a.mov_w_imm(K_UP, 5); a.bra('id_key')
@@ -950,6 +957,8 @@ def build():
     a.cmp_b_imm(P_ROUTE, 'r0l'); a.beq16('k_rt')
     a.cmp_b_imm(P_LAB, 'r0l'); a.beq16('k_lb')
     a.cmp_b_imm(P_MFX, 'r0l'); a.beq16('k_mf')
+    a.cmp_b_imm(P_TUNE, 'r0l'); a.bne('ky_ntn'); a.jmp(tuner.KEY)
+    a.label('ky_ntn')
     a.cmp_b_imm(P_LOOP, 'r0l'); a.bne16('k_other')
     a.cmp_w_imm(K_ENTER, 5); a.bne('kl_nent')                     # LOOP page: ENTER = debug trace on/off
     a.mov_b_from_abs(LDEBUG, 'r0l'); a.inc_b('r0l'); a.cmp_b_imm(3, 'r0l'); a.bcs('lv_dbgm'); a.mov_b_imm(0, 'r0l')
@@ -1194,6 +1203,8 @@ def build():
     a.cmp_b_imm(P_ROUTE, 'r0l'); a.beq16('d_rt')
     a.cmp_b_imm(P_LAB, 'r0l'); a.beq16('d_lb')
     a.cmp_b_imm(P_MFX, 'r0l'); a.beq16('d_mf')
+    a.cmp_b_imm(P_TUNE, 'r0l'); a.bne('dr_ntn'); a.jmp(tuner.DRAW)
+    a.label('dr_ntn')
     # ---- HOME: 4 of the icon tiles; the view scrolls so the cursor's tile is always on screen ----
     a.mov_b_from_abs(CUR, 'r0l')
     for first in range(1, len(TILES) - 3): a.cmp_b_imm(3 + first, 'r0l'); a.beq16('dh_v%d' % first)
@@ -1558,6 +1569,7 @@ def build():
         for v in range(NV): dsp_coef('v%d_t' % v, 0); set_byte(VSTATE + v, 0); set_byte(VPAD + v, 0xFF); set_byte(VXF + v, 0)
 
     a.label('keys_enter')                      # KEYS page opened: our program in DSP1, the master through the FX
+    a.jsr(tuner.OFF)                           # (SYSTEM pressed on the tuner page)
     a.mov_w_from_abs(FX_CUR, 0); a.cmp_w_imm(0xFFFF, 0); a.beq('ke_ours')           # stock FX reloaded meanwhile?
     set_byte(KLOADED, 0); set_byte(KSTATE, KS_IDLE)                                  # then our program + sample are gone
     a.label('ke_ours')
@@ -1711,7 +1723,7 @@ def build():
         if kind == 'adr': a.label(gl); a.btst_imm(4, 'r0h'); a.beq(go)               # chip 0 (r0 bit 12 clear): pass
         else: a.label(gl); a.mov_w_rr(0, 0); a.beq(go)                               # loader: r0 = chip
         dr = uniq('gd')
-        a.btst_abs(0, KGATE); a.bne(dr); a.btst_abs(1, KGATE); a.beq(go)             # bit 0 KEYS, bit 1 MFX
+        a.btst_abs(0, KGATE); a.bne(dr); a.btst_abs(2, KGATE); a.bne(dr); a.btst_abs(1, KGATE); a.beq(go)             # bit 0 KEYS, bit 1 MFX, bit 2 tuner
         a.label(dr); a.rts()                                                         # ours own DSP1: drop it
         a.label(go); a.raw(bytes.fromhex(orig)); a.jmp(addr + 4)
     for gl, addr, orig in (('own_coef', 0x108936, '01206df4'), ('own_eram', 0x108B64, '01106df2'),
@@ -5436,6 +5448,8 @@ def main(raw, outdir):
     assert not any(img[o:o + len(tab)]), 'VOICE table flash not empty'
     assert VOX_BASE == 0x1B9200 and VOX_BASE + len(tab) <= 0x1B9B00 < 0x1C0000, 'VOICE table: 0x1B9200-0x1B9AFF (ledger)'
     img[o:o + len(tab)] = tab
+    import types
+    tuner.apply(img, types.SimpleNamespace(**globals()), labels)                         # v2.25: own code + its DSP program
 
     for w_, (old_, new_) in mfxdsp.DSP0_RET.items():            # v2.01: FX slot 2 / 3 returns (see mfxdsp)
         o = 0x51FE2 + 3 * w_; E_ = mfxdsp.esp

@@ -148,12 +148,14 @@ def screens(path):
     card, syst, last = [t for t, _ in bm.TILES].index('card'), [t for t, _ in bm.TILES].index('sys'), len(bm.TILES) - 1           # v2.24: the CARD tile
     e.wb(bm.PAGE, bm.P_HOME); sim.call('menu', 0); sim.run(5); e.wb(bm.CUR, 0)
     sim.key(bm.K_UP); sim.run(3); chk(e.rb(bm.CUR) == 0, 'home: UP (and the dial) stop at the first tile')
-    sim.key(bm.K_LEFT); sim.run(3); chk(e.rb(bm.CUR) == card == last, 'home: LEFT from MPC = CARD'); print('\n'.join(pic()))
+    sim.key(bm.K_LEFT); sim.run(3); chk(e.rb(bm.CUR) == last and bm.TILES[last][0] == 'tuner', 'home: LEFT from MPC = the last tile, TUNER'); print('\n'.join(pic()))
     sim.key(bm.K_DOWN); sim.run(3); chk(e.rb(bm.CUR) == last, 'home: DOWN stops at the last tile')
+    sim.key(bm.K_LEFT); sim.run(3); chk(e.rb(bm.CUR) == card, 'home: LEFT again = CARD')
     sim.key(bm.K_ENTER); sim.run(5); chk((e.rb(bm.PAGE), bm.LAB_TABS[e.rb(bm.LTAB)][0], e.rb(bm.LCURX), e.rb(bm.SWGO)) == (bm.P_LAB, 'CARD', 0, 0), 'home: CARD opens LAB > CARD, nothing started')
     for i in range(2): sim.key(bm.K_EXIT); sim.run(3)                # the first EXIT = LAB's list of pages
     chk((e.rb(bm.PAGE), e.rb(bm.CUR)) == (bm.P_HOME, card), 'EXIT, EXIT: back on the CARD tile')
-    sim.key(bm.K_RIGHT); sim.run(3); chk(e.rb(bm.CUR) == 0, 'home: RIGHT from CARD = MPC')
+    for i in range(last - card + 1): sim.key(bm.K_RIGHT); sim.run(3)
+    chk(e.rb(bm.CUR) == 0, 'home: RIGHT from the last tile = MPC')
     for i in range(syst): sim.key(bm.K_RIGHT); sim.run(2)
     old = e.stubs.get(bm.GOTO_SCREEN); went = []; e.stubs[bm.GOTO_SCREEN] = lambda e: went.append(e.g16(0)); sim.key(bm.K_ENTER); sim.run(2)
     chk(e.rb(bm.CUR) == syst and went == [bm.SCR_SYSTEM], 'home: SYS is still the stock system menu %s' % went)
