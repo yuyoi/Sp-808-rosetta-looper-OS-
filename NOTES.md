@@ -1693,3 +1693,11 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **LAB > CARD CHECK:** CHECKED (hex) = blocks compared, AGAIN = written again, DIFFERENT = of those, the card had said yes but had something else, GAVE UP, STOPPED AT = the sector where the last one stopped, CODE = its error (0002 = the card stopped asking, else the card's status / error). RAM 0x4010E4-0x4010FB.
 - Tests: `tools/test_cf_wguard.py` (a card that stops at 1 / 20 / 63 sectors, twice in a row, always; one that says yes and keeps the old content; can't be read back; buffer already in use again; a read, a write or the file code before anybody looked; a Zip).
 - Open: EX has neither guard; the click where each layer starts; the stutter while a take is saved.
+
+## v2.35: a new layer had the older loops in it (2026-12-30, emulator only)
+- **Tester, real SP-808, v2.33:** mute layers 1 and 2, and layer 3 still plays what is on 1 and 2; the later layers sound like a delay runs over them.
+- **Why:** the recorder takes the REC bus (DSP0 i[0D]/i[10]). `0x13659A` (sampling on, bit 3 of 0x4277D0) puts the input there, and `0x14E706` also sets bit 5 in the flags of pad channels (0x43B654, kinds 8 and 9); `0x135ED8` -> `0x120A3E` then switches every pad **that starts** while sampling to the REC bus. That is Roland's resampling.
+  Our loops are pads and start again every round, so they went into every new layer from their next start on.
+- **Fix:** 0x14E7E0 (the test of bit 3) calls `lp_bus`: in a looper take (LOOPTAKE) the pads stay on the MIX bus, so you still hear them. Pad sampling and the MPC pages are as before. `0x136534` (sampling off) sets everything back as in stock.
+- **Not covered:** an effect in SEND/RETURN whose return goes to the REC bus can still bring the effect sound of the loops into a take. A microphone hears the speakers, of course.
+- Test: `tools/test_loop_bus.py` (Roland's own code: looper take, normal pad take, after a take).
