@@ -46,6 +46,12 @@ FORMAT makes partitions of 1 GB instead of 512 MB (four at most, so 4 GB of a ca
 FORMAT dropped bits 8-9 of the cylinder in the table (a 483 MB card: end cylinder 214 instead of 982; a 100 MB Zip never gets
 past 255). They belong in the top two bits of the sector byte; past 1023 the field stays at 1023, as on a PC.
 
+Sixth problem, a card that is slow to take a write (v2.31): after the write command the boot ROM looks 65535 times (a few tenths of a second)
+whether the card wants the data, then gives up with error 0002. The recorder (1.05: 0x1216A0, 0x121964) never looks at the error and links
+the block into the take: half a second of the take is then whatever was on the card before, which can be very loud noise. SD cards may be
+busy that long. WRITE is a jump in RAM too: on an ATA drive it goes to PWRITE, which waits many times as long, asks again (three times in all) when the card reports an error,
+then goes on in the ROM's own code. WLOG counts what Roland's limit would have lost (LAB > CARD WRITES).
+
 usage: python -I tools/cf_patch.py in_raw.bin out_raw.bin       (Rosetta Patcher uses stock() / patch_prg())
 """
 import os, re, struct, sys
@@ -76,6 +82,11 @@ PSEL, PNOW, PCNT = 0x40106A, 0x40106E, 0x40106F           # word B1 + 0-3 = the 
 TSTAT, TREAD = 0x401066, 0x401068                        # log: status + error after that write, bytes 0 + 510 of sector 0 after it
 SPT, HEADS, DIVU, PART_MAX = 0x401008, 0x401006, 0xC4E0, 0x1FFF7A       # geometry; ROM er0 / er1 -> er0, rest er1; FORMAT's largest
 PREAD, ROM_READ = 0x1BE600, 0x16E8                       # our own READ; READ is a `jmp ROM_READ` in RAM that can be turned
+PWRITE, ROM_WRITE, WRITE = 0x1BE400, 0x1940, 0x4003AC    # our own start of a write; the rest is the ROM's, from WR_GO on
+WR_GO, WR_CHECK, WR_OUT = 0x1B4C, 0x5C000370, 0x1B64     # there: the first sector goes out (bsr 0x1EC0); its way out (pops er4-er6, r3)
+WLOG = 0x401070                                          # word: the longest wait, in 256 looks; bytes +2: writes beyond Roland's limit, +3: given
+                                                         # up (block not written), +4: an error was left when the next write came
+WR_LOOKS, WR_ROM, WR_TRIES = 0x200000, 0x15000, 3        # looks per try; about what the ROM's 65535 (slower) looks are
 IDE, DEVCTL, LBA_MODE, IDBUF = 0x600000, 0x60001C, 0x401002, 0x5C0000                    # IDBUF: where the ROM leaves IDENTIFY
 ROWS, NOW, IDW, BY = 0x401032, 0x401040, 0x401042, 0x401046        # log, part 2: bytes 0 + 510 per round, ID words 0 + 255, reader
 MOUNT = re.compile(re.escape(bytes.fromhex('5e400380')) + b'(?:.{12})?' + re.escape(bytes.fromhex('6b200040101e460c')) +
@@ -202,6 +213,51 @@ def pread_stub():
     a.add_l_imm(0xFFFFFFFF, 1); a.bne('r')
     a.mov_b_imm(0, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.rts()        # 0 - 1: C = 1
     a.label('rdy'); a.mov_b_imm(1, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.rts()
+    return a.assemble()
+
+
+def pwrite_stub():
+    """WRITE with a longer wait. Same arguments as the ROM's (er0 = sector, r1l = count, buffer pointer on the stack); returns when
+    the first sector is on its way, the rest runs in the ROM's interrupts."""
+    a = Asm(PWRITE)
+    a.push_l(2); a.mov_b_from_abs(DRIVE_TYPE, 'r2l'); a.bne('rom')
+    a.mov_b_from_abs(PRESENT, 'r2l'); a.beq('rom')
+    a.mov_b_from_abs(LBA_MODE, 'r2l'); a.beq('rom')
+    a.mov_b_rr('r1l', 'r2l'); a.extu_w(2); a.extu_l(2); a.add_l_rr(0, 2)
+    a.push_l(3); a.mov_l_from_abs(CAPACITY, 3); a.cmp_l_rr(2, 3); a.pop_l(3); a.bcc('go')
+    a.label('rom'); a.pop_l(2); a.jmp(ROM_WRITE)                 # also past the end: the ROM sets 800E
+    a.label('go'); a.pop_l(2)
+    a.raw(bytes.fromhex('6df301206df4'))                         # push r3, er4-er6: the ROM's frame, its code takes over
+    a.mov_l_rr(0, 6); a.mov_b_rr('r1l', 'r5l'); a.mov_b_imm(WR_TRIES, 'r5h')
+    a.mov_w_from_abs(ERROR, 0); a.beq('try'); a.mov_l_imm(WLOG + 4, 0); a.bsr16('count')
+    a.label('try')
+    a.mov_l_ld_disp(18, 7, 0); a.mov_l_to_abs(0, 0x40100E); a.mov_b_to_abs('r5l', 0x401003)
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, STATUS); a.mov_w_to_abs(0, ERROR)
+    a.mov_w_imm(0xE000, 0); a.mov_w_to_abs(0, IDE + 12)
+    a.bsr16('wait'); a.bne16('dead')                             # free? (a card that says nothing gets one long wait, not three)
+    a.mov_b_rr('r5l', 'r0h'); a.mov_b_imm(0, 'r0l'); a.mov_w_to_abs(0, IDE + 4)
+    a.mov_l_rr(6, 4)
+    for r in (6, 8, 10): a.mov_b_rr('r4l', 'r0h'); a.mov_w_to_abs(0, IDE + r); a.shr32(4, 8)
+    a.mov_b_rr('r4l', 'r0h'); a.and_b_imm(0x0F, 'r0h'); a.or_b_imm(0xE0, 'r0h'); a.mov_w_to_abs(0, IDE + 12)
+    a.mov_b_imm(0x30, 'r0h'); a.mov_b_to_abs('r0h', BUSY); a.mov_w_to_abs(0, IDE + 14)
+    a.mov_b_imm(0, 'r4h'); a.bsr16('settle'); a.sub_l(1, 1)       # er1 = looks it takes; r4h = 1: it wants the data
+    a.label('q'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('q1')
+    a.btst_imm(0, 'r0l'); a.bne('q2'); a.btst_imm(3, 'r0l'); a.beq('q1'); a.mov_b_imm(1, 'r4h'); a.bra('q2')
+    a.label('q1'); a.adds1(1); a.cmp_l_imm(WR_LOOKS, 1); a.bne('q')
+    a.label('q2'); a.push_l(1); a.shr32(1, 8); a.mov_w_from_abs(WLOG, 0); a.cmp_w_rr(0, 1); a.bls('short'); a.mov_w_to_abs(1, WLOG)
+    a.label('short'); a.pop_l(1)
+    a.cmp_l_imm(WR_ROM, 1); a.bcs('soon'); a.mov_l_imm(WLOG + 2, 0); a.bsr16('count')
+    a.label('soon')
+    a.mov_b_rr('r4h', 'r4h'); a.beq('no'); a.mov_l_imm(DEVCTL, 4); a.jmp(WR_GO)
+    a.label('no'); a.cmp_l_imm(WR_LOOKS, 1); a.beq('dead'); a.dec_b('r5h'); a.bne16('try')
+    a.label('dead'); a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', BUSY)
+    a.mov_l_imm(WLOG + 3, 0); a.bsr16('count'); a.mov_w_imm(2, 0); a.mov_w_to_abs(0, ERROR); a.jmp(WR_OUT)
+    a.label('settle'); a.mov_b_imm(16, 'r1l'); a.label('s'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.dec_b('r1l'); a.bne('s'); a.rts()     # 400 ns
+    a.label('wait'); a.bsr16('settle'); a.sub_l(1, 1)            # until BSY = 0, not forever
+    a.label('w'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.btst_imm(7, 'r0l'); a.beq('wx')
+    a.adds1(1); a.cmp_l_imm(WR_LOOKS, 1); a.bne('w'); a.mov_b_imm(1, 'r0l'); a.rts()
+    a.label('wx'); a.mov_b_imm(0, 'r0l'); a.rts()
+    a.label('count'); a.mov_b_ld(0, 'r1l'); a.inc_b('r1l'); a.beq('cx'); a.mov_b_st('r1l', 0); a.label('cx'); a.rts()
     return a.assemble()
 
 
@@ -391,8 +447,13 @@ def mount_stub(mount, entries, init):
     a.mov_w_from_abs(LOG_ID, 0); a.cmp_w_imm(LOG_MAGIC, 0); a.beq('go')
     a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, LOG + 4 * i)
+    a.mov_l_to_abs(0, WLOG); a.mov_b_to_abs('r0l', WLOG + 4)
     a.mov_w_imm(LOG_MAGIC, 0); a.mov_w_to_abs(0, LOG_ID); a.bsr16('clear')
     a.label('go')
+    a.mov_l_from_abs(WRITE, 0); a.cmp_l_imm(0x5A000000 | ROM_WRITE, 0); a.bne('wrok')      # only on the boot ROM we know
+    a.mov_l_from_abs(WR_GO, 0); a.cmp_l_imm(WR_CHECK, 0); a.bne('wrok')
+    a.mov_l_imm(0x5A000000 | PWRITE, 0); a.mov_l_to_abs(0, WRITE)
+    a.label('wrok')
     a.mov_w_from_abs(IDBUF, 0); a.mov_w_to_abs(0, IDW)           # first + last word of the drive's IDENTIFY block
     a.mov_w_from_abs(IDBUF + 510, 0); a.mov_w_to_abs(0, IDW + 2)
     a.push_l(2); a.mov_w_imm(ROUNDS, 2)                          # r2l = rounds left, r2h = partitions the table lists
@@ -540,7 +601,7 @@ def patch(img):
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
     for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400), (RETAB, retab_stub(labels['z%X' % INIT]), 0x480),
-                        (CYL, cyl_stub()[0], 0x80)):
+                        (CYL, cyl_stub()[0], 0x80), (PWRITE, pwrite_stub(), 0x200)):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))

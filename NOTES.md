@@ -1643,3 +1643,19 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   (a hand-played pad began 0.5 s in, stereo, or 1 s, mono, at most). `lp_away`, from the dispatcher's "next key" (`rk_getkey`), does it on every screen; another bank's pads are left alone.
 - Tests: `tools/test_tuner.py` models the meters (either way dead, channels shuffled, both dead) and runs both DSP halves with Roland's mixer program for one string; it also wants Roland's program back word for word after EXIT. `tools/test_loop_join.py` group 5.
 - To check on hardware: the tuner; whether the headphones or outputs make any sound when the page opens or closes.
+
+## v2.31: a slow card leaves holes in a take (2026-12-30, emulator only)
+- **Report (tester, v2.28 / v2.29, SD card on an adapter):** with loops playing, the third loop comes back with very loud scrambled sound about 2 s in, also when its pad plays alone, so it is in the recording. While a take is saved the playing loops stutter (half a second repeats once or twice).
+  Four stereo samples made elsewhere play fine together.
+- **Found:** boot ROM write 0x1940, ATA part: after command 0x30 it looks at most 65535 times (loop 0x1B0A-0x1B4A, estimated a few tenths of a second, not measured) for DRQ. Then ERROR 0x40101E = 2, BUSY 0x401000 = 0, back. 0x104856 returns 1 whatever happened,
+  and the recorder (0x1216A0 every block, 0x121964 the last ones) links the block with 0x109E72. The block keeps the card's old content: half a second (stereo) of old files read as sound. The Zip (ATAPI) has its own path, 0x2AE6.
+- **Same picture in the looper model** (`realrec.py`, one write of the third take stalled 0.6 s, limit 0.2 s): block 3, about 1.5 s into loop 3, is old card content, no message, loops 1 and 2 fine. With the long wait: all blocks right, no voice late, no input lost.
+- **Proven:** the boot ROM's own code against a card that stays busy for 200000 looks: error 2, old content (`tools/test_cf_write.py`, case 0). **Not proven:** that this is what the tester hears. The counters below will tell.
+- **Fix (card patch, 1.05 / EX / Rosetta):** `PWRITE` 0x1BE400 (room 512): the ROM's start of a write with 0x200000 looks; an error is asked again (three tries), a card that says nothing gets one wait. Then `jmp 0x1B4C`, the ROM's own code from the first sector on (same stack frame). The mount stub turns the jump at 0x4003AC to it, only if that jump
+  is `5A001940` and the ROM has `5C000370` at 0x1B4C (= the boot ROM we have a dump of). A Zip, no drive, no LBA: Roland's write.
+- **LAB > CARD WRITES** (`WLOG` 0x401070, zero at power-on): SLOW = waits beyond Roland's limit (each one would have been a hole), LOST = given up even so, BROKEN OFF = an error was still there when the next write came, LONGEST = longest wait in 256 looks, hex (Roland's limit is about 0150).
+- An error in the middle of a write (after the first sector) still ends it; it only shows up in BROKEN OFF.
+- **Where the sound sits in RAM:** 0x440000-0x5FFFFF = 56 blocks of 32 KB, what each one holds is in the word table 0x403320. Voice n plays from the ring 0x440000 + n * 0x20000 (4 blocks). **The recorder uses the ring of the voice it takes over** (the highest free one, normally 3: 0x4A0000);
+  pads are cued at 0x4C0000 + pad * 0x10000. Roland's file code uses 0x480000-0x4BFFFF only for a second drive (r0l >= 1), for the main one RAM below 0x440000 and 0x5D0000 / 0x5E0000, so it does not hit a playing voice.
+- `work/exp/realrec.py` (not in the repo) runs Roland's recorder for real in the looper model: 3-4 loops, mono and stereo, slower card, 0.6 s of file work after each take: every block right, none late. So the looper itself is not the cause in the model.
+- Open: the stutter while a take is saved (the file work does not serve the voices), and clicks when a fourth loop is started by its pad.
