@@ -29,7 +29,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] Hold a pad = effect on, let go = off
 - [ ] An effect printed into one loop while it records
 - [ ] Stock effects always come back after KEYS
-- [e] Guitar tuner page (v2.25): string letter over a centre mark, left = flat, right = sharp, outputs muted while it is open (tester's request; later maybe as an effect in Roland's EX OS, if there is room)
+- [e] Guitar tuner page (v2.25; on hardware it said NO DSP READBACK, v2.29 looks for the number in all 8 host bytes, not on hardware yet): string letter over a centre mark, left = flat, right = sharp, outputs muted while it is open (tester's request; later maybe as an effect in Roland's EX OS, if there is room)
 
 ## 3. Sampling
 - [x] MPC page: record to a pad, 4 record modes

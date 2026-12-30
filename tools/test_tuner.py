@@ -22,15 +22,19 @@ def string(f, seed, fs=FS, amp=0.25, lp=True):
 
 
 class Sim(test_v10.KeysSim):
-    """the readback bytes follow what the DSP's program would send; lines = which hostreg bit (8-23) each of the 16 readback bits carries"""
-    def __init__(self, image, labels, chip=False, lines=None, fs=FS):
+    """the 8 host bytes 0xC00000-7 follow what the DSP's program would send. layout: 'low' = the number's bytes, low one first, at 0xC00000 (what the open emulator of a sister
+    chip does; the 4 bytes behind are flags that say nothing), 'high' = the same at 0xC00004, a number = its bits on lines shuffled with that seed, 'dead' = flags only.
+    Bit 7 of 0xC00003 stays 0: Roland's own writes wait for it."""
+    def __init__(self, image, labels, chip=False, layout='low', fs=FS):
         super().__init__(image, labels); self.chip, self.fs = chip, fs; self.sig = lambda n: 0.0; self.n = 0; self.last = 0; self.tun = False
-        self.lines = lines or list(range(23, 7, -1)); self.dead = False; self.frac = 0
+        self.layout, self.frac = layout, 0; pos = [i for i in range(64) if i != 31]
+        if isinstance(layout, int): random.Random(layout).shuffle(pos)
+        self.lines = pos[:23]                                            # shuffled: where bit 0..22 sits (byte * 8 + 7 - bit)
         e = self.e; e.stubs[labels['mx2_engine']] = lambda e: self.log.append((0, 'engine')); self.base = 0
         e.stubs[bm.FX_LOAD_PATCH] = lambda e: (self.log.append((0, 'stock fx')), e.ww(bm.FX_CUR, e.rw(bm.FX_PATCH_BUF)))
         rb = e.rb
         def rbh(a):
-            if a & 0xFFFFFC == 0xC00004: self.catch(); return self.back(a & 3)
+            if a & 0xFFFFF8 == 0xC00000: self.catch(); return self.back(a & 7)
             return rb(a)
         e.rb = rbh; self.ref = rb
     def catch(self):
@@ -45,15 +49,18 @@ class Sim(test_v10.KeysSim):
     def c(self, n):
         v = self.prog[T.PARAMS[n][1]] & 0xFF; return v - 256 if v > 127 else v
     def hostreg(self):
-        if self.dead: return 0
         if self.chip: return self.core.hostreg & 0xFFFFFF
         idx = self.c('ia') * 2048 + self.c('ib') * 32 + self.c('ic') // 2; age = self.n + 777
         at = self.n - ((age - idx) & 0xFFFF); s = max(-0x800000, min(0x7FFFFF, int(self.sig(at) * 0x7FFFFF))) if at >= 0 and self.c('cs') else 0
-        v = (s * self.c('cs') >> 3) + 0x10000 * self.c('co') + (((age & 0xFFFF) << 8 if age & 0x8000 == 0 else ((age & 0xFFFF) << 8) - 0x1000000) if self.c('ca') else 0)
+        v = (s * self.c('cs') >> 3) + 0x10000 * self.c('co') + (((age & 0xFFFF) << 8 if age & 0x8000 == 0 else ((age & 0xFFFF) << 8) - 0x1000000) * self.c('ca') >> 6)
         v += (0x10000 * self.c('p2') >> 7) + (0x400 * self.c('p1') >> 7) + (0x10 * self.c('p0') >> 7)
-        return max(-0x800000, min(0x7FFFFF, v)) & 0xFFFFFF
+        return max(0, min(0x7FFFFF, v))
     def back(self, k):
-        v = self.hostreg(); return 0x70 | sum((v >> self.lines[4 * k + j] & 1) << (3 - j) for j in range(4))
+        v = self.hostreg(); flags = 0x7F if k & 3 == 1 else 0x72 if k & 3 == 2 else 0x70
+        if self.layout == 'dead': return flags & 0x7F if k > 3 else 0
+        if self.layout in ('low', 'high'):
+            at = 0 if self.layout == 'low' else 4; return (v >> 8 * (k - at)) & 0xFF if at <= k < at + 4 else flags if k > 3 else 0
+        return sum((v >> b & 1) << (7 - (p & 7)) for b, p in enumerate(self.lines) if p >> 3 == k)
     def open(self):
         e = self.e; e.ww(bm.VARI_PM, 1000); e.wb(bm.SONG_44K, 1); e.ww(bm.FX_PATCH_BUF, 7); e.ww(bm.FX_CUR, 7)
         for a_, v_ in T.INIT: e.wb(a_, v_)
@@ -89,8 +96,8 @@ def job(a):
             chk(120 <= e.rw(T.TWAIT) * 2 / STEPS * 45 <= 260, 'chip: wait = %d turns = %.1f samples' % (e.rw(T.TWAIT), e.rw(T.TWAIT) * 2 / STEPS))
             s.until(lambda: e.rb(T.THAVE), 1500); g = s.note(); chk(near(g, f), 'chip: %.2f Hz -> %s' % (f, g))
         elif kind == 'lines':
-            order = list(range(8, 24)); random.Random(arg).shuffle(order); s = Sim(image, L, lines=order); s.sig = string(110, 1); s.open(); s.until(lambda: s.e.rb(T.THAVE), 1500)
-            chk(near(s.note(), 110), 'readback bits in another order (%d): A2 -> %s' % (arg, s.note()))
+            s = Sim(image, L, layout=arg); s.sig = string(110, 1); s.open(); s.until(lambda: s.e.rb(T.THAVE), 1500)
+            chk(near(s.note(), 110), 'number at another place (%s): A2 -> %s' % (arg, s.note()))
         elif kind == 'rate':
             fs, vari = arg; pe = round(T.VBASE[fs] * 1000 / vari); real = fs * T.VBASE[fs] / pe if vari != 1000 else fs
             s = Sim(image, L, fs=real); e = s.e; s.sig = string(196, 3, fs=real); s.open(); e.wb(bm.SONG_44K, int(fs == 44100)); e.ww(bm.VARI_PM, vari); e.ww(0x403310, pe)
@@ -137,7 +144,7 @@ def job(a):
             chk(not [x for x in s.log if x[1] in ('mfx load', 'ctrl', 'mfx route')] and e.rb(T.TACT), 'MFX on: it waits while the tuner is open'); s.key(bm.K_EXIT); s.run(2); w = [x[1] for x in s.log]
             chk('engine' in w and 'mfx route' in w and 'stock fx' not in w and e.rb(bm.KGATE) == 2, 'EXIT: MFX is loaded and routed again %s' % sorted(set(w))); chk(not e.odd, 'no odd accesses')
         elif kind == 'dead':
-            s = Sim(image, L); s.dead = True; s.open(); s.run(50); chk(s.e.rb(T.TERR) == 1, 'no readback: the page says so (error %d)' % s.e.rb(T.TERR)); out.append((True, s.pic())); s.key(bm.K_EXIT); s.run(3); chk(s.e.rb(T.TACT) == 0, 'EXIT works then too')
+            s = Sim(image, L, layout='dead'); s.open(); s.run(50); chk(s.e.rb(T.TERR) == 1, 'no readback: the page says so (error %d)' % s.e.rb(T.TERR)); out.append((True, s.pic())); s.key(bm.K_EXIT); s.run(3); chk(s.e.rb(T.TACT) == 0, 'EXIT works then too')
     except Exception as x:
         import traceback; out.append((False, '%s %s: %r %s' % (kind, arg, x, traceback.format_exc()[-700:])))
     return out
@@ -147,7 +154,7 @@ def main(path, *only):
     import subprocess
     if __name__ != '__main__': sys.exit(subprocess.run([sys.executable, '-I', os.path.abspath(__file__), path, *only]).returncode)
     r = random.Random(4); notes = [(m, r.randint(-45, 45)) for m in (23, 28, 33, 35, 38, 40, 43, 45, 47, 50, 52, 54, 55, 57, 59, 62, 64, 69, 76, 81)]
-    jobs = [('notes', notes[i::10]) for i in range(10)] + [('page', 0), ('mute', 0), ('others', 0), ('dead', 0), ('lines', 1), ('lines', 2), ('rate', (32000, 1000)), ('rate', (44100, 700)), ('rate', (32000, 850)), ('chip', 82.41)]
+    jobs = [('notes', notes[i::10]) for i in range(10)] + [('page', 0), ('mute', 0), ('others', 0), ('dead', 0), ('lines', 1), ('lines', 2), ('lines', 'high'), ('rate', (32000, 1000)), ('rate', (44100, 700)), ('rate', (32000, 850)), ('chip', 82.41)]
     jobs = [(path, *j) for j in jobs if not only or j[0] in only]; bad = 0
     with cf.ProcessPoolExecutor(8) as ex:
         for res in ex.map(job, jobs):

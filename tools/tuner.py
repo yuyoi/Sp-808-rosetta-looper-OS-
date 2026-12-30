@@ -9,8 +9,9 @@ One measurement, spread over main-loop passes of a few ms each so that loops and
   PICK  the first peak that reaches 13/16 of the best one   FINE the peak's top by a parabola, then the same at 2, 4, 8.. periods, as far as fits
   DONE  1/4 cents above MIDI note 0, a new note counts when it is seen twice
 
-The DSP hands numbers over in 4 readback bytes, of which Roland's code uses the low 4 bits each. Which bit is which is documented nowhere, so
-tn_on sends every bit once and notes where it arrives (TLOG has what came back); if that is not one line per bit, the page says so (TERR).
+The DSP hands a number over in host bytes. Where is documented nowhere: v2.25 took the low 4 bits of 0xC00004-7, the bytes Roland's own effect 5 polls,
+and a real unit said NO DSP READBACK (2026-12-30). Those are more likely status flags. Now tn_on sends every bit once, keeps all 8 bytes of 0xC00000-7 for each
+(TPRB) and picks a line that is 1 for that bit only (TMAP). A bit without one: TERR = 1 and the page shows the raw bytes.
 """
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,13 +21,17 @@ from h8asm import Asm
 BASE, ROOM, DSP_AT = 0x1BA800, 0x1800, 0x1BC000
 IDLE, OFF, DRAW, KEY = (BASE + 4 * i for i in range(4))              # the jumps
 STRIDE, N, MAXL, M = 8, 512, 192, 320
+PSHOW = [0] + [23 - b for b in (22, 19, 16, 15, 11, 8, 7)]             # the rows of the error page
 QUIET, GAINS = 262, (4, 8, 16, 32, 64, 127)
 A4_LO, A4_HI = 430, 450
 PROG, PARAMS = tundsp.build()
 
 # ---- RAM (looper lane's block, behind its variables) ----
 TR = 0x43D100
-TBUF, TNS, TNT, TLOG = TR, TR + 0x400, TR + 0x590, TR + 0x610          # samples, n(lag), readback tables 4 x 16, probe log 24 words
+TBUF, TNS, TMAP, TRB = TR, TR + 0x400, TR + 0x590, TR + 0x5D0          # samples, n(lag), readback: 16 x (address, mask), the 8 bytes just read
+TPRB, NPRB = TBUF, 24                                                  # the probe's bytes, 8 each: all bits off, then bit 22 .. 0 (the samples take their place)
+TONCE, TTWICE = TPRB + 8 * NPRB, TPRB + 8 * NPRB + 8
+RB = 0xC00000
 _v = TR + 0x640
 (TACT, TST, TERR, TGAIN, TK, TTRY, THAVE, TNOTE, TOCT, TA4, TROUTE, TNEWK) = (_v + i for i in range(12))   # bytes; TA4 = A4 - 430
 (TI, TSTART, TWAIT, TLHI, TL, TTAU, THW, TNA, TNB, TNC, TSV, TCV, TCENT, TPK, TV, TSEEN) = (_v + 12 + 2 * i for i in range(16))   # words
@@ -153,31 +158,35 @@ def code(G, main):
     a.mov_b_from_abs(G.FX_ROUTE_CODE, 'r0l'); a.mov_b_to_abs('r0l', TROUTE); mixer(0, 0x0A); setb(G.FX_ROUTE_CODE, 0x0A)
     mute(0)
     a.mov_w_imm(4000, 0); a.mov_w_to_abs(0, TWAIT)                       # a safe wait until the real one is measured
-    # ---- probe: hostreg = one bit at a time, 23 down to 0; the upper 16 must each come back on a line of their own ----
-    a.mov_l_imm(TNT, 1); a.mov_w_imm(64 + 24, 2); a.mov_w_imm(0, 0)
-    a.label('tn_p0'); a.mov_w_st(0, 1); a.adds1(1); a.adds1(1); a.dec_w1(2); a.bne('tn_p0')
+    # ---- probe: hostreg = one bit at a time, 22 down to 0, and what all 8 bytes say each time ----
     for n in ('cs', 'co', 'ca', 'p2', 'p1', 'p0'): coef(n, 0)
-    a.bsr16('tn_wait'); a.bsr16('tn_raw'); a.mov_w_rr(0, 0); a.bne16('tn_bad')           # all bits off = nothing there
-    a.mov_l_imm('tn_ptab', 4); a.mov_l_imm(TLOG, 5); a.mov_w_imm(0x8000, 6); a.mov_w_rr(0, 14)     # r6 = the bit's worth, e6 = lines taken
+    a.mov_l_imm('tn_ptab', 4); a.mov_l_imm(TPRB, 5); a.mov_b_imm(NPRB, 'r6l')
     a.label('tn_pl')
     for n in ('co', 'p2', 'p1', 'p0'): a.mov_b_ldinc(4, 'r0h'); coef_r0h(n)
-    a.bsr16('tn_wait'); a.bsr16('tn_raw'); a.mov_w_st(0, 5); a.adds1(5); a.adds1(5)
-    a.mov_w_rr(6, 6); a.beq('tn_pn')                                     # bits 7..0: only for the log
-    a.mov_w_rr(0, 0); a.beq16('tn_bad'); a.mov_w_rr(0, 1); a.add_w_imm(0xFFFF, 1); a.and_w_rr(0, 1); a.bne16('tn_bad')      # exactly one line,
-    a.mov_w_rr(14, 1); a.and_w_rr(0, 1); a.bne16('tn_bad'); a.or_w_rr(0, 14)             # and a new one
-    a.mov_l_imm(TNT, 1); a.mov_l_imm('tn_masks', 2); a.mov_b_imm(64, 'r3l')
-    a.label('tn_pt'); ldinc_w(2, 8); a.and_w_rr(0, 8); a.beq('tn_pz')
-    a.mov_w_ld(1, 8); a.add_w_rr(6, 8); a.mov_w_st(8, 1)
-    a.label('tn_pz'); a.adds1(1); a.adds1(1); a.dec_b('r3l'); a.bne('tn_pt')
-    a.shlr_w(6)
-    a.label('tn_pn'); a.cmp_l_imm(TLOG + 48, 5); a.bcs16('tn_pl')
-    for n in ('co', 'p2', 'p1', 'p0'): coef(n, 0)
+    a.bsr16('tn_wait'); a.mov_l_imm(RB, 1); a.mov_b_imm(8, 'r0h')
+    a.label('tn_rb1'); a.mov_b_ldinc(1, 'r0l'); a.mov_b_st('r0l', 5); a.adds1(5); a.dec_b('r0h'); a.bne('tn_rb1')
+    a.dec_b('r6l'); a.bne16('tn_pl')
+    # ---- lines that are 1 in exactly one of them (all bits off counts double: such a line is no good) ----
+    a.mov_b_imm(0, 'r6l')                                                # r6l = byte
+    a.label('tn_u1'); a.mov_l_imm(TPRB, 1); a.extu_w(6); a.extu_l(6); a.add_l_rr(6, 1); a.mov_b_ld(1, 'r0l'); a.mov_b_rr('r0l', 'r0h'); a.mov_b_imm(NPRB - 1, 'r2l')    # r0l = seen, r0h = seen twice
+    a.label('tn_u2'); a.add_l_imm(8, 1); a.mov_b_ld(1, 'r2h'); a.mov_b_rr('r2h', 'r3l'); a.and_b_rr('r0l', 'r3l'); a.or_b_rr('r3l', 'r0h'); a.or_b_rr('r2h', 'r0l')
+    a.dec_b('r2l'); a.bne('tn_u2')
+    a.not_b('r0h'); a.and_b_rr('r0h', 'r0l'); a.mov_l_imm(TONCE, 1); a.add_l_rr(6, 1); a.mov_b_st('r0l', 1)
+    a.inc_b('r6l'); a.cmp_b_imm(8, 'r6l'); a.bcs('tn_u1')
+    # ---- a line for each of the bits 22..7 ----
+    a.mov_l_imm(TPRB + 8, 4); a.mov_l_imm(TMAP, 5); a.mov_b_imm(16, 'r6l')
+    a.label('tn_m1'); a.mov_l_rr(4, 1); a.mov_l_imm(TONCE, 2); a.mov_b_imm(8, 'r6h')
+    a.label('tn_m2'); a.mov_b_ldinc(1, 'r0l'); a.mov_b_ldinc(2, 'r0h'); a.and_b_rr('r0h', 'r0l'); a.bne('tn_m3'); a.dec_b('r6h'); a.bne('tn_m2'); a.bra16('tn_bad')
+    a.label('tn_m3'); a.mov_b_rr('r0l', 'r0h'); a.dec_b('r0h'); a.not_b('r0h'); a.and_b_rr('r0h', 'r0l')                   # its lowest line: x & -x
+    a.mov_w_imm((TRB + 8) & 0xFFFF, 1); a.mov_b_rr('r6h', 'r2l'); a.extu_w(2); a.sub_w_rr(2, 1); a.mov_w_st(1, 5); a.adds1(5); a.adds1(5)
+    a.extu_w(0); a.mov_w_st(0, 5); a.adds1(5); a.adds1(5)
+    a.add_l_imm(8, 4); a.dec_b('r6l'); a.bne('tn_m1')
     # ---- how long is a sample: count them over a known number of turns of the wait loop ----
     a.bsr16('tn_clk'); a.mov_w_rr(0, 5)
     a.mov_w_imm(0x2000, 1); a.label('tn_c1'); a.dec_w1(1); a.bne('tn_c1')
-    a.bsr16('tn_get'); a.mov_w_rr(0, 1); a.sub_w_rr(5, 1)                # r1 = samples
+    a.bsr16('tn_age'); a.mov_w_rr(0, 1); a.sub_w_rr(5, 1)                # r1 = samples
     a.mov_l_imm(3 * 0x2000, 0); a.cmp_w_imm(4, 1); a.bcs16('tn_bad2'); a.divxu_w(1, 0); a.add_w_imm(2, 0); a.mov_w_to_abs(0, TWAIT)   # 3 samples and a bit
-    a.bsr16('tn_get'); a.mov_w_to_abs(0, TSTART); state(S_FILL); a.rts()
+    a.bsr16('tn_age'); a.mov_w_to_abs(0, TSTART); state(S_FILL); a.rts()
     a.label('tn_bad'); setb(TERR, 1); a.rts()
     a.label('tn_bad2'); setb(TERR, 2); a.rts()
 
@@ -208,31 +217,26 @@ def code(G, main):
     a.label('tn_w1'); a.btst_abs(7, 0xC00003); a.beq('tn_w2'); a.dec_w1(0); a.bne('tn_w1')
     a.label('tn_w2'); a.mov_w_from_abs(TWAIT, 1)
     a.label('tn_w3'); a.dec_w1(1); a.bne('tn_w3'); a.rts()
-    a.label('tn_raw')                                                    # r0 = the 4 readback nibbles; uses r1l
-    for reg, k in (('r0h', 0), ('r0l', 2)):
-        a.mov_b_from_abs(G.DSP_READBACK + k, reg); [a.shll_b(reg) for _ in range(4)]
-        a.mov_b_from_abs(G.DSP_READBACK + k + 1, 'r1l'); a.and_b_imm(0x0F, 'r1l'); a.or_b_rr('r1l', reg)
-    a.rts()
-    a.label('tn_get')                                                    # r0 = the DSP's number, top 16 bits; uses er0-er3
-    a.bsr16('tn_raw'); a.mov_b_imm(6, 'r1h')
-    a.label('tn_g1'); a.mov_w_rr(0, 2); a.bsr16('tn_raw'); a.cmp_w_rr(0, 2); a.beq('tn_g2'); a.dec_b('r1h'); a.bne('tn_g1')      # the same twice
-    a.label('tn_g2'); a.mov_w_rr(0, 1); a.sub_w_rr(0, 0)
-    for k in range(4):
-        a.sub_l(2, 2); a.mov_b_rr('r1h' if k < 2 else 'r1l', 'r2l')
-        if k & 1: a.shll_b('r2l')
-        else: a.shlr_b('r2l'); a.shlr_b('r2l'); a.shlr_b('r2l')
-        a.and_b_imm(0x1E, 'r2l'); a.mov_l_imm(TNT + 32 * k, 3); a.add_l_rr(2, 3); a.mov_w_ld(3, 3); a.add_w_rr(3, 0)
+    a.label('tn_get')                                                    # r0 = bits 22..7 of the DSP's number; uses er0-er3
+    a.mov_b_imm(6, 'r0l')
+    a.label('tn_g1'); a.mov_l_from_abs(RB, 2); a.mov_l_from_abs(RB + 4, 3); a.mov_l_from_abs(RB, 1); a.cmp_l_rr(2, 1); a.bne('tn_g2')               # the same twice
+    a.mov_l_from_abs(RB + 4, 1); a.cmp_l_rr(3, 1); a.beq('tn_g3')
+    a.label('tn_g2'); a.dec_b('r0l'); a.bne('tn_g1')
+    a.label('tn_g3'); a.mov_l_to_abs(2, TRB); a.mov_l_to_abs(3, TRB + 4); a.mov_l_imm(TMAP, 1); a.mov_l_imm(TRB, 3)
+    for _ in range(16):                                                  # address, mask: a line that is 1 carries into r0
+        ldinc_w(1, 3); ldinc_w(1, 2); a.mov_b_ld(3, 'r2h'); a.and_b_rr('r2h', 'r2l'); a.add_b_imm(0xFF, 'r2l'); raw(0x12, 0x10)
     a.rts()
     a.label('tn_clk')                                                    # r0 = the DSP's sample counter now
-    coef('cs', 0); coef('co', 0); coef('ca', 64); a.bsr16('tn_wait'); a.bra16('tn_get')
+    coef('cs', 0); coef('co', 64); coef('ca', 32); a.bsr16('tn_wait')
+    a.label('tn_age'); a.bsr16('tn_get'); a.add_w_imm(0x8000, 0); a.rts()
 
     # ================= the states (er2-er6 are free) =================
     a.label('tn_s_fill')                                                 # just opened: a whole window has to be in first
-    a.bsr16('tn_get'); a.mov_w_from_abs(TSTART, 1); a.sub_w_rr(1, 0); a.cmp_w_imm(N * STRIDE + 200, 0); a.bcs('tn_sfx'); state(S_CLOCK)
+    a.bsr16('tn_age'); a.mov_w_from_abs(TSTART, 1); a.sub_w_rr(1, 0); a.cmp_w_imm(N * STRIDE + 200, 0); a.bcs('tn_sfx'); state(S_CLOCK)
     a.label('tn_sfx'); a.rts()
     a.label('tn_s_clock')                                                # the window = the last 4096 samples
     a.bsr16('tn_clk'); a.sub_w_rr(1, 1); a.add_w_imm(-(N * STRIDE + 8) & 0xFFFF, 0); a.and_w_imm(0xFFE0, 0); a.mov_w_to_abs(0, TSTART); a.mov_w_to_abs(1, TI)
-    coef('ca', 0); coef('co', 64)
+    coef('ca', 0)
     a.mov_b_from_abs(TGAIN, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_imm('tn_gains', 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r0h'); coef_r0h('cs')
     state(S_READ); a.rts()
     a.label('tn_s_read')
@@ -244,7 +248,7 @@ def code(G, main):
     a.mov_w_to_abs(0, TLHI); a.push_w(0); a.mov_b_rr('r0l', 'r0h'); a.and_b_imm(63, 'r0h'); coef_r0h('ib')
     a.pop_w(0); [a.shlr_w(0) for _ in range(6)]; a.mov_b_rr('r0l', 'r0h'); coef_r0h('ia')
     a.label('tn_r2'); a.mov_b_rr('r4l', 'r0h'); a.and_b_imm(31, 'r0h'); a.shll_b('r0h'); coef_r0h('ic')
-    a.bsr16('tn_wait'); a.bsr16('tn_get'); a.add_w_imm(0xC000, 0); a.mov_w_st(0, 6); a.adds1(6); a.adds1(6)
+    a.bsr16('tn_wait'); a.bsr16('tn_get'); a.add_w_imm(0x8000, 0); shar_w(0); a.mov_w_st(0, 6); a.adds1(6); a.adds1(6)
     a.add_w_imm(STRIDE, 4); a.dec_w1(5); a.bne16('tn_r1')
     a.mov_w_from_abs(TI, 0); a.add_w_imm(64, 0); a.mov_w_to_abs(0, TI); a.cmp_w_imm(N, 0); a.bcs('tn_r3'); state(S_PREP)
     a.label('tn_r3'); a.rts()
@@ -398,12 +402,22 @@ def code(G, main):
     a.label('tn_k4'); a.jmp('k_other')
 
     # ================= the page =================
-    D = gfxlib.Draw(a, G.GMODE); TXT = _v + 0x44                         # 12 bytes for numbers
+    D = gfxlib.Draw(a, G.GMODE); TXT = _v + 0x44                         # 17 bytes for numbers
     a.label('tn_draw')                                                   # (from draw: er2 / er3 are on the stack, the picture is empty)
+    a.mov_b_from_abs(TERR, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne16('tn_xe')
+    #                                                     # raw bytes: all bits off / 22, 19 / 16, 15 / 11, 8 / 7
+    D.text(1, 1, 's_tnerr', 'font_tiny'); D.text(68, 1, 's_tnexit', 'font_tiny')
+    for k, b in enumerate(PSHOW):
+        a.mov_l_imm(TPRB + 8 * b, 3); a.mov_l_imm(TXT, 1); a.bsr16('tn_hex8'); D.text(65 * (k & 1), 8 + 6 * (k >> 1), TXT, 'font_tiny')
+    a.jmp('d_flush')
+    a.label('tn_xe')
     a.mov_b_from_abs(TA4, 'r0l'); a.extu_w(0); a.add_w_imm(A4_LO, 0); a.mov_l_imm(TXT, 3); a.bsr16('tn_num3'); D.text(101, 1, 's_tna4', 'font_tiny'); D.text(109, 1, TXT, 'font_tiny')
     a.mov_w_from_abs(G.VARI_PM, 0); a.beq('tn_x0'); a.cmp_w_imm(1000, 0); a.beq('tn_x0'); D.text(109, 8, 's_tnvari', 'font_tiny')
     a.label('tn_x0')
     a.mov_b_from_abs(TERR, 'r0l'); a.beq('tn_x1'); D.text(19, 8, 's_tnerr'); D.text(38, 20, 's_tnexit', 'font_tiny'); a.jmp('d_flush')
+    a.label('tn_hex8')                                                   # 8 bytes @er3 -> 16 digits @er1
+    a.push_l(4); a.mov_b_imm(8, 'r4l'); a.label('tn_h1'); a.mov_b_ldinc(3, 'r0l'); a.push_l(3); a.jsr('hex2'); a.pop_l(3); a.dec_b('r4l'); a.bne('tn_h1')
+    a.mov_b_imm(0, 'r0l'); a.mov_b_st('r0l', 1); a.pop_l(4); a.rts()
     a.label('tn_x1'); a.mov_b_from_abs(THAVE, 'r0l'); a.bne('tn_x2')
     D.text(25, 9, 's_tnplay'); D.text(39, 20, 's_tnmute', 'font_tiny'); a.jmp('d_flush')
     a.label('tn_x2')                                                     # ---- the letter over the centre mark ----
@@ -439,11 +453,11 @@ def code(G, main):
     for l in ('fill', 'clock', 'read', 'prep', 'acf', 'pick', 'fine', 'done'): a.dc_l('tn_s_' + l)
     a.label('tn_lets')
     for n in NOTES: a.dc_l('tn_g' + n[0])
-    a.label('tn_masks'); a.raw(b''.join((v << (12 - 4 * k)).to_bytes(2, 'big') for k in range(4) for v in range(16)))
     a.label('tn_lgt'); a.raw(b''.join(v.to_bytes(2, 'big') for v in LGT))
     a.label('tn_ktab'); a.raw(b''.join(kconst(f).to_bytes(2, 'big') for f in range(A4_LO, A4_HI + 1)))
     a.label('tn_ptab')
-    for b in range(23, -1, -1): v = tundsp.probe(b); a.raw(bytes(v[n] & 0xFF for n in ('co', 'p2', 'p1', 'p0')))
+    a.raw(bytes(4))                                                      # all bits off
+    for b in range(22, -1, -1): v = tundsp.probe(b); a.raw(bytes(v[n] & 0xFF for n in ('co', 'p2', 'p1', 'p0')))
     a.label('tn_gains'); a.raw(bytes(GAINS)); a.label('tn_shp'); a.raw(bytes(len(n) > 1 for n in NOTES))
     for n in 'ABCDEFG': a.label('tn_g' + n); a.raw(gfxlib.bitmap(big(n)))
     a.label('tn_sharp'); a.raw(gfxlib.bitmap(big('#', 2)))

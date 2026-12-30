@@ -3,8 +3,8 @@
   in     x = (L + R) / 2 (FX send L / R = the insert point MIC/LINE PRE-EQ), low-passed by four one-poles at 1 kHz
   record AGE += 256 per sample (16.8, wraps at 65536 samples like KEYS'), the low-passed input is written at offset 0
   read   X = AGE - IDX -> eramvar -> RD = the sample number IDX (host-written: a * 2048 + b * 32 + c / 2 samples)
-  host   hostreg = RD * cs (SH3) + 0x400000 * co (SH6) + AGE * ca (SH6) + 0x10000 * p2 (SH7) + 0x400 * p1 (SH7) + 0x10 * p0 (SH7)
-         sample: cs = gain (4 = half scale), co = 64 (so it is never negative); clock: ca = 64, the rest 0;
+  host   hostreg = max(0, RD * cs (SH3) + 0x400000 * co (SH6) + AGE * ca (SH6) + 0x10000 * p2 (SH7) + 0x400 * p1 (SH7) + 0x10 * p0 (SH7))
+         sample: cs = gain (4 = half scale), co = 64; clock: ca = 32, co = 64. Never negative (v2.29): where the sign shows up is not known;
          probe: one bit at a time, see probe(): the host learns which readback bit is which (never documented)
   thru   out = in, unity: what is recorded or sent on at that insert point does not notice the tuner
 
@@ -18,7 +18,7 @@ from mfxdsp import Seq, E, SH7, SH6, SH5, SH3, FS
 
 FC, NPOLE = 1000.0, 4
 IO_L, IO_R, OUT_L, OUT_R = 0x12, 0x18, 0x13, 0x19
-AGE, IDX, X, NX, RD = 0x20, 0x22, 0x24, 0x26, 0x28
+AGE, IDX, X, NX, RD = 0x20, 0x22, 0x24, 0x26, 0x28; HV = 0x34
 LP = [0x2A + 2 * i for i in range(NPOLE)]
 HOST = ('ia', 'ib', 'ic', 'cs', 'co', 'ca', 'p2', 'p1', 'p0')     # the coefficients the host writes
 
@@ -49,6 +49,7 @@ def build():
     q.mac(E(0x04, 0xFC, SH3, 4), 'A', 'cs'); q.mac(E(0x00, 4, SH6, 64), 'A', 'co')
     q.mac(E(0x00, AGE, SH6, 0), 'A', 'ca'); q.mac(E(0x00, 3, SH7, 0), 'A', 'p2'); q.mac(E(0x00, 2, SH7, 0), 'A', 'p1')
     q.mac(E(0x00, 1, SH7, 0), 'A', 'p0')
+    q.put(E(0x48, HV, SH7, 0)); q.mac(E(0x04, HV, SH6, 64))                        # not below 0
     q.put(E(0x34, 0xCA, SH7, 0))                                                   # hostreg
     q.mac(E(0x04, IO_L, SH6, 64)); q.mac(E(0x14, IO_R, SH6, 64), 'B')              # thru
     q.put(E(0x58, OUT_L, SH7, 0)); q.put(E(0x5C, OUT_R, SH7, 0))
@@ -60,10 +61,9 @@ def eram_groups(): return [('wr', 0x10, 0), ('rd', 0x18, 0)]
 
 
 def probe(bit):
-    """{name: coef} that make hostreg = 1 << bit (0..23), for the host's readback probe"""
+    """{name: coef} that make hostreg = 1 << bit (0..22), for the host's readback probe"""
     v = dict(cs=0, co=0, ca=0, p2=0, p1=0, p0=0)
-    if bit == 23: v['co'] = -128
-    elif bit >= 16: v['co'] = 1 << (bit - 16)
+    if bit >= 16: v['co'] = 1 << (bit - 16)
     elif bit >= 9: v['p2'] = 1 << (bit - 9)
     elif bit >= 3: v['p1'] = 1 << (bit - 3)
     else: v['p0'] = 8 << bit
@@ -91,7 +91,7 @@ def selftest():
     core, host, tick = make_sim(prog, params); bad = 0
     def chk(ok, t):
         nonlocal bad; bad += not ok; print('ok  ' if ok else 'FAIL', t)
-    for b in range(24):
+    for b in range(23):
         host(**probe(b)); [tick() for _ in range(3)]
         if core.hostreg & 0xFFFFFF != 1 << b: chk(False, 'probe bit %d -> %06X' % (b, core.hostreg & 0xFFFFFF))
     chk(True, 'probe done')
@@ -100,8 +100,9 @@ def selftest():
         nonlocal n
         for _ in range(k):
             s = int(A * math.sin(2 * math.pi * f * n / FS)); tick(s, s); hist.append(core.ri(LP[-1] + 1)); n += 1
-    host(cs=0, co=0, ca=64, p1=0, p2=0, p0=0); go(3); age0 = (core.hostreg >> 8) & 0xFFFF; base = age0 - n + 1
-    go(5000); chk(((core.hostreg >> 8) & 0xFFFF) == (base + n - 1) & 0xFFFF, 'the clock counts samples')
+    clock = lambda: (core.hostreg >> 7) - 0x8000 & 0xFFFF
+    host(cs=0, co=64, ca=32, p1=0, p2=0, p0=0); go(3); age0 = clock(); base = age0 - n + 1
+    go(5000); chk(clock() == (base + n - 1) & 0xFFFF, 'the clock counts samples')
     chk(abs(core.rg(0x73) - int(A * math.sin(2 * math.pi * f * (n - 2) / FS))) <= 600, 'thru is unity, one sample late (like KEYS)')
     host(cs=4, co=64, ca=0); worst = 0
     for back in (4096, 4088, 4000, 3000, 2040, 1000, 200, 16):

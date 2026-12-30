@@ -161,7 +161,7 @@ DSP model end to end). Dumps live in `work/dsp/` (Roland data, not committed).
   pair (0x108A5C: one 32-bit write updates a 15-bit coefficient split over two words), 2 ERAM group (0x108B64: one
   write sets the 5-bit E fields of 5 words = mode + 20-bit offset; 0x109696 packs a WRITE, 0x10965A a READ),
   3 readback (0x1098DA). 0x108936 = coefficient byte + shift of one word (e0 = coef << 8 | shift sel). Bit 4 = run.
-- Readback: the DSP's `hostreg` value appears in 4 bytes at 0xC00004-7 (the OS reads them with 0x109964).
+- Readback: **wrong until v2.29:** we took 0xC00004-7 (0x109964 reads them) for the DSP's `hostreg`. See v2.29.
 - **Delay RAM = 128K words** (the OS's clear routine 0x10861E writes 115 blocks spaced 1140 words), 16-bit
   block-float compressed. Transactions: the slot word starts it (0x10 write at pos+imm, 0x08 read at pos+imm, 0x18
   read at pos + (eramvar >> 12) + imm bit 1), the next 4 words carry the 20-bit offset in 5-bit pieces, the data is
@@ -1393,7 +1393,7 @@ Repeat structure, found by comparing opcode bytes:
 - Tests: `test_cf_menu.py` (menu, order of the steps), `test_cf_change.py` (two card models swapped while it waits, a blank one, an empty adapter; both OSes, 12 cases).
   Not known: which adapters stand a swap with the power on, and what an empty one does to the interrupt line.
 
-### Partitions on Roland's stock OS (2026-12-29, `tools/cf_menu.py`, emulator only)
+### Partitions on Roland's stock OS (2026-12-29, `tools/cf_menu.py`; EX 1.001: items 12-15 work on a tester's unit, 2026-12-30; 1.05: emulator only)
 - Asked for by a tester on EX 1.001 + CF. `cf_patch.stock()` adds four rows to the System Edit Menu; Rosetta builds are not touched (they have LAB > PARTITIONS).
   Versions are now 1.003 (EX) and 1.052 (1.05), so a unit on 1.002 / 1.051 offers the update by itself.
 - **Menu list:** record 0x41 of the screen table (EX 0x178690, 1.05 0x166D74, 22 bytes each), list pointer at +12; rows of 6 bytes (word, text pointer), FFFF ends it.
@@ -1614,3 +1614,16 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **KEYS bug fixed:** after MFX or VOICE had used DSP1, KEYS still believed its sample was there and played what was left in the delay RAM. It asks for a pad again now.
 - To check on hardware: a click or a wrong bit at the join, the disk time per pad (LAB trace, letter J = tries), whether loop 1 sits right after the closing tap (the take ends a little after it).
 - Test: `tools/test_loop_join.py`. Its `engine` part runs Roland's own note-on, cue, disk service and refill code; the audio interrupt, the disk and the mixer are modelled. `tools/h8emu.py` knows `eepmov` and the on-chip RAM from 0xFFDC00 now.
+
+## v2.29: the tuner finds the DSP's number (2026-12-30, emulator only)
+- **First hardware result (tester, v2.28):** the OS runs, the tuner page says NO DSP READBACK (TERR 1). So the lower halves of 0xC00004-7 do not carry `hostreg` one bit per line.
+- **What Roland's code says:** 0x109964 reads those bytes in one place only, 0x10FEAC (effect 5, delay time change): byte 6, bits 1-0, wait for 1 or 2 = which end the cross-fade has reached. No Roland DSP1 program ever
+  writes `hostreg` (op 0x34, mem 0xCA); effect 5 has the only op 0x34 with mem 0xB0, next to the multiplier register it fades with. So 0xC00004-7 look like flags of those registers, not like a number. Not proven.
+- **Where the number probably is:** the open emulator of a sister chip has one 4-byte register for program readback (0x1098DA reads it at 0xC00000) and for `hostreg`, low byte first. That would be 0xC00000-2.
+- **The fix does not depend on that guess:** `tn_on` sends 24 patterns (all bits off, then bit 22..0), keeps all 8 bytes 0xC00000-7 for each at 0x43D100 (`TPRB`, 8 bytes each), and picks for each of the bits 22..7 a line that is 1 for that
+  bit only. `TMAP` 0x43D690: 16 x (address low word, mask), bit 22 first. A bit without a line: TERR 1.
+- **Never negative:** the DSP program clamps at 0 before `hostreg` (op 0x48). Bit 7 of 0xC00003 is the busy flag every host write waits for, and in the sister chip's register that is where the sign would show up.
+  Clock = AGE / 2 + half scale, sample = half scale + sample: both in bits 22..7 now.
+- **Error page:** rows of 16 hex digits = 0xC00000..7: all bits off, 22 / 19, 16 / 15, 11 / 8, 7. One photo tells how the register is laid out. The page is overwritten by samples only when it works.
+- **KEYS uses the same wrong bytes** (`keys_signal`: is there sound yet). It samples on hardware, so some half byte there is probably always F and it starts at once instead of at the onset. Left as it is until the real place is known.
+- Test: `tools/test_tuner.py` has the number at 0xC00000, at 0xC00004 and on shuffled lines, and flags only. In that model v2.28 gives exactly the tester's screen.
