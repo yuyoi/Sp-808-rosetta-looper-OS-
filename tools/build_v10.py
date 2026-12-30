@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1229, '2.29'              # 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1230, '2.30'              # 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -2982,6 +2982,8 @@ def build():
     a.label('rkg_k')
     a.mov_b_from_abs(wu_os.RDY, 'r0l'); a.beq('rkg_u'); a.jsr(wu_os.BASE)                        # v2.17: a frame of an OS update
     a.label('rkg_u')
+    a.mov_b_from_abs(LHEAD, 'r0l'); a.beq('rkg_h'); a.bsr16('lp_away')                 # v2.30: a joined loop's pad gets its real start back on every screen
+    a.label('rkg_h')
     a.mov_b_from_abs(RKR, 'r0l'); a.mov_b_from_abs(RKW, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne('rkg_one')
     set_byte(wu_os.REMKEY, 0); a.jmp(GETKEY)
     a.label('rkg_one'); a.push_l(1); set_byte(wu_os.REMKEY, 1)
@@ -4916,6 +4918,16 @@ def build():
         a.label(cue); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_head1')
         a.label(nx)
     a.pop_l(6); a.pop_l(5); a.pop_l(4); a.rts()
+    a.label('lp_away')                                          # v2.30, every pass on another screen (lp_sched does not run there): the same, and a loop that was about to join waits for its start
+    a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.beq('lpa_no'); a.btst_abs(0, LOOPTAKE); a.beq('lpa_go')
+    a.label('lpa_no'); a.rts()
+    a.label('lpa_go'); a.push_l(1); a.push_l(2); a.push_l(3)
+    for i in range(MAX_LAYERS):
+        nx, own = uniq('lpan'), uniq('lpao')
+        a.btst_abs(i, LHEAD); a.beq(nx); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_mine'); a.cmp_b_imm(2, 'r0l'); a.bne(own)
+        a.bclr_abs(i, LHEAD); a.mov_b_from_abs(LJLAY, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.bne(nx); set_byte(LJLAY, 0); a.bra(nx)       # another bank or song: loading it cued its pads
+        a.label(own); a.mov_b_from_abs(LJLAY, 'r0l'); a.cmp_b_imm(i + 1, 'r0l'); a.bne(nx); a.mov_b_imm(i, 'r0l'); a.bsr16('lp_head1'); a.label(nx)
+    a.bsr16('lp_heads'); a.pop_l(3); a.pop_l(2); a.pop_l(1); a.rts()
     a.align2(); a.label('lj_leads'); a.raw(b''.join(v.to_bytes(2, 'big') for v in JOIN_LEADS))
 
     a.label('lp_idle')                                          # screen 5 idle

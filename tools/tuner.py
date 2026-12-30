@@ -5,13 +5,14 @@ The input (insert point MIC/LINE PRE-EQ) goes into the effects DSP's delay RAM (
 sit on those buses with their return level at 0. What a pad take records is not touched.
 
 One measurement, spread over main-loop passes of a few ms each so that loops and MIDI keep running (measure() is the same thing in Python):
-  READ  64 samples a pass   PREP mean off, scale to 12 bits   ACF n(lag) = 2 r / m for lags 0-192 (McLeod's normalised autocorrelation)
+  READ  32 samples a pass   PREP mean off, scale to 12 bits   ACF n(lag) = 2 r / m for lags 0-192 (McLeod's normalised autocorrelation)
   PICK  the first peak that reaches 13/16 of the best one   FINE the peak's top by a parabola, then the same at 2, 4, 8.. periods, as far as fits
   DONE  1/4 cents above MIDI note 0, a new note counts when it is seen twice
 
-The DSP hands a number over in host bytes. Where is documented nowhere: v2.25 took the low 4 bits of 0xC00004-7, the bytes Roland's own effect 5 polls,
-and a real unit said NO DSP READBACK (2026-12-30). Those are more likely status flags. Now tn_on sends every bit once, keeps all 8 bytes of 0xC00000-7 for each
-(TPRB) and picks a line that is 1 for that bit only (TMAP). A bit without one: TERR = 1 and the page shows the raw bytes.
+How the number gets from the DSP to the CPU: v2.25 - v2.29 looked for it in the DSP's host bytes 0xC00000-7. On a real unit they stayed 00 04 00 00 0F 0F 0F 00
+whatever was sent (photo, 2026-12-30). v2.30 takes the way of Roland's level meters: DSP0 puts 14 values out, the CPU chooses one (boot call 0x400354,
+r0l = 0-13) and reads 16 bits at 0x200008. tundsp.DSP0_PATCH makes the first meter carry our number while the page is open (and the second one, by a shorter
+way). tn_on sends four numbers and looks which of the 14 follows (TCH). None: TERR = 1 and the page shows all 14, for two of the numbers.
 """
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,17 +22,18 @@ from h8asm import Asm
 BASE, ROOM, DSP_AT = 0x1BA800, 0x1800, 0x1BC000
 IDLE, OFF, DRAW, KEY = (BASE + 4 * i for i in range(4))              # the jumps
 STRIDE, N, MAXL, M = 8, 512, 192, 320
-PSHOW = [0] + [23 - b for b in (22, 19, 16, 15, 11, 8, 7)]             # the rows of the error page
+PROBE = [(64, 0), (42, 64), (21, 32), (0, 0)]                          # numbers sent: coefficients co, p2 -> the meter word co << 8 | p2 << 1
+PWORD = [co << 8 | p2 << 1 for co, p2 in PROBE]; NCH = 14
+METER, SELECT, ROLAND_CH, DSP0_RAW, SHADOW0 = 0x200008, 0x400354, 0x4277FA, 0x1088C0, 0x410362    # meter word, its channel; Roland's next channel; DSP word write, its copy in RAM
+SAMPLES_WAIT, BURST = 8, 32                                              # samples to wait for an answer; samples read in one pass
 QUIET, GAINS = 262, (4, 8, 16, 32, 64, 127)
 A4_LO, A4_HI = 430, 450
 PROG, PARAMS = tundsp.build()
 
 # ---- RAM (looper lane's block, behind its variables) ----
 TR = 0x43D100
-TBUF, TNS, TMAP, TRB = TR, TR + 0x400, TR + 0x590, TR + 0x5D0          # samples, n(lag), readback: 16 x (address, mask), the 8 bytes just read
-TPRB, NPRB = TBUF, 24                                                  # the probe's bytes, 8 each: all bits off, then bit 22 .. 0 (the samples take their place)
-TONCE, TTWICE = TPRB + 8 * NPRB, TPRB + 8 * NPRB + 8
-RB = 0xC00000
+TBUF, TNS, TSAVE, TCH = TR, TR + 0x400, TR + 0x590, TR + 0x5D0          # samples, n(lag), DSP0's words as they were, the meter channel that answers
+TPRB = TBUF                                                              # the probe's words: 14 channels for each number (the samples take their place)
 _v = TR + 0x640
 (TACT, TST, TERR, TGAIN, TK, TTRY, THAVE, TNOTE, TOCT, TA4, TROUTE, TNEWK) = (_v + i for i in range(12))   # bytes; TA4 = A4 - 430
 (TI, TSTART, TWAIT, TLHI, TL, TTAU, THW, TNA, TNB, TNC, TSV, TCV, TCENT, TPK, TV, TSEEN) = (_v + 12 + 2 * i for i in range(16))   # words
@@ -133,8 +135,9 @@ def code(G, main):
     a.mov_b_from_abs(TACT, 'r0l'); a.bne('tn_run'); a.bsr16('tn_on'); a.jsr('draw'); a.bra('tn_ix')
     a.label('tn_run')
     a.mov_b_from_abs(TERR, 'r0l'); a.bne('tn_ix')
+    a.bsr16('tn_ours')
     a.mov_b_from_abs(TST, 'r0l'); a.extu_w(0); a.extu_l(0); a.shll_l2(0); a.mov_l_imm('tn_states', 1); a.add_l_rr(1, 0)
-    a.mov_l_ld(0, 0); a.jsr_ind(0)
+    a.mov_l_ld(0, 0); a.jsr_ind(0); a.bsr16('tn_theirs')
     a.label('tn_ix')
     for r in range(6, 1, -1): a.pop_l(r)
     a.rts()
@@ -147,6 +150,9 @@ def code(G, main):
     for k, c in ((1, 0x0C), (2, 0x0E)): mixer(3 + k, 0); mixer(6 + k, 0); mixer(k, c)     # slots 2 / 3 on MASTER / AUX OUT, nothing comes back
     mute(1); a.jsr('now_ms0'); a.mov_l_rr(0, 5); a.add_l_imm(15, 5)
     a.label('tn_on15'); a.jsr('now_ms0'); a.cmp_l_rr(5, 0); a.bcs('tn_on15')
+    a.mov_l_imm('tn_dtab', 4); a.mov_l_imm(TSAVE, 5); a.mov_b_imm(len(tundsp.DSP0_PATCH), 'r6l')      # DSP0: keep Roland's word, ours in
+    a.label('tn_i1'); a.mov_l_ld(4, 1); a.adds4(4); a.mov_w_rr(1, 0); a.add_w_imm(-SHADOW0 & 0xFFFF, 0); a.mov_l_ld(1, 1); a.mov_l_st(1, 5); a.adds4(5)
+    a.mov_l_ld(4, 1); a.adds4(4); a.jsr(DSP0_RAW); a.dec_b('r6l'); a.bne('tn_i1')
     a.mov_l_imm(DSP_AT, 0); a.push_l(0); a.mov_w_imm(0x300 - 0x3C, 1); a.mov_w_imm(0x3C, 8); a.mov_w_imm(1, 0); a.jsr('own_load'); a.adds4(7)
     a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, G.FX_CUR)                  # (the stock engine has to reload its algorithm)
     a.mov_b_imm(0, 'r0l')
@@ -158,37 +164,25 @@ def code(G, main):
     a.mov_b_from_abs(G.FX_ROUTE_CODE, 'r0l'); a.mov_b_to_abs('r0l', TROUTE); mixer(0, 0x0A); setb(G.FX_ROUTE_CODE, 0x0A)
     mute(0)
     a.mov_w_imm(4000, 0); a.mov_w_to_abs(0, TWAIT)                       # a safe wait until the real one is measured
-    # ---- probe: hostreg = one bit at a time, 22 down to 0, and what all 8 bytes say each time ----
-    for n in ('cs', 'co', 'ca', 'p2', 'p1', 'p0'): coef(n, 0)
-    a.mov_l_imm('tn_ptab', 4); a.mov_l_imm(TPRB, 5); a.mov_b_imm(NPRB, 'r6l')
-    a.label('tn_pl')
-    for n in ('co', 'p2', 'p1', 'p0'): a.mov_b_ldinc(4, 'r0h'); coef_r0h(n)
-    a.bsr16('tn_wait'); a.mov_l_imm(RB, 1); a.mov_b_imm(8, 'r0h')
-    a.label('tn_rb1'); a.mov_b_ldinc(1, 'r0l'); a.mov_b_st('r0l', 5); a.adds1(5); a.dec_b('r0h'); a.bne('tn_rb1')
-    a.dec_b('r6l'); a.bne16('tn_pl')
-    # ---- lines that are 1 in exactly one of them (all bits off counts double: such a line is no good) ----
-    a.mov_b_imm(0, 'r6l')                                                # r6l = byte
-    a.label('tn_u1'); a.mov_l_imm(TPRB, 1); a.extu_w(6); a.extu_l(6); a.add_l_rr(6, 1); a.mov_b_ld(1, 'r0l'); a.mov_b_rr('r0l', 'r0h'); a.mov_b_imm(NPRB - 1, 'r2l')    # r0l = seen, r0h = seen twice
-    a.label('tn_u2'); a.add_l_imm(8, 1); a.mov_b_ld(1, 'r2h'); a.mov_b_rr('r2h', 'r3l'); a.and_b_rr('r0l', 'r3l'); a.or_b_rr('r3l', 'r0h'); a.or_b_rr('r2h', 'r0l')
-    a.dec_b('r2l'); a.bne('tn_u2')
-    a.not_b('r0h'); a.and_b_rr('r0h', 'r0l'); a.mov_l_imm(TONCE, 1); a.add_l_rr(6, 1); a.mov_b_st('r0l', 1)
-    a.inc_b('r6l'); a.cmp_b_imm(8, 'r6l'); a.bcs('tn_u1')
-    # ---- a line for each of the bits 22..7 ----
-    a.mov_l_imm(TPRB + 8, 4); a.mov_l_imm(TMAP, 5); a.mov_b_imm(16, 'r6l')
-    a.label('tn_m1'); a.mov_l_rr(4, 1); a.mov_l_imm(TONCE, 2); a.mov_b_imm(8, 'r6h')
-    a.label('tn_m2'); a.mov_b_ldinc(1, 'r0l'); a.mov_b_ldinc(2, 'r0h'); a.and_b_rr('r0h', 'r0l'); a.bne('tn_m3'); a.dec_b('r6h'); a.bne('tn_m2'); a.bra16('tn_bad')
-    a.label('tn_m3'); a.mov_b_rr('r0l', 'r0h'); a.dec_b('r0h'); a.not_b('r0h'); a.and_b_rr('r0h', 'r0l')                   # its lowest line: x & -x
-    a.mov_w_imm((TRB + 8) & 0xFFFF, 1); a.mov_b_rr('r6h', 'r2l'); a.extu_w(2); a.sub_w_rr(2, 1); a.mov_w_st(1, 5); a.adds1(5); a.adds1(5)
-    a.extu_w(0); a.mov_w_st(0, 5); a.adds1(5); a.adds1(5)
-    a.add_l_imm(8, 4); a.dec_b('r6l'); a.bne('tn_m1')
+    # ---- probe: four numbers, and what all 14 meters say each time; the channel that says all four is ours ----
+    a.bsr16('tn_zero'); a.mov_l_imm(TPRB, 5); a.mov_l_imm('tn_ptab', 4); a.mov_b_imm(len(PROBE), 'r6h')
+    a.label('tn_pl'); a.mov_b_ldinc(4, 'r0h'); coef_r0h('co'); a.mov_b_ldinc(4, 'r0h'); coef_r0h('p2'); a.bsr16('tn_wait'); a.bsr16('tn_all')
+    a.dec_b('r6h'); a.bne('tn_pl')
+    a.mov_b_imm(0, 'r6l'); a.mov_l_imm(TPRB, 5)
+    a.label('tn_p1c')
+    for k, w in enumerate(PWORD):                                        # (2 more or less will do)
+        a.mov_w_disp(2 * NCH * k, 5, 0); a.add_w_imm(2 - w & 0xFFFF, 0); a.cmp_w_imm(4, 0); a.bhi('tn_p1n')
+    a.mov_b_to_abs('r6l', TCH); a.bra('tn_p1y')
+    a.label('tn_p1n'); a.adds1(5); a.adds1(5); a.inc_b('r6l'); a.cmp_b_imm(NCH, 'r6l'); a.bcs('tn_p1c'); a.bra16('tn_bad')
+    a.label('tn_p1y'); coef('p2', 0); a.bsr16('tn_ours')
     # ---- how long is a sample: count them over a known number of turns of the wait loop ----
     a.bsr16('tn_clk'); a.mov_w_rr(0, 5)
     a.mov_w_imm(0x2000, 1); a.label('tn_c1'); a.dec_w1(1); a.bne('tn_c1')
     a.bsr16('tn_age'); a.mov_w_rr(0, 1); a.sub_w_rr(5, 1)                # r1 = samples
-    a.mov_l_imm(3 * 0x2000, 0); a.cmp_w_imm(4, 1); a.bcs16('tn_bad2'); a.divxu_w(1, 0); a.add_w_imm(2, 0); a.mov_w_to_abs(0, TWAIT)   # 3 samples and a bit
-    a.bsr16('tn_age'); a.mov_w_to_abs(0, TSTART); state(S_FILL); a.rts()
-    a.label('tn_bad'); setb(TERR, 1); a.rts()
-    a.label('tn_bad2'); setb(TERR, 2); a.rts()
+    a.mov_l_imm(SAMPLES_WAIT * 0x2000, 0); a.cmp_w_imm(4, 1); a.bcs16('tn_bad2'); a.divxu_w(1, 0); a.add_w_imm(2, 0); a.mov_w_to_abs(0, TWAIT)
+    a.bsr16('tn_age'); a.mov_w_to_abs(0, TSTART); state(S_FILL); a.bra16('tn_theirs')
+    a.label('tn_bad'); setb(TERR, 1); a.bra16('tn_theirs')
+    a.label('tn_bad2'); setb(TERR, 2); a.bra16('tn_theirs')
 
     # ================= off: everything back =================
     a.label('tn_off')                                                    # (also from keys_enter and when another screen opens)
@@ -196,6 +190,11 @@ def code(G, main):
     a.label('tn_off1')
     for r in range(2, 7): a.push_l(r)
     setb(TACT, 0); mute(1)
+    a.bsr16('tn_zero')                                                   # our number is 0 before Roland's mix gets that cell back
+    a.mov_w_imm(4000, 0); a.mov_w_to_abs(0, TWAIT); a.bsr16('tn_wait')
+    a.mov_l_imm('tn_dtab', 4); a.mov_l_imm(TSAVE, 5); a.mov_b_imm(len(tundsp.DSP0_PATCH), 'r6l')      # DSP0: Roland's words back
+    a.label('tn_i2'); a.mov_l_ld(4, 1); a.adds4(4); a.adds4(4); a.mov_w_rr(1, 0); a.add_w_imm(-SHADOW0 & 0xFFFF, 0); a.mov_l_ld(5, 1); a.adds4(5)
+    a.jsr(DSP0_RAW); a.dec_b('r6l'); a.bne('tn_i2')
     for n, _, _ in tundsp.eram_groups(): a.mov_l_imm(0, 1); a.mov_w_imm(waddr(n), 0); a.jsr('own_eram')
     a.mov_b_from_abs(TROUTE, 'r1l'); a.mov_b_to_abs('r1l', G.FX_ROUTE_CODE); a.mov_b_imm(0, 'r1h'); a.mov_w_imm(0, 8); a.mov_w_imm(7, 0); a.jsr(G.MIXER_PARAM)
     a.bclr_abs(2, G.KGATE)
@@ -217,15 +216,19 @@ def code(G, main):
     a.label('tn_w1'); a.btst_abs(7, 0xC00003); a.beq('tn_w2'); a.dec_w1(0); a.bne('tn_w1')
     a.label('tn_w2'); a.mov_w_from_abs(TWAIT, 1)
     a.label('tn_w3'); a.dec_w1(1); a.bne('tn_w3'); a.rts()
-    a.label('tn_get')                                                    # r0 = bits 22..7 of the DSP's number; uses er0-er3
-    a.mov_b_imm(6, 'r0l')
-    a.label('tn_g1'); a.mov_l_from_abs(RB, 2); a.mov_l_from_abs(RB + 4, 3); a.mov_l_from_abs(RB, 1); a.cmp_l_rr(2, 1); a.bne('tn_g2')               # the same twice
-    a.mov_l_from_abs(RB + 4, 1); a.cmp_l_rr(3, 1); a.beq('tn_g3')
-    a.label('tn_g2'); a.dec_b('r0l'); a.bne('tn_g1')
-    a.label('tn_g3'); a.mov_l_to_abs(2, TRB); a.mov_l_to_abs(3, TRB + 4); a.mov_l_imm(TMAP, 1); a.mov_l_imm(TRB, 3)
-    for _ in range(16):                                                  # address, mask: a line that is 1 carries into r0
-        ldinc_w(1, 3); ldinc_w(1, 2); a.mov_b_ld(3, 'r2h'); a.and_b_rr('r2h', 'r2l'); a.add_b_imm(0xFF, 'r2l'); raw(0x12, 0x10)
+    a.label('tn_zero')
+    for n in ('cs', 'co', 'ca', 'p2', 'p1', 'p0'): coef(n, 0)
     a.rts()
+    a.label('tn_ours'); a.mov_b_from_abs(TCH, 'r0l'); a.jsr(SELECT); a.bra('tn_wait')                              # our meter channel
+    a.label('tn_theirs'); a.mov_b_from_abs(ROLAND_CH, 'r0l'); a.jsr(SELECT); a.bra('tn_wait')                      # the one Roland's meter loop reads next
+    a.label('tn_get')                                                    # r0 = bits 22..8 of the DSP's number, times 2; uses r1, r2
+    a.mov_b_imm(6, 'r2l')
+    a.label('tn_g1'); a.mov_w_from_abs(METER, 1); a.mov_w_from_abs(METER, 0); a.cmp_w_rr(1, 0); a.beq('tn_g2'); a.dec_b('r2l'); a.bne('tn_g1')      # the same twice
+    a.label('tn_g2'); a.add_w_rr(0, 0); a.rts()
+    a.label('tn_all')                                                    # all 14 meters -> @er5+
+    a.mov_b_imm(0, 'r6l')
+    a.label('tn_all1'); a.mov_b_rr('r6l', 'r0l'); a.jsr(SELECT); a.bsr16('tn_wait'); a.mov_w_from_abs(METER, 0); a.mov_w_st(0, 5); a.adds1(5); a.adds1(5)
+    a.inc_b('r6l'); a.cmp_b_imm(NCH, 'r6l'); a.bcs('tn_all1'); a.rts()
     a.label('tn_clk')                                                    # r0 = the DSP's sample counter now
     coef('cs', 0); coef('co', 64); coef('ca', 32); a.bsr16('tn_wait')
     a.label('tn_age'); a.bsr16('tn_get'); a.add_w_imm(0x8000, 0); a.rts()
@@ -242,7 +245,7 @@ def code(G, main):
     a.label('tn_s_read')
     a.mov_w_from_abs(TI, 0); a.extu_l(0); a.add_l_rr(0, 0); a.mov_l_rr(0, 6); a.add_l_imm(TBUF, 6)                              # er6 -> the buffer
     a.mov_w_from_abs(TI, 4); [a.shll_w(4) for _ in range(3)]; a.mov_w_from_abs(TSTART, 0); a.add_w_rr(0, 4)                     # r4 = sample number
-    a.mov_w_imm(64, 5)
+    a.mov_w_imm(BURST, 5)
     a.label('tn_r1')
     a.mov_w_rr(4, 0); [a.shlr_w(0) for _ in range(5)]; a.mov_w_from_abs(TLHI, 1); a.cmp_w_rr(0, 1); a.beq('tn_r2')
     a.mov_w_to_abs(0, TLHI); a.push_w(0); a.mov_b_rr('r0l', 'r0h'); a.and_b_imm(63, 'r0h'); coef_r0h('ib')
@@ -250,7 +253,7 @@ def code(G, main):
     a.label('tn_r2'); a.mov_b_rr('r4l', 'r0h'); a.and_b_imm(31, 'r0h'); a.shll_b('r0h'); coef_r0h('ic')
     a.bsr16('tn_wait'); a.bsr16('tn_get'); a.add_w_imm(0x8000, 0); shar_w(0); a.mov_w_st(0, 6); a.adds1(6); a.adds1(6)
     a.add_w_imm(STRIDE, 4); a.dec_w1(5); a.bne16('tn_r1')
-    a.mov_w_from_abs(TI, 0); a.add_w_imm(64, 0); a.mov_w_to_abs(0, TI); a.cmp_w_imm(N, 0); a.bcs('tn_r3'); state(S_PREP)
+    a.mov_w_from_abs(TI, 0); a.add_w_imm(BURST, 0); a.mov_w_to_abs(0, TI); a.cmp_w_imm(N, 0); a.bcs('tn_r3'); state(S_PREP)
     a.label('tn_r3'); a.rts()
 
     a.label('tn_s_prep')
@@ -405,18 +408,20 @@ def code(G, main):
     D = gfxlib.Draw(a, G.GMODE); TXT = _v + 0x44                         # 17 bytes for numbers
     a.label('tn_draw')                                                   # (from draw: er2 / er3 are on the stack, the picture is empty)
     a.mov_b_from_abs(TERR, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne16('tn_xe')
-    #                                                     # raw bytes: all bits off / 22, 19 / 16, 15 / 11, 8 / 7
+    #                                                     # two rows: the 14 meters while PWORD[0] was sent, two rows: PWORD[1]
     D.text(1, 1, 's_tnerr', 'font_tiny'); D.text(68, 1, 's_tnexit', 'font_tiny')
-    for k, b in enumerate(PSHOW):
-        a.mov_l_imm(TPRB + 8 * b, 3); a.mov_l_imm(TXT, 1); a.bsr16('tn_hex8'); D.text(65 * (k & 1), 8 + 6 * (k >> 1), TXT, 'font_tiny')
+    a.push_l(4); a.push_l(5); a.mov_l_imm(TPRB, 5); a.mov_w_imm(8 << 8, 4)                                              # r4h = y, r4l = x
+    a.label('tn_e1'); a.mov_l_rr(5, 3); a.mov_l_imm(TXT, 1); a.bsr16('tn_hex4'); a.mov_w_rr(4, 1); D.text_at_r1(TXT, 'font_tiny')
+    a.adds1(5); a.adds1(5); a.add_b_imm(18, 'r4l'); a.cmp_b_imm(7 * 18, 'r4l'); a.bne('tn_e1')
+    a.mov_b_imm(0, 'r4l'); a.add_b_imm(6, 'r4h'); a.cmp_b_imm(32, 'r4h'); a.bne('tn_e1'); a.pop_l(5); a.pop_l(4)
     a.jmp('d_flush')
     a.label('tn_xe')
     a.mov_b_from_abs(TA4, 'r0l'); a.extu_w(0); a.add_w_imm(A4_LO, 0); a.mov_l_imm(TXT, 3); a.bsr16('tn_num3'); D.text(101, 1, 's_tna4', 'font_tiny'); D.text(109, 1, TXT, 'font_tiny')
     a.mov_w_from_abs(G.VARI_PM, 0); a.beq('tn_x0'); a.cmp_w_imm(1000, 0); a.beq('tn_x0'); D.text(109, 8, 's_tnvari', 'font_tiny')
     a.label('tn_x0')
     a.mov_b_from_abs(TERR, 'r0l'); a.beq('tn_x1'); D.text(19, 8, 's_tnerr'); D.text(38, 20, 's_tnexit', 'font_tiny'); a.jmp('d_flush')
-    a.label('tn_hex8')                                                   # 8 bytes @er3 -> 16 digits @er1
-    a.push_l(4); a.mov_b_imm(8, 'r4l'); a.label('tn_h1'); a.mov_b_ldinc(3, 'r0l'); a.push_l(3); a.jsr('hex2'); a.pop_l(3); a.dec_b('r4l'); a.bne('tn_h1')
+    a.label('tn_hex4')                                                   # 2 bytes @er3 -> 4 digits @er1
+    a.push_l(4); a.mov_b_imm(2, 'r4l'); a.label('tn_h1'); a.mov_b_ldinc(3, 'r0l'); a.push_l(3); a.jsr('hex2'); a.pop_l(3); a.dec_b('r4l'); a.bne('tn_h1')
     a.mov_b_imm(0, 'r0l'); a.mov_b_st('r0l', 1); a.pop_l(4); a.rts()
     a.label('tn_x1'); a.mov_b_from_abs(THAVE, 'r0l'); a.bne('tn_x2')
     D.text(25, 9, 's_tnplay'); D.text(39, 20, 's_tnmute', 'font_tiny'); a.jmp('d_flush')
@@ -456,8 +461,8 @@ def code(G, main):
     a.label('tn_lgt'); a.raw(b''.join(v.to_bytes(2, 'big') for v in LGT))
     a.label('tn_ktab'); a.raw(b''.join(kconst(f).to_bytes(2, 'big') for f in range(A4_LO, A4_HI + 1)))
     a.label('tn_ptab')
-    a.raw(bytes(4))                                                      # all bits off
-    for b in range(22, -1, -1): v = tundsp.probe(b); a.raw(bytes(v[n] & 0xFF for n in ('co', 'p2', 'p1', 'p0')))
+    a.raw(bytes(v for x in PROBE for v in x)); a.label('tn_dtab')
+    for w, v in tundsp.DSP0_PATCH: a.dc_l(SHADOW0 + 4 * w); a.dc_l(tundsp.host_long(v))
     a.label('tn_gains'); a.raw(bytes(GAINS)); a.label('tn_shp'); a.raw(bytes(len(n) > 1 for n in NOTES))
     for n in 'ABCDEFG': a.label('tn_g' + n); a.raw(gfxlib.bitmap(big(n)))
     a.label('tn_sharp'); a.raw(gfxlib.bitmap(big('#', 2)))
@@ -471,6 +476,7 @@ INIT = [(TACT, 0), (TNOTE, 0xFF), (THAVE, 0), (TA4, 440 - A4_LO)]
 
 
 def apply(img, G, main):
+    for w, v in tundsp.DSP0_ROM.items(): o = 0x51FE2 + 3 * w; assert img[o + 2] << 16 | img[o + 1] << 8 | img[o] == v, 'DSP0 word %03X' % w
     blob, labels = code(G, main); o = BASE - 0x100000
     assert len(blob) <= ROOM and not any(img[o:o + ROOM]), 'tuner code area (%d bytes)' % len(blob)
     img[o:o + len(blob)] = blob

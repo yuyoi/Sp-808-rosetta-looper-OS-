@@ -161,7 +161,7 @@ DSP model end to end). Dumps live in `work/dsp/` (Roland data, not committed).
   pair (0x108A5C: one 32-bit write updates a 15-bit coefficient split over two words), 2 ERAM group (0x108B64: one
   write sets the 5-bit E fields of 5 words = mode + 20-bit offset; 0x109696 packs a WRITE, 0x10965A a READ),
   3 readback (0x1098DA). 0x108936 = coefficient byte + shift of one word (e0 = coef << 8 | shift sel). Bit 4 = run.
-- Readback: **wrong until v2.29:** we took 0xC00004-7 (0x109964 reads them) for the DSP's `hostreg`. See v2.29.
+- Readback: **not through the host port.** 0xC00000-7 never showed anything our DSP program sent (0x109964 reads flags there). The way out is Roland's level meters, see v2.30.
 - **Delay RAM = 128K words** (the OS's clear routine 0x10861E writes 115 blocks spaced 1140 words), 16-bit
   block-float compressed. Transactions: the slot word starts it (0x10 write at pos+imm, 0x08 read at pos+imm, 0x18
   read at pos + (eramvar >> 12) + imm bit 1), the next 4 words carry the 20-bit offset in 5-bit pieces, the data is
@@ -1627,3 +1627,19 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Error page:** rows of 16 hex digits = 0xC00000..7: all bits off, 22 / 19, 16 / 15, 11 / 8, 7. One photo tells how the register is laid out. The page is overwritten by samples only when it works.
 - **KEYS uses the same wrong bytes** (`keys_signal`: is there sound yet). It samples on hardware, so some half byte there is probably always F and it starts at once instead of at the onset. Left as it is until the real place is known.
 - Test: `tools/test_tuner.py` has the number at 0xC00000, at 0xC00004 and on shuffled lines, and flags only. In that model v2.28 gives exactly the tester's screen.
+
+## v2.30: the tuner's number comes in as a level meter (2026-12-30, emulator only)
+- **Hardware result (tester, v2.29):** NO DSP READBACK, and the error page showed `00 04 00 00 0F 0F 0F 00` for all 8 patterns shown. Nothing in 0xC00000-7 follows `hostreg`. Those bytes are no way out for a number.
+- **How Roland gets numbers out of the DSP:** the 14 level meters. DSP0 words 0x27E-0x2F0 end each meter with a store into a shared cell: g[84] @28D, 86 @295, 90 @29D, 92 @2A5, 94 @2AD, 96 @2B5, 9C @2BD, B4 @2C5, B6 @2CD, C0 @2D5, C2 @2DD, C4 @2E5,
+  C6 @2ED, CC @2F0. The CPU chooses one with boot call 0x400354 (r0l = 0-13, bits 7-4 of 0x200010) and reads 16 bits at 0x200008 (boot call 0x400358). Roland's reader 0x13D0DE runs every main-loop pass: reads, then chooses the next
+  (index 0x4277FA, records 0x4277FC + 6 * channel; 10 / 11 = input L / R). This path works on every unit: the meters on the screen come from it. That the 16 bits are the top 16 of the 24-bit cell is assumed.
+- **What we do:** `tundsp.py` puts the number into g[78] (Roland's third insert return, unused by us). While the page is open five DSP0 words are ours (`DSP0_PATCH`): 0x28A-0x28D end meter 1 with a copy of g[79] into g[84]; 0x25D (Roland's use of g[79]) is off;
+  0x295 (meter 2) is off, because the DSP1 program also writes the number straight into g[86]: a second way that needs no copy. They go in through 0x1088C0, and Roland's words (from the copy at 0x410362) go back on EXIT.
+- **Which channel is ours is not assumed:** `tn_on` sends four numbers (`PROBE`), reads all 14 channels each time and takes the first that follows all four (`TCH`, 0x43D6D0). None: TERR 1.
+- Every pass: our channel, wait 8 samples, read, then the channel Roland's reader wants next. 32 samples a pass now (was 64), 15 bits of the number instead of 16.
+- **Error page:** 2 rows = the 14 channels while 0x4000 was sent, 2 rows = while 0x2A80 was sent.
+- **KEYS** (`keys_signal`) still reads 0xC00004-7: always F there, so on hardware it starts at once, not at the onset. It listens to a pad on MASTER, so the input meter would be the wrong source. To do the same way once the tuner is proven.
+- **Loop start fixed:** a loop that joined in the middle leaves its pad cued for the middle until the voice has left the first two blocks (`LHEAD`). That was only looked after on our own screens: on another screen the pad kept the wrong start
+  (a hand-played pad began 0.5 s in, stereo, or 1 s, mono, at most). `lp_away`, from the dispatcher's "next key" (`rk_getkey`), does it on every screen; another bank's pads are left alone.
+- Tests: `tools/test_tuner.py` models the meters (either way dead, channels shuffled, both dead) and runs both DSP halves with Roland's mixer program for one string; it also wants Roland's program back word for word after EXIT. `tools/test_loop_join.py` group 5.
+- To check on hardware: the tuner; whether the headphones or outputs make any sound when the page opens or closes.

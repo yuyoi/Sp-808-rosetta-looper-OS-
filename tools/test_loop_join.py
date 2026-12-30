@@ -116,7 +116,7 @@ def engine(image, check, only=None):
         if only in (None, k): session(*c)
 
 
-CASE_N = 5
+CASE_N = 6
 
 
 def cases(image, check, only):
@@ -165,6 +165,21 @@ def cases(image, check, only):
         sim, e = joining(); old = {p: bytes(sim.pads[p]) for p in range(16)}; e.wb(bm.CUR_BANK, 5); sim.pads[1][:16] = bytes.fromhex('00900000009100000090000000370564'); sim.pads[1][20:24] = b'\x00\x91\0\0'; e.wl(bm.CUE_TAB + 4, 0x00900091); sim.run(7000)
         check(not ons(sim, 1) and not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY) and not e.rb(bm.LPEND) and real(sim, 1), "another bank meanwhile: its sample on that pad is not started, and is cued as it should be")
         sim, e = joining(); tkey(sim, bm.K_STOP); key(sim, bm.K_DOWN); sim.run(4000); check(e.rb(bm.NLAYER) == 0 and not ons(sim, 1) and not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY), 'clear while it is about to come in')
+    if only == 5:                                                      # v2.30: another screen (no looper pass there): the dispatcher's "next key" does it
+        def away(sim, ms):
+            e = sim.e; e.stubs[bm.GETKEY] = lambda e: e.s16(0, 0); was = e.rw(bm.CUR_SCREEN); e.ww(bm.CUR_SCREEN, 1); end = sim.t + ms
+            while sim.t < end: sim.call('rk_getkey'); sim.t += 2; e.wl(bm.TICK_MS, bm.ticks(sim.t)); sim.commit()
+            e.ww(bm.CUR_SCREEN, was)
+        sim, e = joining(); away(sim, 6); check(not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY) and real(sim, 1) and not ons(sim, 1), 'another screen just before it comes in: its pad has its own start at once')
+        sim.run(4000); check(len(ons(sim, 1)) == 1 and abs(place(sim, 1, ons(sim, 1)[0], 0)) < 3, 'back on the page: it starts at its place')
+        sim, e = joining()
+        for _ in range(3000):
+            sim.run(1)
+            if ons(sim, 1): break
+        away(sim, 6); check(not e.rb(bm.LHEAD) and len(ons(sim, 1)) == 1 and real(sim, 0) and real(sim, 1), 'another screen right after it came in: its pad has its own start')
+        sim, e = joining(); e.wb(bm.CUR_BANK, 5); sim.pads[1][:16] = bytes.fromhex('00900000009100000090000000370564'); e.wl(bm.CUE_TAB + 4, 0x00900091); n = len(sim.log); away(sim, 6)
+        check(not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY) and e.rl(bm.CUE_TAB + 4) == 0x00900091, "another screen and another bank: that bank's pads are left alone")
+        sim.run(7000); check(not ons(sim, 1) and not e.rb(bm.LPEND) and not e.odd, 'and nothing of ours starts on them')
     if only == 4:
         sim, e = joining(); sim.t += 4321; e.wl(bm.TICK_MS, bm.ticks(sim.t)); sim.run(2500); t, u = joined(sim, 1) if any(j[1] == 1 and j[6] & 3 == 2 for j in sim.joins) else (ons(sim, 1)[0], 0)
         check(len(ons(sim, 1)) == 1 and abs(place(sim, 1, t, u)) < 3, 'the OS was busy for 4 s: the moment went by, still in place (%.1f ms off)' % place(sim, 1, t, u))
