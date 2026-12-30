@@ -83,8 +83,8 @@ def main(path, only=None):
     def check(ok, text): print(('  ok   ' if ok else '  FAIL ') + text); ok or fails.append(text)
     log = lambda e: (e.rw(C.RG_READS), e.rb(C.RG_AGAIN), e.rb(C.RG_LOST))
     stock = bytearray(image); r, looks = 0x10483E - 0x100000, [a - 0x100000 for a in (0x120C62, 0x1217A4, 0x1217C8)]
-    check(stock[r] == 0x5E and int.from_bytes(stock[r + 1:r + 4], 'big') == C.rguard_stub()[1]['rguard'], "the reader's READ goes through the guard")
-    check(all(int.from_bytes(stock[o:o + 6], 'big') == (0x5E000000 | C.rguard_stub()[1]['done']) << 16 for o in looks), 'so do its three looks whether the card is done')
+    check(stock[r] == 0x5E and int.from_bytes(stock[r + 1:r + 4], 'big') == C.wguard_stub()[1]['wread'], "the reader's READ goes through the guards (WGUARD, then RGUARD)")
+    check(all(int.from_bytes(stock[o:o + 6], 'big') == (0x5E000000 | C.wguard_stub()[1]['wdone']) << 16 for o in looks), 'so do its three looks whether the card is done')
     stock[r:r + 4] = bytes.fromhex('5e4003a8')
     for o in looks: stock[o:o + 6] = bytes.fromhex('6a2800401000')
     stock = bytes(stock)

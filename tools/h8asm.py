@@ -70,6 +70,7 @@ class Asm:
     def sub_l(self, src, dst): self._b(0x1A, 0x80 | (src << 4) | dst)                  # sub.l ers,erd
     def add_l_imm(self, imm, n): self._b(0x7A, 0x10 | n, *struct.pack('>I', imm & 0xFFFFFFFF))
     def sub_l_imm(self, imm, n): self._b(0x7A, 0x30 | n, *struct.pack('>I', imm & 0xFFFFFFFF))
+    def adds2(self, n): self._b(0x0B, 0x80 | n)                                         # adds #2,ern
     def adds4(self, n): self._b(0x0B, 0x90 | n)                                         # adds #4,ern (n=7: sp)
     def inc_w1(self, n): self._b(0x0B, 0x50 | n)                                        # inc.w #1,rn
     def dec_w1(self, n): self._b(0x1B, 0x50 | n)                                        # dec.w #1,rn

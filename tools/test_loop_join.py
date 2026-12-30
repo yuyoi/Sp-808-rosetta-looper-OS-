@@ -18,7 +18,7 @@ class Eng(test_v09.Sim):
     def __init__(self, image, labels, kb_ms=1.5, seek=2.0, start=0, mono=True):
         super().__init__(image, labels); e = self.e; self.mono, self.take_start = mono, start; self.kb_ms, self.seek = kb_ms, seek
         self.mem, self.heard, self.tick, self.owner, self.reads, self.under = {}, {p: [] for p in range(16)}, 0.0, {}, 0, 0
-        e.native += [(0x100020, 0x100578), (0x104756, 0x104856), (0x1BE200, 0x1BE400), (0x120768, 0x1225C2), (0x12263C, 0x122640), (0x1230A2, 0x1230D0), (0x13735E, 0x13743A), (0x13749E, 0x1375A8),
+        e.native += [(0x100020, 0x100578), (0x104756, 0x104856), (0x1BDE00, 0x1BE400), (0x120768, 0x1225C2), (0x12263C, 0x122640), (0x1230A2, 0x1230D0), (0x13735E, 0x13743A), (0x13749E, 0x1375A8),
                      (0x1375A8, 0x13764E), (0x13764E, 0x137668), (0x14E85E, 0x14E8B8), (0x14E9F4, 0x14EAB8), (0x14EBFA, 0x14ED46), (0x14EDD8, 0x14EEAA), (0x14F2DC, 0x14F304),
                      (0x14F3F4, 0x14F432), (0x1504DC, 0x150D40)]
         s = e.stubs; del s[bm.PAD_NOTE_ON]; self.cue_ms = None

@@ -102,6 +102,13 @@ RG_MARK, RG_MAGIC, RG_TRIES, LOADED = 0x9B3C5A00, 0x52A7, 3, 0x403320
 READER = re.compile(rb'\x01\x00\x6d\xf1\x0c\x59(\x5e\x40\x03\xa8)\x0b\x97\x79\x00\x00\x01', re.S)      # the block reader of 1.05 / Rosetta (0x104756)
 DONE1 = re.compile(rb'\x5c\x00..\x79\x20\x00\x01\x46\x04\x7d\x50\x72\x70(\x6a\x28\x00\x40\x10\x00)', re.S)   # the disk service: is the card done?
 DONE2 = re.compile(rb'\x5e...\x0b\x97\x0d\x00\x47.(\x6a\x28\x00\x40\x10\x00)', re.S)                          # a pad's first two blocks: same question
+WGUARD = 0x1BDE00                                         # the recorder's writes: did the whole block really land on the card? (v2.34)
+WG_LBA, WG_BUF, WG_SIG, WG_ON, WG_N, WG_TRY = 0x4010E4, 0x4010E8, 0x4010EC, 0x4010F0, 0x4010F2, 0x4010F3
+WG_AGAIN, WG_BAD, WG_GAVE, WG_AT, WG_CODE, WG_CHECKED = 0x4010F4, 0x4010F5, 0x4010F6, 0x4010F7, 0x4010F8, 0x4010FA
+LEFT, WG_MAGIC, WG_TRIES = 0x401003, 0x6B1D, 3            # LEFT = the boot ROM's count of sectors still to go
+WRITER = re.compile(rb'\xf9\x40\x01\x00\x6f\x70\x00\x04(\x5e\x40\x03\xac)\x0b\x97\x79\x00\x00\x01', re.S)      # the block writer of 1.05 / Rosetta (0x104856)
+WAITS = re.compile(rb'\x68\x68\x46\xda(\x6a\x28\x00\x42\x6b\xe1)\x46\xd2', re.S)                              # the file code's wait for the card (0x106142)
+WAIT2 = 0x426BE1
 CYL = 0x1BEE40                                           # FORMAT: the cylinder fields of the partition table, start and end
 CYL_105 = {'c3': bytes.fromhex('6ebd00037a130000000c'), 'c7': bytes.fromhex('6ebd00070fb1')}      # mov.b r5l,@(3 / 7,er3)
 CYL_EX = {'x3': bytes.fromhex('0ae0688b01006f7000867a100000000c'), 'x7': bytes.fromhex('0ae0688b01006f710086')}   # add.l er6,er0; mov.b r3l,@er0
@@ -342,6 +349,99 @@ def rguard_stub():
     return a.assemble(), a.labels
 
 
+def wguard_stub():
+    """The recorder starts a block of 64 sectors and never looks how it ended. PWRITE takes care of the start; the other 63 sectors run in the boot
+    ROM's interrupt, which can stop half way with an error that the next read wipes away. wguard = the block writer's WRITE: it notes the block.
+    Before the next command: sectors left (LEFT)? Then it is written again. All taken: read back and compared with the buffer (vfy), written again
+    if it differs. WG_TRIES in all, and never once the recorder has begun to fill the buffer anew (WG_SIG)."""
+    a = Asm(WGUARD)
+    a.label('wguard')
+    a.push_l(2); a.push_l(3); a.push_l(0); a.push_l(1); a.bsr16('settle'); a.pop_l(1); a.pop_l(0)
+    a.mov_b_from_abs(DRIVE_TYPE, 'r2l'); a.bne('plain'); a.mov_b_from_abs(LBA_MODE, 'r2l'); a.beq('plain')
+    a.mov_l_to_abs(0, WG_LBA); a.mov_b_to_abs('r1l', WG_N); a.mov_l_ld_disp(12, 7, 0); a.mov_l_to_abs(0, WG_BUF)
+    a.bsr16('sig'); a.mov_l_to_abs(1, WG_SIG)
+    a.mov_b_imm(WG_TRIES, 'r0l'); a.mov_b_to_abs('r0l', WG_TRY); a.mov_w_imm(WG_MAGIC, 0); a.mov_w_to_abs(0, WG_ON)
+    a.bsr16('issue'); a.pop_l(3); a.pop_l(2); a.rts()
+    a.label('plain'); a.pop_l(3); a.pop_l(2); a.jmp(WRITE)
+
+    a.label('wread'); a.push_l(0); a.push_l(1); a.push_l(2); a.push_l(3); a.bsr16('settle')     # the voices' reader
+    a.pop_l(3); a.pop_l(2); a.pop_l(1); a.pop_l(0); a.jmp(rguard_stub()[1]['rguard'])
+
+    a.label('wdone'); a.mov_b_from_abs(BUSY, 'r0l'); a.bne('wx')                # the voices' "is the card done?"
+    a.bsr16('look1'); a.mov_b_from_abs(BUSY, 'r0l'); a.bne('wx'); a.jmp(rguard_stub()[1]['done'])
+    a.label('wx'); a.rts()
+
+    a.label('wfile'); a.bsr16('look1'); a.mov_b_from_abs(BUSY, 'r0l'); a.bne('wx'); a.mov_b_from_abs(WAIT2, 'r0l'); a.rts()      # the file code's
+
+    a.label('look1'); a.push_l(0)                                # keeps everything
+    a.mov_w_from_abs(WG_ON, 0); a.cmp_w_imm(WG_MAGIC, 0); a.bne('l1x')
+    a.push_l(1); a.push_l(2); a.push_l(3); a.bsr16('look'); a.pop_l(3); a.pop_l(2); a.pop_l(1)
+    a.label('l1x'); a.pop_l(0); a.rts()
+
+    a.label('settle'); a.mov_l_imm(0x200000, 3)                  # a new command comes: the one before has to be over
+    a.label('s1'); a.mov_w_from_abs(WG_ON, 0); a.cmp_w_imm(WG_MAGIC, 0); a.bne('sx')
+    a.mov_b_from_abs(BUSY, 'r0l'); a.bne('s2'); a.push_l(3); a.bsr16('look'); a.pop_l(3); a.bra('s1')
+    a.label('s2'); a.add_l_imm(0xFFFFFFFF, 3); a.bne('s1')
+    a.label('sx'); a.rts()
+
+    a.label('look')                                              # the card is done with it (BUSY = 0): how did it end?
+    a.bsr16('sig'); a.mov_l_from_abs(WG_SIG, 0); a.cmp_l_rr(0, 1); a.bne('late')
+    a.mov_b_from_abs(LEFT, 'r0l'); a.beq('all')
+    a.mov_b_from_abs(WG_N, 'r1l'); a.sub_b_rr('r0l', 'r1l'); a.mov_b_to_abs('r1l', WG_AT); a.mov_w_from_abs(ERROR, 0); a.mov_w_to_abs(0, WG_CODE); a.bra('more')
+    a.label('all')
+    a.bsr16('vfy'); a.cmp_b_imm(1, 'r0l'); a.bne('good'); a.mov_l_imm(WG_BAD, 0); a.bsr16('count')
+    a.label('more')
+    a.mov_b_from_abs(WG_TRY, 'r0l'); a.dec_b('r0l'); a.mov_b_to_abs('r0l', WG_TRY); a.beq('gave')
+    a.mov_l_imm(WG_AGAIN, 0); a.bsr16('count')
+    a.label('issue')
+    a.mov_l_from_abs(WG_BUF, 0); a.push_l(0); a.mov_l_from_abs(WG_LBA, 0); a.mov_b_from_abs(WG_N, 'r1l'); a.jsr(WRITE); a.adds4(7); a.rts()
+    a.label('late'); a.mov_b_from_abs(LEFT, 'r0l'); a.beq('good')        # the buffer is in use again: nothing to compare or write any more
+    a.label('gave'); a.mov_l_imm(WG_GAVE, 0); a.bsr16('count')
+    a.label('good'); a.mov_w_imm(0, 0); a.mov_w_to_abs(0, WG_ON); a.rts()
+    a.label('count'); a.mov_b_ld(0, 'r1l'); a.inc_b('r1l'); a.beq('cx'); a.mov_b_st('r1l', 0); a.label('cx'); a.rts()
+
+    a.label('sig')                                               # er1 = the first frames of the buffer; the recorder writes them first
+    a.mov_l_from_abs(WG_BUF, 2); a.sub_l(1, 1); a.mov_b_imm(8, 'r3l')
+    a.label('g'); a.mov_l_ld(2, 0); a.add_l_rr(0, 1); a.shll_l(1); a.add_l_imm(4, 2); a.dec_b('r3l'); a.bne('g'); a.rts()
+
+    a.label('vfy')                                               # r0l = 0 the card has what the buffer has, 1 it differs, 2 it can not be read now
+    for n in (4, 5, 6): a.push_l(n)
+    a.mov_l_from_abs(WG_BUF, 5); a.mov_l_from_abs(WG_LBA, 6); a.mov_b_from_abs(WG_N, 'r4h'); a.mov_b_imm(0, 'r4l')
+    a.jsr(IRQ_OFF); a.mov_w_imm(0x0A00, 0); a.mov_w_to_abs(0, DEVCTL); a.mov_w_imm(0xE000, 0); a.mov_w_to_abs(0, IDE + 12)
+    a.mov_b_imm(0x80, 'r3h'); a.bsr16('wait'); a.bne16('unsure')
+    a.mov_b_rr('r4h', 'r0h'); a.mov_b_imm(0, 'r0l'); a.mov_w_to_abs(0, IDE + 4)
+    for r in (6, 8, 10): a.mov_b_rr('r6l', 'r0h'); a.mov_w_to_abs(0, IDE + r); a.shr32(6, 8)
+    a.mov_b_rr('r6l', 'r0h'); a.and_b_imm(0x0F, 'r0h'); a.or_b_imm(0xE0, 'r0h'); a.mov_w_to_abs(0, IDE + 12)
+    a.mov_w_imm(0x2000, 0); a.mov_w_to_abs(0, IDE + 14)
+    a.label('v1'); a.mov_b_imm(0x89, 'r3h'); a.bsr16('wait'); a.bne('unsure')
+    a.mov_b_from_abs(IDE + 14, 'r0l'); a.btst_imm(0, 'r0l'); a.bne('unsure')
+    a.mov_l_imm(IDE, 3); a.mov_w_imm(256, 2)
+    a.label('v2'); a.mov_w_ld(3, 0); a.mov_w_ld(5, 1); a.cmp_w_rr(0, 1); a.beq('v3'); a.mov_b_imm(1, 'r4l')
+    a.label('v3'); a.adds2(5); a.dec_w1(2); a.bne('v2')
+    a.dec_b('r4h'); a.bne('v1')
+    a.mov_w_from_abs(WG_CHECKED, 0); a.inc_w1(0); a.mov_w_to_abs(0, WG_CHECKED); a.bra('vend')
+    a.label('unsure'); a.mov_b_imm(2, 'r4l')
+    a.label('vend'); a.mov_b_imm(0x80, 'r3h'); a.bsr16('wait')
+    a.mov_b_from_abs(IDE + 14, 'r0l'); a.mov_w_imm(0x0800, 0); a.mov_w_to_abs(0, DEVCTL)
+    a.raw(bytes.fromhex('7f2f7220')); a.jsr(IRQ_ON); a.mov_b_rr('r4l', 'r0l')
+    for n in (6, 5, 4): a.pop_l(n)
+    a.rts()
+    a.label('wait')                                              # r3h = 80: not busy; 89: not busy and data or an error. Z = yes
+    a.mov_b_imm(16, 'r1l'); a.label('w0'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.dec_b('r1l'); a.bne('w0')
+    a.mov_l_imm(0x80000, 1)
+    a.label('w1'); a.mov_b_from_abs(DEVCTL, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('w2')
+    a.btst_imm(0, 'r3h'); a.beq('w3'); a.and_b_imm(9, 'r0l'); a.bne('w3')
+    a.label('w2'); a.add_l_imm(0xFFFFFFFF, 1); a.bne('w1'); a.mov_b_imm(1, 'r0l'); a.rts()
+    a.label('w3'); a.mov_b_imm(0, 'r0l'); a.rts()
+    return a.assemble(), a.labels
+
+
+def wguard_sites(img):
+    """(the writer's WRITE, the file code's look) or None (EX)"""
+    w, f = (list(p.finditer(bytes(img[:0xC0000]))) for p in (WRITER, WAITS))
+    return (w[0].start(1), f[0].start(1)) if (len(w), len(f)) == (1, 1) else None
+
+
 def rguard_sites(img):
     """(the reader's READ, its three "done?" looks) or None: EX has another reader, it stays as it is."""
     r, d1, d2 = (list(p.finditer(bytes(img[:0xC0000]))) for p in (READER, DONE1, DONE2))
@@ -512,11 +612,11 @@ def mount_stub(mount, entries, init):
     a = Asm(STUB2)
     a.mov_b_from_abs(DRIVE_TYPE, 'r0l'); a.beq('ata'); a.jmp(mount)      # Zip: Roland's way
     a.label('ata')
-    a.mov_w_from_abs(LOG_ID, 0); a.cmp_w_imm(LOG_MAGIC, 0); a.beq('go')
+    a.mov_w_from_abs(LOG_ID, 0); a.cmp_w_imm(LOG_MAGIC, 0); a.beq16('go')
     a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, LOG + 4 * i)
     a.mov_l_to_abs(0, WLOG); a.mov_b_to_abs('r0l', WLOG + 4)
-    for o in range(RG_LBA, WR_COUNT + 4, 4): a.mov_l_to_abs(0, o)
+    for o in range(RG_LBA, WG_CHECKED + 2, 4): a.mov_l_to_abs(0, o)
     a.mov_w_imm(LOG_MAGIC, 0); a.mov_w_to_abs(0, LOG_ID); a.bsr16('clear')
     a.label('go')
     a.mov_l_from_abs(WRITE, 0); a.cmp_l_imm(0x5A000000 | ROM_WRITE, 0); a.bne('wrok')      # only on the boot ROM we know
@@ -670,16 +770,17 @@ def patch(img):
     if not e: raise ValueError("unknown mount code")
     code2 = mount_stub(mount, int.from_bytes(e.group()[2:], "big"), labels['z%X' % INIT])
     for at, c, room in ((STUB, code, 0x100), (PREAD, pread_stub(), 0x200), (STUB2, code2, 0x600), (WAKE, wake_stub(), 0x400), (RETAB, retab_stub(labels['z%X' % INIT]), 0x480),
-                        (CYL, cyl_stub()[0], 0x80), (PWRITE, pwrite_stub(), 0x200)) + (((RGUARD, rguard_stub()[0], 0x200),) if rguard_sites(img) else ()):
+                        (CYL, cyl_stub()[0], 0x80), (PWRITE, pwrite_stub(), 0x200)) + (((RGUARD, rguard_stub()[0], 0x200), (WGUARD, wguard_stub()[0], 0x400)) if rguard_sites(img) and wguard_sites(img) else ()):
         o = at - FLASH
         if any(img[o:o + room]): raise ValueError('stub area %06X is not free in this image' % at)
         if len(c) > room: raise ValueError('stub %06X is too long: %d bytes' % (at, len(c)))
         img[o:o + len(c)] = c
     img[s:s + 4] = b'\x5e' + STUB2.to_bytes(3, 'big')
-    rs = rguard_sites(img)
-    if rs:
-        rl = rguard_stub()[1]; img[rs[0]:rs[0] + 4] = b'\x5e' + rl['rguard'].to_bytes(3, 'big')
-        for o in rs[1]: img[o:o + 6] = b'\x5e' + rl['done'].to_bytes(3, 'big') + b'\x00\x00'
+    rs, ws = rguard_sites(img), wguard_sites(img)
+    if rs and ws:
+        wl = wguard_stub()[1]; put = lambda o, l: img.__setitem__(slice(o, o + 4), b'\x5e' + wl[l].to_bytes(3, 'big'))
+        put(rs[0], 'wread'); put(ws[0], 'wguard')
+        for o, l in [(o, 'wdone') for o in rs[1]] + [(ws[1], 'wfile')]: put(o, l); img[o + 4:o + 6] = bytes(2)
     if img.count(DIRTY) != 1: raise ValueError('expected 1 FAT mark check, found %d: unknown OS' % img.count(DIRTY))
     img[img.index(DIRTY) + 6] = 0x40
     kind = [t for t in (CYL_105, CYL_EX) if all(img.count(p) == 1 for p in t.values())]
