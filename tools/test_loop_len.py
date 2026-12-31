@@ -44,12 +44,12 @@ def main(image_path):
                 worst, cap = 0, 60 * rate
                 for u in sorted({int(.11 * rate), int(rate), per - 1, per, per + 1, 2 * per, int(7.3 * rate), int(59 * rate), int(70 * rate)}):
                     for start in (0, 37, per - 5):
-                        sim, e = fresh(mono, song, vari); layer(sim, 0, u, start); s, en, lp = sim.units(0)
+                        sim, e = fresh(mono, song, vari); layer(sim, 0, u, start); s, en, lp = sim.units(0); at = start + (bm.BL_X if u > cap else 0)      # (cut: it starts later in its take, for the blend)
                         L, ms = e.rl(bm.LLEN), e.rw(bm.LLEN_MS)
                         if u > cap: ok = abs(L - cap) < cap * .001
                         else: ok = L == u
                         err = abs(ms / hz - L / rate); worst = max(worst, err)
-                        check(ok and s == start and lp == start and en == start + L and err < .012 and sim.entry(0)[4] & 15 == 5,
+                        check(ok and s == at and lp == at and en == at + L and err < .012 and sim.entry(0)[4] & 15 == 5,
                               '%s: take %d from %d -> LLEN %d, %d ms, pad %d..%d loop %d' % (name, u, start, L, ms, s, en, lp), False)
                 sim, e = fresh(mono, song, vari); u = int(5 * rate); layer(sim, 0, u); layer(sim, 1, u + 900, 21); s, en, lp = sim.units(1)
                 check((s, en, lp) == (21, 21 + u, 21), '%s: overdub cut to one loop (%d of %d units)' % (name, en - s, u + 900), False)

@@ -46,7 +46,7 @@ def main(image_path, out):
     e.stubs.pop(bm.V_CALC, None); e.native.append((bm.V_CALC, 0x14F5A0)); e.wb(0x43B6C1, 100)      # Roland's own level x multiplier
     pushed.clear(); e.wb(bm.V_EFF + 1, 0x64); sim.run(230)                          # Roland's level came back, the multiplier still says silent
     check((1, 0) in pushed and e.rb(bm.V_EFF + 1) == 0 and e.rb(bm.LMSLIP) == 1, 'a muted voice that got its level back is silent again within 0.2 s, SLIP counts 1')
-    e.ww(bm.MIX_LEVEL + bm.MIX_STEP, 100); pushed.clear(); sim.run(230); check((1, 0) in pushed and e.rb(bm.LMSLIP) == 2, 'the same when only the mixer has a level'); e.ww(bm.MIX_LEVEL + bm.MIX_STEP, 0)
+    e.ww(bm.MIX_LEVEL + bm.MIX_STEP, 100); pushed.clear(); [pushed or sim.run(10) for _ in range(23)]; check((1, 0) in pushed and e.rb(bm.LMSLIP) == 2, 'the same when only the mixer has a level'); e.ww(bm.MIX_LEVEL + bm.MIX_STEP, 0)
     e.wb(bm.V_MULT + 1, 0x80); sim.run(12); check(e.rb(bm.V_MULT + 1) == 0 and e.rb(bm.LMSLIP) == 2, 'a voice that started again is muted in the next pass (no slip)')
     e.wb(bm.LDEBUG, 3); sim.call('lp_draw'); shots.append(('ENTER > voices, loop 2 muted', sim.shot())); e.wb(bm.LDEBUG, 0)
     pushed.clear(); press(bm.K_STATUS + 1); check(pushed == [(1, 0x80)] and not ons(t, 1), 'STATUS B again: back at full level, no restart')

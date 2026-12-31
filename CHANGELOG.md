@@ -2,6 +2,7 @@
 
 Newest first. "Emulator only" = not tried on a real unit when it came out.
 
+- **v2.42** (emulator only so far): no click where a loop starts again. The last 12 ms of every loop and mix are blended into what was recorded just before its start.
 - **v2.41** (emulator only so far): after STOP and PLAY all loops sound from the start. Loops recorded with TOP came back one per round, the others at their own place in the round.
 - **v2.40** (emulator only so far): LOOP SETUP (ENTER on the LOOP page), and loop 1 by BPM and bars (lvk's idea): it ends by itself at exactly that length. The trace pages are now a row there.
 - **v2.39** (emulator only so far): UP on the LOOP page = TOP: a tap for loops 2 to 4 or the mix waits for the start of loop 1 (a tester's idea). Off by default.

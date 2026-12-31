@@ -1769,6 +1769,23 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   limits are near 0.35, 0.85, 1.35 and 1.85 s: that fits 1.5 and 1.8 s roughly, so a block that is missing or late is the first suspect. With TOP all 4 loops need their next block at nearly the same moment.
   Asked for: do the pads have it when played alone (then it is in the recording), and LAB > CARD READS / WRITES / CHECK.
 
+## v2.42: no click where a loop starts again (2026-12-31, emulator only)
+- **Tester, real SP-808, v2.39, soft synth pad, loops of 5.9 s:** a click at the start of loops 2-4 and of the mix, every round, also when the pad plays alone; the louder the sound, the louder the click ("the start and end waveforms clash").
+  CARD READS: LOST 0; CARD CHECK: 1 block written again. So it is the hard cut from the end to the start, not the card. (The model with Roland's code has no wrong unit there, down to a card with 0.5 KB/ms.)
+- **The fix:** the loop starts `BL_X` = 32 units (512 samples, 11.6 ms at 44.1 kHz) into its take, and its last 32 units go over, linearly, into the 32 units before its start. At the end the sound is what came right before the start, so it runs on through the jump.
+  - Overdubs and mixes record 32 units more (`LMIXX` is never less). With TOP there is enough before the top anyway.
+  - Loop 1: the closing tap no longer stops the take at once. `LXT` = 1, `ri_rec1` stops it 32 units + 4 ms later, `LXMS` = how much later. The length is still from tap to tap, and the clock counts back from the end of the recording, as for a loop by bars.
+  - So a pad played by hand starts 11.6 ms after the tap that started its take (with TOP: at the top, as before).
+- **`lp_blend`** works on the card, before the pad is written: the pad's own two pages (0x4C0000 + 64 KB * pad) hold the end's block and the block before the start. Roland's block reader and block writer are used, so the read and write guards of the card build cover it.
+  It also works over a block edge. The voices' disk work runs between the steps. A read error, a block of zeros (the read guard gave up) or an unknown boot ROM (`BL_SIG`) = no blend, and nothing is written.
+- **R-DAC in the boot ROM** (the audio interrupt uses the same two routines; they write nothing but their output and the stack):
+  - `0x309C` packs: er0 = 16 samples, one every 4 bytes, er1 = 12 bytes out (moves on), r2 = last sample of the frame before (in and out).
+  - `0x55B2` unpacks: er0 = 12 bytes, er1 = 16 samples out, one every 16 bytes, r2 as above.
+- RAM: 0x43CA00-0x43CA39 (`BLDONE` 0x43CA38 / `BLNOT` 0x43CA39 = blends done / not done), 0x43CA80-0x43CABF and 0x43CB00-0x43CBFF buffers. Trace letter Z = the blend, with its time in ms. It takes about 85000 instructions, two block reads and one write.
+- Test: `tools/test_loop_blend.py` (real sound through the boot ROM's routines, needs the dump): roughness at the jump 1775 -> 29, elsewhere 30. The model with Roland's recorder runs the blend, too (`tools/loop_engine.py`).
+- **Still open:** loop 3 was silent for its first 1.5 s in the tester's first v2.39 test, not in the second.
+- To check on a unit: is the click gone, does the blend make other loops stutter while a take is saved, and how much later a new loop comes in.
+
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).

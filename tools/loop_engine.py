@@ -11,6 +11,9 @@ class Rec(J.Eng):
         super().__init__(image,labels,kb,seek,0,mono); e=s.e; s.card={}; s.rect={}; s.note=[]; s.take=0; s.nrec=0; s.busyms=busy; s.asy=asy; s.job=None; s.lostb=0; s.bad=[]; s.writes=[]; s.ptr0=None
         e.native+=[(0x104856,0x1048E6),(0x109980,0x109998),(0x109E1A,0x109F7E),(0x122BDC,0x122C1A),(0x14EF92,0x14F16C),(0x14E928,0x14E9F4)]
         for a in (0x122BDC,): e.stubs.pop(a,None)
+        rom=[p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)),*u,'dump','BOOTROM.BIN') for u in (('..',),('..','..','..'))) if os.path.exists(p)]
+        if rom and hasattr(bm,'BL_X'):                             # v2.42: the blend runs, too (on made-up data; test_loop_blend.py has the sound)
+            e.boot=open(rom[0],'rb').read(); e.native+=[(0x3000,0x7000),(0x106142,0x106198)]; e.stubs[0x4002C8]=lambda e:s.wait(5)
         e.stubs[0x4003AC]=s.write; e.stubs[bm.PAD_REFRESH]=s.refresh
         fl=[100+(3*i+1 if i%2==0 else 3*i) for i in range(400)]
         for a,b in zip(fl,fl[1:]+[0xFFFF]): e.ww(T.CHAIN+2*a,b)
@@ -42,6 +45,7 @@ class Rec(J.Eng):
         if s.job: s.bad.append('READ while a write runs at %d'%s.t)
         lba,n,to=e.g32(0),e.g8(9),e.rl(e.er[7]); s.reads+=1; s.wait(s.seek+n*.5/s.kb_ms)
         for k in range(n): s.mem[to+512*k]=s.card.get(lba+k,(lba//64+2,lba%64+k))
+        e.ww(to,0x0101)
     def audio(s):
         if not hasattr(s,'job'): return super().audio()
         e=s.e; per=16/44.1*1000/e.rw(bm.VARI_PM)*(1 if e.rb(bm.SONG_44K)==1 else 44.1/32); goal=s.t

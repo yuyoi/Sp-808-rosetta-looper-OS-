@@ -206,7 +206,7 @@ def engine(image, check, k):
     old = pads(); check(len(old) == 4 and on() == set(old), '4 loops run')
     if mute: key('g6', bm.K_STATUS + 1)
     u0 = s.under; m, n0 = mix(at); a, z, l = s.units(m); u = e.rl(bm.LLEN); rot = e.rl(bm.LROT); note = [x for x in s.note if str(x).startswith('MIX')][-1]
-    check('record mask 10' in note and not s.lostb and not s.bad, 'the take: %s' % note[note.index('record'):]); blk = lambda k: s.pads[m][k:k + 2]; check(z - l == u and (a - l == u - rot or rot == 0 and a == l) and (a == l or z - a > per) and (l > 0) == (at * u < per), 'its pad: %d..%d, loop %d, it was started %.0f ms into the round' % (a, z, l, rot / rate))
+    check('record mask 10' in note and not s.lostb and not s.bad, 'the take: %s' % note[note.index('record'):]); blk = lambda k: s.pads[m][k:k + 2]; check(z - l == u and (a - l == u - rot or rot == 0 and a == l) and (a == l or z - a > per) and l >= bm.BL_X and (l > bm.BL_X) == (at * u < per), 'its pad: %d..%d, loop %d, it was started %.0f ms into the round' % (a, z, l, rot / rate)); check(e.boot is None or (b(bm.BLDONE), b(bm.BLNOT)) == (5, 0), 'all 5 takes got their blend (%d, %d not)' % (b(bm.BLDONE), b(bm.BLNOT)))
     keep = [old[1]] if mute else []; check(pads() == [m] + keep and on() == {m, *keep}, 'the mix sounds%s, the others have stopped' % (' and the muted loop runs on' if mute else ''))
     h0 = s.heard[m][0][0]; check(all(len(s.heard[p]) - n0[p] > (ms - 50) * rate for p in old), 'the old loops sounded during the whole take')
     check(late(m) < 3 and all(late(p, n0[p]) < 3 for p in old), 'mix in its place: %.1f ms (the loops: %s)' % (late(m), ', '.join('%.1f' % late(p, n0[p]) for p in old)))

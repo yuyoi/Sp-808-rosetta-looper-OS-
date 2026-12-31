@@ -40,6 +40,7 @@ class Emu:
         if FLASH <= a < FLASH + len(self.flash): return self.flash[a - FLASH]
         if RAM_LO <= a < RAM_HI: return self.ram[a - RAM_LO]
         if a < FLASH and self.boot is not None: return self.boot[a]
+        if 0x309C <= a < 0x30B0 or 0x55B2 <= a < 0x55C0: return 0xFF      # the looper looks whether this is the boot ROM it knows (v2.42)
         if a >= ONCHIP: return self.onchip[a - ONCHIP]
         if a >= LOWCHIP: return self.lowchip[a - LOWCHIP]
         if 0xC00000 <= a < 0xC00008: return self.hwrd[a - 0xC00000]      # DSP readback / status registers

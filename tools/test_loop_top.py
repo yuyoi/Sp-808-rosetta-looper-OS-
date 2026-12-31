@@ -47,9 +47,9 @@ def cases(image, check, k):
                 if ev.g16(0) == 0: s.t += slow; ev.wl(bm.TICK_MS, bm.ticks(s.t))
                 real(ev)
             e.stubs[bm.STOCK_SCR22] = scr22; to(s, .5); s.tap(); wait_take(s); x = s.e.rl(bm.LMIXX); done(s); lay = s.e.rl(bm.LAYPH + 4); s.run(2 * ms(s))
-            check(ok4(s) and (x > 0 and lay == 0 if slow < 150 else x == 0 and lay > 0), 'recorder %d ms late: %s, in its place' % (slow, 'cut to the top' if x else 'an ordinary take from %.0f ms on' % (lay / X.test_v09.UNITS_PER_MS)))
+            check(ok4(s) and (x > bm.BL_X and lay == 0 if slow < 150 else x == bm.BL_X and lay > 0), 'recorder %d ms late: %s, in its place' % (slow, 'cut to the top' if x > bm.BL_X else 'an ordinary take from %.0f ms on' % (lay / X.test_v09.UNITS_PER_MS)))
     if k == 4:
-        s = new(top=0); to(s, .4); s.tap(); check(s.b(bm.LSTATE) == bm.LS_DUB and s.b(bm.LTOPW) == 0, 'TOP off: at once, as before'); done(s); check(s.e.rl(bm.LAYPH + 4) > 0 and s.units(s.loops()[1])[0] == 0, 'nothing is cut')
+        s = new(top=0); to(s, .4); s.tap(); check(s.b(bm.LSTATE) == bm.LS_DUB and s.b(bm.LTOPW) == 0, 'TOP off: at once, as before'); done(s); check(s.e.rl(bm.LAYPH + 4) > 0 and s.units(s.loops()[1])[0] == bm.BL_X, 'nothing is cut but the %d units for the blend' % bm.BL_X)
         s = new(first=400); s.tap(); wait_take(s); done(s); s.run(1500); check(s.b(bm.NLAYER) == 2 and ok4(s) and s.e.rl(bm.LAYPH + 4) == 0, 'a loop of 0.4 s')
     if k == 5:                                                         # v2.41: PLAY, every loop sounds from the start (a real unit played one more per round)
         def play(s): s.tkey(bm.K_STOP); s.run(400); s.air = {}; t = s.t; s.tkey(bm.K_PLAY); s.run(1500); return [s.air.get(p, [[1e9]])[0][0] - t for p in s.loops()]
@@ -90,7 +90,7 @@ def four(s, check, L, per, size):                                      # 4 loops
     for i in range(4):
         p = b(bm.LAYPAD + i); h = s.heard[p][n[p]:]; pos = [None if x is None else (x >> 16 & 0xFF) * per + (x & 0xFFFF) // size for _, x in h]; a, z, _ = s.units(p)
         bad = [(x, y) for x, y in zip(pos, pos[1:]) if x is None or y is None or (y - x) % L != 1]; check(len(h) > 2 * L and pos[0] is not None and abs(pos[0] - a) < 3 and not bad, 'loop %d: from its first sound on, nothing wrong or missing %s' % (i + 1, bad[:3])); st.append(h[0][0] - t if h else 1e9)
-    check(max(st) - min(st) < 3 and max(st) < 450, 'all 4 start together: %s ms after PLAY' % ', '.join('%.1f' % x for x in st)); check(not s.under and not s.lostb and not s.bad and not e.odd, 'no late reads, nothing lost, no odd accesses')
+    check(max(st) - min(st) < 3 and max(st) < 450, 'all 4 start together: %s ms after PLAY' % ', '.join('%.1f' % x for x in st)); check(not s.under and not s.lostb and not s.bad and not e.odd and (e.boot is None or (b(bm.BLDONE), b(bm.BLNOT)) == (4, 0)), 'no late reads, nothing lost, no odd accesses, 4 blends')
 
 
 def main(image_path, what='all'):

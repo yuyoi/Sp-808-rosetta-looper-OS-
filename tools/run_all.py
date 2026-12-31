@@ -8,7 +8,7 @@ import argparse, concurrent.futures as cf, difflib, os, re, runpy, subprocess, s
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 QUICK = ['test_lfo', 'test_mfx', 'test_fx', 'test_route', 'test_kset', 'test_arp', 'test_padled', 'test_voice', 'test_synth',
-         'test_mfx_mod', 'test_mfx_vocoder', 'test_chain', 'test_remote', 'test_loop_timing', 'test_loop_keys', 'test_loop_decay', 'test_loop_redo', 'test_loop_len', 'test_loop_join', 'test_loop_mix', 'test_loop_top', 'test_loop_bars', 'test_loop_bus', 'test_block_tags', 'test_bank_load', 'test_disk_watch', 'test_wu', 'test_swap', 'test_upd_drive', 'test_auto', 'test_tuner', 'test_talkback', 'test_diskless']
+         'test_mfx_mod', 'test_mfx_vocoder', 'test_chain', 'test_remote', 'test_loop_timing', 'test_loop_keys', 'test_loop_decay', 'test_loop_redo', 'test_loop_len', 'test_loop_join', 'test_loop_mix', 'test_loop_top', 'test_loop_bars', 'test_loop_blend', 'test_loop_bus', 'test_block_tags', 'test_bank_load', 'test_disk_watch', 'test_wu', 'test_swap', 'test_upd_drive', 'test_auto', 'test_tuner', 'test_talkback', 'test_diskless']
 FULL = ['test_v10'] + QUICK                     # longest first
 
 
@@ -66,9 +66,10 @@ def main():
                 diff = '%d' % len(d)
             else:
                 diff = 'no baseline'
-            bad += rc != 0 or odd != 0
-            print('%-12s %4d %6.1f %5s %s' % (t, rc, mins, odd if odd >= 0 else '?', diff), flush=True)
-    print('ALL RAN CLEAN (exit 0, no odd accesses): now read the diffs' if not bad else '%d TEST(S) FAILED OR HIT ODD ACCESSES' % bad)
+            fails = len(re.findall(r'^FAIL ', txt, re.M))
+            bad += rc != 0 or odd != 0 or fails != 0
+            print('%-12s %4d %6.1f %5s %s' % (t, rc, mins, odd if odd >= 0 else '?', diff + ('   %d FAIL' % fails if fails else '')), flush=True)
+    print('ALL RAN CLEAN (exit 0, no FAIL, no odd accesses): now read the diffs' if not bad else '%d TEST(S) FAILED OR HIT ODD ACCESSES' % bad)
     return 1 if bad else 0
 
 
