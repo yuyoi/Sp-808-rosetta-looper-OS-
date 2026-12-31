@@ -2,6 +2,7 @@
 
 Newest first. "Emulator only" = not tried on a real unit when it came out.
 
+- **v2.41** (emulator only so far): after STOP and PLAY all loops sound from the start. Loops recorded with TOP came back one per round, the others at their own place in the round.
 - **v2.40** (emulator only so far): LOOP SETUP (ENTER on the LOOP page), and loop 1 by BPM and bars (lvk's idea): it ends by itself at exactly that length. The trace pages are now a row there.
 - **v2.39** (emulator only so far): UP on the LOOP page = TOP: a tap for loops 2 to 4 or the mix waits for the start of loop 1 (a tester's idea). Off by default.
 - **v2.38** (emulator only so far): the mix after loop 4. A tap with four loops records them and the input into the new loop 1; undo brings the four back. Also fixed (since v2.28): a loop that came back by redo close to its own end, with a mono or 32 kHz take, could play a short piece of wrong sound.

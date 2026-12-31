@@ -7,13 +7,15 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.40** (December 2026, emulator only so far): **loop 1 by BPM and bars.** ENTER on the LOOP page opens LOOP SETUP. Pick a tempo and 1 to 8 bars, and loop 1 ends by itself at exactly
+**Newest: v2.41** (December 2026, emulator only so far): **PLAY starts all loops together.** With TOP on, v2.39 brought back only one more loop per round after STOP and PLAY (found on a real SP).
+
+**v2.40** (emulator only so far): **loop 1 by BPM and bars.** ENTER on the LOOP page opens LOOP SETUP. Pick a tempo and 1 to 8 bars, and loop 1 ends by itself at exactly
 that length. Off by default. More: [Loop 1 by BPM and bars](#loop-1-by-bpm-and-bars-v240).
 
-**v2.39** (emulator only so far): **press early, record from the top.** UP on the LOOP page switches TOP on: a tap for loop 2, 3, 4 or the mix then waits until loop 1 is
+**v2.39** (tried on a real SP-808: it works, with an open problem, see below): **press early, record from the top.** UP on the LOOP page switches TOP on: a tap for loop 2, 3, 4 or the mix then waits until loop 1 is
 back at its start, so you have time to get ready. Off by default. More: [Start at the top](#start-at-the-top-v239).
 
-**v2.38** (emulator only so far): **the looper goes on after loop 4.** Tap 1 to 4 records loops 1 to 4 as before. The next tap records one round of
+**v2.38** (tried on a real SP-808: the mix and its undo work): **the looper goes on after loop 4.** Tap 1 to 4 records loops 1 to 4 as before. The next tap records one round of
 everything you hear plus what you play, and that becomes the new loop 1. The other three places are free again, as often as you like. Undo (LEFT) brings the four loops back. More: [The mix after loop 4](#the-mix-after-loop-4-v238).
 
 - **v2.37 works on a real SP-808** (tester, CF / SD build): new loops after a clear have no old sound in them any more, and muted loops stay muted.
@@ -102,7 +104,7 @@ Part of the Rosetta family, after [Rosetta ROM](https://github.com/yuyoi/Rompler
 | KEYS: 8 + 4 voices, MIDI keyboard, velocity, S-EDIT filter / attack / release / reverse / loop, PAD BANK (v1.72) | works on hardware |
 | DDS-DSP: saw / pulse + PW / triangle / detuned unison per voice, layered with the sample (v1.81) | works on hardware |
 | SD / CF cards, up to four 1 GB partitions (v2.09-v2.11) | works on hardware |
-| looper: pad layers, overdub, PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, undo, clear | works on hardware, 4 loops and mute with v2.37 (not tried yet: faders, 32 kHz, the mix after loop 4) |
+| looper: pad layers, overdub, PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, undo, clear | works on hardware, 4 loops and mute with v2.37 (not tried yet: faders, 32 kHz); the mix after loop 4 and TOP work with v2.39, but some loops had clicks or a silent start: open |
 | DDS-DSP tabs LA / ENV, Classic Mac menus, looper stopgap keys (v1.9) | emulator-tested, not on hw yet |
 | ROUTING (Roland's mixer + FX location, presets), LAB (live ADC bars, buttons, LED show), MFX (3 FX insert slots, engine, controls), held keys on the pad LEDs (v1.91) | emulator-tested; menus, LAB BUTTONS / LED SHOW / LCD ICONS / PAD VU and MFX slot select work on hardware (v1.96) |
 | MFX effects per slot: FILTER / DRIVE + CRUSH / DELAY / MOD (v1.97) | slot 1 FILTER / DELAY / MOD **work on hardware**; slots 2 / 3 were silent, fixed in v2.01, emulator-tested |
@@ -156,7 +158,7 @@ two Zip-only commands, and `tools/cf_patch.py` skips them on a card (a Zip behav
   your unit:** the page has no password. So it is off by default, goes back to that at power-off, and only the unit's own buttons can change it.
 ### The mix after loop 4 (v2.38)
 
-Emulator only so far.
+Tried on a real SP-808: the mix, undo and redo work. It had a small click at its beginning there; we are looking into it.
 
 1. Record loops 1 to 4 as always, one tap each.
 2. Tap again: all four go on, and the looper records them together with your playing for one round. The screen says MIX.
@@ -172,7 +174,9 @@ Emulator only so far.
 
 ### Start at the top (v2.39)
 
-Emulator only so far. A tester's idea.
+A tester's idea. On a real SP-808 the recording starts at the top and every pad starts there, too.
+
+**Open problem:** in that test some of the loops had a small click, one was silent for its first 1.5 seconds, and the mix clicked at its start. We don't know the cause yet: it doesn't happen in the emulator.
 
 1. On the LOOP page press **UP**. The screen shows TOP.
 2. Tap whenever you like. The screen says WAIT, and nothing is recorded yet.

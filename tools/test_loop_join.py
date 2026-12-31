@@ -161,7 +161,7 @@ def cases(image, check, only):
         sim, e = joining(); key(sim, bm.K_LEFT); sim.run(3500); check(e.rb(bm.NLAYER) == 1 and not ons(sim, 1) and not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY) and real(sim, 1), 'undo while it is about to come in: never heard, cue real')
         t = sim.t; key(sim, bm.K_RIGHT); sim.run(800); t2, u2 = joined(sim, 1); check(t2 >= t and t2 - t < 500 and abs(place(sim, 1, t2, u2)) < 3, 'redo: back within %.0f ms, in place' % (t2 - t))
         sim, e = joining(); tkey(sim, bm.K_STOP); sim.run(1000); quiet = not ons(sim, 1); ok = not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY) and real(sim, 1); t = sim.t; tkey(sim, bm.K_PLAY); sim.run(3300)
-        a, b = ons(sim, 0, t), ons(sim, 1, t); check(quiet and ok and len(a) == len(b) == 1 and abs(place(sim, 1, b[0], 0)) < 3, 'STOP then PLAY: quiet, cue real, then both from the top / at their place')
+        a, b = ons(sim, 0, t), ons(sim, 1, t); t2, u2 = joined(sim, 1); check(quiet and ok and len(a) == len(b) == 1 and t2 - t < 500 and abs(place(sim, 1, t2, u2)) < 3 and real(sim, 1), 'STOP then PLAY: quiet, cue real, then loop 1 from the top and loop 2 in its middle %.0f ms later (v2.41), %.1f ms off' % (t2 - t, place(sim, 1, t2, u2)))
     if only == 3:
         sim, e = joining(); old = {p: bytes(sim.pads[p]) for p in range(16)}; e.wb(bm.CUR_BANK, 5); sim.pads[1][:16] = bytes.fromhex('00900000009100000090000000370564'); sim.pads[1][20:24] = b'\x00\x91\0\0'; e.wl(bm.CUE_TAB + 4, 0x00900091); sim.run(7000)
         check(not ons(sim, 1) and not e.rb(bm.LHEAD) and not e.rb(bm.LJLAY) and not e.rb(bm.LPEND) and real(sim, 1), "another bank meanwhile: its sample on that pad is not started, and is cued as it should be")

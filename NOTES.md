@@ -1760,6 +1760,15 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - A tap during the take: bars = round(time / bar), at least 1.
 - Test: `tools/test_loop_bars.py`.
 
+## v2.41: PLAY starts all loops together (2026-12-31, emulator only)
+- **Tester, real SP-808, v2.39 card build, loop of 5.4 s, TOP on:** takes start at the top, pads played by hand start there, the mix records and undo / redo switch between it and the 4 loops. SLIP 00, owners 10-13.
+  Faults: after STOP and PLAY one more loop per round; loop 2 a soft click, loop 4 a click at about 1.8 s, loop 3 silent for its first 1.5 s; the mix clicks at its beginning.
+- **PLAY:** `lp_sched` starts one loop per pass, and by the next pass the top was over for the others. `lp_twins` now starts every waiting loop with the same `LAYPH` in the same pass (within 3 ms).
+  `lp_restart` puts the rest on `LJQ`: they join in their middle one after the other (loops under 2 s wait for their place, as before).
+- **The clicks and the silence are open.** Not seen in the model with TOP, 4 loops, stereo and mono, 0.8 and 1.5 KB/ms. A stereo block is 0.495 s and a TOP take is cut about 0.14 s after its start, so its block
+  limits are near 0.35, 0.85, 1.35 and 1.85 s: that fits 1.5 and 1.8 s roughly, so a block that is missing or late is the first suspect. With TOP all 4 loops need their next block at nearly the same moment.
+  Asked for: do the pads have it when played alone (then it is in the recording), and LAB > CARD READS / WRITES / CHECK.
+
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).

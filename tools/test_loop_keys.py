@@ -66,8 +66,9 @@ def main(image_path, out):
     check(sim.state() == 'STOP' and not ons(t, 0) and not ons(t, 1), 'STOP stops all, the loops stay stored')
     press(bm.K_STATUS); t = sim.t; press(bm.K_PLAY); sim.run(L + 50)
     check(sim.state() == 'PLAY' and len(ons(t, 0)) == 1 and len(ons(t, 1)) == 1 and e.rb(bm.V_MULT) == 0, 'loop 1 muted while stopped, PLAY: it runs along silent')
-    check(near(ons(t, 1)[0] - t, ph2, L), 'loop 2 keeps its place (%.0f ms after PLAY)' % (ons(t, 1)[0] - t))
-    press(bm.K_STATUS); sim.run(L + 50); t = sim.t; press(bm.K_PLAY); sim.run(30)
+    tj, _, s0, _, _, _, fl = [j for j in sim.joins if j[1] == 1 and j[0] >= t][-1]; keep = bytes(sim.pads[1]); sim.pads[1][:4] = s0.to_bytes(4, 'big'); into = sim.units(1)[0]; sim.pads[1][:] = keep      # v2.41: it joins in its middle
+    into = (into - sim.units(1)[0]) / test_v09.UNITS_PER_MS; check(fl & 3 == 2 and tj - t < 500 and near(tj - ons(t, 0)[0] - into, ph2, L), 'loop 2 is in %.0f ms after PLAY, %.0f ms into its take, and keeps its place' % (tj - t, into))
+    e.wb(bm.CH_PLAY, 0x0F); press(bm.K_STATUS); sim.run(L + 50); e.wb(bm.CH_PLAY, 0); t = sim.t; press(bm.K_PLAY); sim.run(30)      # (its voice is past its first blocks: the pad is cued from the real start again)
     check(len(ons(t, 0)) == 1 and ons(t, 0)[0] - t < 30, 'PLAY while playing: everything from the top')
 
     sim.run(500); exit_(); check(e.rb(bm.PAGE) == bm.P_HOME and sim.state() == 'PLAY' and e.rb(bm.LRUN), 'EXIT = home, the loops keep playing')
