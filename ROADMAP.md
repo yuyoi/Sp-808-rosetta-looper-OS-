@@ -11,6 +11,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [x] Loop 1: record, close, play
 - [e] Overdub that ends by itself after one loop
 - [e] A new layer records only the input, not the loops that play (v2.35)
+- [e] A new loop after a clear has no old sound in it (v2.37)
 - [ ] Muted loops come back by themselves on a real unit (v2.36 sends the mute again and shows the voices, cause open)
 - [e] PLAY / STOP keys, STATUS A-D mute a loop while it keeps its place, EXIT goes home while the loops play (v2.12)
 - [e] A new loop is heard about 0.3 s after its take ends, in time; loop 1 keeps the time of the closing tap (v2.28)
