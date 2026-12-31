@@ -1742,6 +1742,14 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Limits:** stereo or mono as Roland's sampling page is set; an effect on REC is recorded onto the older loops again; not tried on a real unit: the 5th stream itself, and the load on a slow Zip.
 - Tests: `tools/test_loop_mix.py`, 9 parts with a model of the voices, 9 with Roland's recorder, block writer, disk service and voice fades (`tools/loop_engine.py`).
 
+## v2.39: start at the top (2026-12-31, emulator only)
+- `LTOP` 0x43D0E0 = 1: on (UP on the LOOP page). `LTOPW` 0x43D0E1: 1 = a tap waits, 2 = this take was started for the top.
+- `lp_idle` starts the take when loop 1 has `TOP_LEAD_MS` = 150 ms to go. Roland's recorder needs a moment to start (the unit's own time is not known; the emulator says about 25 ms), and the beginning must not get lost.
+  `mx_extra` then writes the rest up to the top into `LMIXX`: the take runs that much longer, and `lp_layer_done` cuts it off at the front. So the pad starts exactly at the top (`LAYPH` = 0), and a mix is a plain S-E pad.
+- If the recorder is up only after the top (more than 150 ms), it is an ordinary take from there on, played at its own place.
+- A mix also waits until all four loops sound. A second tap, UP, LEFT, STOP or leaving the page takes the waiting tap back.
+- Test: `tools/test_loop_top.py`.
+
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).

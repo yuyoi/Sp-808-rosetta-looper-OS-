@@ -24,7 +24,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] Endless overdub: record round after round without a new tap, the oldest loop makes room (with the decay = the long fading loops of the big loopers)
 - [ ] Loops of 2x and 4x the length
 - [ ] Bounce with fewer than 4 loops (with 4 it is the mix of v2.38)
-- [ ] A new layer waits for the start of loop 1 before it records (a tester's idea, as a setting)
+- [e] A new layer waits for the start of loop 1 before it records (v2.39, UP on the LOOP page; a tester's idea)
 - [ ] Four sounds per layer: pads 1 / 5 / 9 / 13 for loop 1, 2 / 6 / 10 / 14 for loop 2 and so on, swapped while the loop plays (a tester's idea)
 - [ ] Count-in, tempo from the loop, loop length to whole bars
 - [ ] Each control assignable, footswitch included

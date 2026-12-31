@@ -2,6 +2,7 @@
 
 Newest first. "Emulator only" = not tried on a real unit when it came out.
 
+- **v2.39** (emulator only so far): UP on the LOOP page = TOP: a tap for loops 2 to 4 or the mix waits for the start of loop 1 (a tester's idea). Off by default.
 - **v2.38** (emulator only so far): the mix after loop 4. A tap with four loops records them and the input into the new loop 1; undo brings the four back. Also fixed (since v2.28): a loop that came back by redo close to its own end, with a mono or 32 kHz take, could play a short piece of wrong sound.
 - **v2.37** (December 2026, works on a real SP-808): after clearing the looper, a new loop could play a piece of the old one about half a second in (found with a tester on a real SP-808). The SP kept old sound in memory; now a block that is recorded anew is also read anew.
 - **v2.36** (emulator only so far): a tester's muted loops came back by themselves on a real SP-808, with MUTE still on the screen. The cause is not known yet. The mute is now sent again five times a second, and ENTER on the LOOP page has a new page (VOICES) that shows what the voice of every loop does. LAB > CARD CHECK now also counts the recorded blocks it could not compare.

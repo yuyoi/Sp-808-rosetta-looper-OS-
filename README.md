@@ -7,7 +7,10 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.38** (December 2026, emulator only so far): **the looper goes on after loop 4.** Tap 1 to 4 records loops 1 to 4 as before. The next tap records one round of
+**Newest: v2.39** (December 2026, emulator only so far): **press early, record from the top.** UP on the LOOP page switches TOP on: a tap for loop 2, 3, 4 or the mix then waits until loop 1 is
+back at its start, so you have time to get ready. Off by default. More: [Start at the top](#start-at-the-top-v239).
+
+**v2.38** (emulator only so far): **the looper goes on after loop 4.** Tap 1 to 4 records loops 1 to 4 as before. The next tap records one round of
 everything you hear plus what you play, and that becomes the new loop 1. The other three places are free again, as often as you like. Undo (LEFT) brings the four loops back. More: [The mix after loop 4](#the-mix-after-loop-4-v238).
 
 - **v2.37 works on a real SP-808** (tester, CF / SD build): new loops after a clear have no old sound in them any more, and muted loops stay muted.
@@ -163,6 +166,19 @@ Emulator only so far.
 - An effect in the REC position, or one whose return goes to REC, gets recorded onto the older loops again with every mix.
 - If you tap in the first half second of the round (a second in mono), the mix take runs up to that much longer.
 - EXIT or STOP during the mix take: nothing changes, the four loops are still there.
+
+### Start at the top (v2.39)
+
+Emulator only so far. A tester's idea.
+
+1. On the LOOP page press **UP**. The screen shows TOP.
+2. Tap whenever you like. The screen says WAIT, and nothing is recorded yet.
+3. When loop 1 starts again, the new loop is recorded, for exactly one round. So every pad starts at the top of the loop, which also helps when you play the pads by hand.
+
+- Changed your mind while it waits? Tap again.
+- If the loops are stopped, the tap starts them, and the recording starts one round later.
+- Loop 1 itself always starts right at the tap.
+- UP again = off. It is off after power-on.
 
 ### More about the looper, the tuner and changing cards
 
