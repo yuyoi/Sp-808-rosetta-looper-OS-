@@ -10,9 +10,10 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 ## 1. A real looper
 - [x] Loop 1: record, close, play
 - [e] Overdub that ends by itself after one loop
-- [e] A new layer records only the input, not the loops that play (v2.35)
-- [e] A new loop after a clear has no old sound in it (v2.37)
-- [ ] Muted loops come back by themselves on a real unit (v2.36 sends the mute again and shows the voices, cause open)
+- [x] A new layer records only the input, not the loops that play (v2.35)
+- [x] A new loop after a clear has no old sound in it (v2.37)
+- [e] Endless: with 4 loops the next tap mixes them and the input into loop 1 (v2.38)
+- [ ] Muted loops come back by themselves on a real unit (v2.36 sends the mute again and shows the voices, cause open; they stayed muted in a tester's session with v2.37)
 - [e] PLAY / STOP keys, STATUS A-D mute a loop while it keeps its place, EXIT goes home while the loops play (v2.12)
 - [e] A new loop is heard about 0.3 s after its take ends, in time; loop 1 keeps the time of the closing tap (v2.28)
 - [ ] Loop 1 with no gap at all after the closing tap (needs timing on the unit)
@@ -22,7 +23,9 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [e] Overdub decay (v2.26): 0 % = off, 10 % = every overdub turns the loops under it down to 0.9 x their level, 20 % = 0.8 x, and so on (lvk's request)
 - [ ] Endless overdub: record round after round without a new tap, the oldest loop makes room (with the decay = the long fading loops of the big loopers)
 - [ ] Loops of 2x and 4x the length
-- [ ] Bounce: all loops + the input into one new loop
+- [ ] Bounce with fewer than 4 loops (with 4 it is the mix of v2.38)
+- [ ] A new layer waits for the start of loop 1 before it records (a tester's idea, as a setting)
+- [ ] Four sounds per layer: pads 1 / 5 / 9 / 13 for loop 1, 2 / 6 / 10 / 14 for loop 2 and so on, swapped while the loop plays (a tester's idea)
 - [ ] Count-in, tempo from the loop, loop length to whole bars
 - [ ] Each control assignable, footswitch included
 

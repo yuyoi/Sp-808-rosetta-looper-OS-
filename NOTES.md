@@ -1716,7 +1716,7 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Two holes in WGUARD (v2.34), closed now:** a block that could not be read back, and one whose buffer was in use again before anybody looked, both counted as good and no number showed it. Now a failed read-back is tried 3 times, and LAB > CARD CHECK has NOT READ (0x4010FC) and TOO LATE (0x4010FD). They are not what the tester hears (see above).
 - Tests: `tools/test_loop_keys.py` (sent again, slip caught within 0.2 s, voice started again), `tools/test_loop_timing.py` (ENTER goes round four pages).
 
-## v2.37: old sound in a new loop after a clear (2026-12-31, emulator only)
+## v2.37: old sound in a new loop after a clear (2026-12-31, works on a real SP-808)
 - **Tester, real SP-808, v2.35 card build:** empty bank, four loops of 5 s stereo with "a", "b", "c", "d", STOP, DOWN, 10 s wait, four new loops with "1" to "4", START on INSTANT. New loop 1 plays "11aa1111...", loop 2 "bbb222...", loop 3 "3ccc333...", loop 4 "4ddd444...": every pad has its **own** old sound, about half a second in, every round.
 - **Why:** Roland keeps 32 KB pages of the disk in RAM from 0x440000. A table at 0x403320 (56 words) has the number of the block on every page, and the block reader 0x104756 skips the read when the number is right. A pad's first two blocks stay at 0x4C0000 + 64 KB * pad, and a looping pad voice takes them from there every round (0x120F78, bit 0 of byte 9 of the voice's entry at 0x4032DA + 10 * voice; all four pad starts set it).
   The block writer 0x104856 marks only the page it writes from. After a clear, PAD_REFRESH(1) -> 0x10AEDA -> 0x109F7E builds the free list again from the lowest block, so the new loop on pad n gets the blocks the old loop on pad n had. Right number, old sound, no read.
@@ -1724,7 +1724,23 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Fix:** 0x1048AA in the block writer calls `blk_new`: every page with the block that is about to be written gets the number FFFF. That covers all recordings, also on stock pages, and the recorder's and the voices' ring pages.
 - It was never the card: the notes of v2.33-v2.36 on this fault blame reads and writes that got lost. Those guards stay (AGAIN 2 / DIFFERENT 2 was real), but they could not cure this.
 - Tests: `tools/test_block_tags.py` (Roland's loader, reader and writer; it also checks that Roland's own bytes show the fault). `work/exp/freesort.py` (not in the repo): 4 loops, STOP, DOWN, new loops, with the free list built as above: old sound in new loops 1 and 2 without the fix (stereo and mono), none with it.
+- **Tester, real SP-808, v2.37 card build:** same test again: the new loops have only the new sound, no glitches. Muted loops stay muted until their key is pressed (VOICES: owners 10-13, SLIP 00). No click at the start of a layer any more.
 - The D-Beam can play pads while you loop: **PAD TRIG** in the D BEAM section switches that on and off (key 0xD0, S.TRI in these notes; a tester confirmed it on a real SP-808).
+
+## v2.38: the mix after loop 4 (2026-12-31, emulator only)
+- **What:** with 4 loops a tap records one round of the loops + the input. That take is the new loop 1; the old set goes to SNAP (0x43D098, 68 bytes) for undo / redo. `LMIXT` 0x43D086 bit 0 = this take is a mix, bit 1 = its recorder runs.
+- **Recorder without a voice:** Roland's recorder takes one of the 4 voices, and here all 4 play. The boot ROM's audio interrupt (0x6B6) doesn't need one: it records if 0xFFF0D9 is not 0, and copies the new record state 0xFFEFF4 -> 0xFFEF14 at a commit (0xFFF0DC bit 5) if F0DB & F0DE is not 0.
+  So the take runs as channel **4** (mask 0x10), which no voice has. Hooks: `mx_busy` 0x14E6A6, `mx_mon` 0x14EF92, `mx_rec` 0x14F0C6, `mx_stop` 0x14F12A. Time in the interrupt for 4 stereo voices + stereo record: 48-58 % (counted in the emulator; Roland's own most is 3 + record).
+- **Its buffer:** the spare ring pages of voices 1 and 2 (0x5D0000-0x5EFFFF at power-on, else 0x460000 / 0x480000 and up, bits of 0x422139). A walk through Roland's code finds nothing else there while pads play and record.
+- **Levels:** the loops are switched to MIX and REC for the take (`mx_bus`, DSP words 0884 088C 0894 089C, input on MIX 080C). 0x0420 on a switch = level 100, so they go into the mix as loud as you hear them. DEC turns them down there.
+- **The pad:** start = the top of the round inside the take, loop point = the take's start, end = one round later, L-E. So PLAY and the pad itself begin at the top. `LROT` 0x43D08C = where in the round the take began.
+- **The change:** 12 ms before the mix comes in one old loop fades (a voice for the mix), the others go quiet when it starts. In the model: 0.5 ms before its first sample, mix within 1.1 ms of its place.
+- **Start and end in one block:** Roland's voice plays the wrong block after the end of an L-E pad whose start and end lie in the same 32 KB block (0.5 s stereo, 1 s mono at 44.1 kHz). So `mx_extra` lets the take run longer (`LMIXX` 0x43D0DC, units) when the round's start would be
+  that close to the pad's end, and the loop point moves on by as much. Loops shorter than a block get a plain S-E pad.
+  The same fault was in the joins since v2.28: a loop that came in (redo, undo) with less than a block to go. `lj_try` lets it wait for its own start now. Shown in the emulator with the check switched off.
+- **Muted loops** are not in the mix, their voices never stop, they become loops 2 and up. A tap while a loop is still waiting to come in is kept (MIX STARTS SOON) and starts by itself.
+- **Limits:** stereo or mono as Roland's sampling page is set; an effect on REC is recorded onto the older loops again; not tried on a real unit: the 5th stream itself, and the load on a slow Zip.
+- Tests: `tools/test_loop_mix.py`, 9 parts with a model of the voices, 9 with Roland's recorder, block writer, disk service and voice fades (`tools/loop_engine.py`).
 
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
