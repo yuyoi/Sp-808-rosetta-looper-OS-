@@ -65,9 +65,9 @@ def main(image_path, out):
     check(sim.state() == 'PLAY' and n == 3 and not sim.lost, 'DUB with a stuck signal flag + a tap: ends by itself, 3 layers (%s, %d)' % (sim.state(), n))
     sim.stuck = False
     e.wb(bm.LDEBUG, 0); seq = []
-    for _ in range(3):
+    for _ in range(4):
         e.ww(bm.KEY_EVENT, bm.K_ENTER); sim.call('menu', 9); seq.append(e.rb(bm.LDEBUG))
-    check(seq == [1, 2, 0], 'ENTER cycles values -> ms -> off %s' % seq)
+    check(seq == [1, 2, 3, 0], 'ENTER cycles values -> ms -> voices -> off %s' % seq)
     print(ui_gfx.render(shots, out))
     if bad: sys.exit(1)
 

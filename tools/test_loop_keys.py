@@ -40,8 +40,15 @@ def main(image_path, out):
     for v in range(4): e.wb(bm.V_OF_PAD + v, v); e.wb(bm.V_OWNER + v, 0x10 + v); e.wb(bm.V_MULT + v, 0x80); e.wl(bm.V_CB + 4 * v, bm.V_CB_NONE)
     e.stubs[bm.STRIP_PUSH] = lambda e: pushed.append((e.g16(0) >> 8, e.rb(bm.V_MULT + (e.g16(0) >> 8))))
     t = sim.t; r = press(bm.K_STATUS + 1); mid = e.rb(bm.V_MULT + 1); sim.run(L * 2)
-    check(r == 1 and mid == 0 and pushed == [(1, 0)] and not stops(t, 1) and not ons(t, 1) and e.rb(bm.LMUTE) == 2, 'STATUS B mutes loop 2 at once, its voice runs on')
+    check(r == 1 and mid == 0 and set(pushed) == {(1, 0)} and not stops(t, 1) and not ons(t, 1) and e.rb(bm.LMUTE) == 2, 'STATUS B mutes loop 2 at once, its voice runs on')
+    check(L * 2 / 250 < len(pushed) < L * 2 / 190 + 2 and e.rb(bm.LMSLIP) == 0, 'the mute is sent again about five times a second (%d times in %d ms)' % (len(pushed), L * 2))
     sim.call('lp_draw'); shots.append(('loop 2 muted', sim.shot()))
+    e.stubs.pop(bm.V_CALC, None); e.native.append((bm.V_CALC, 0x14F5A0)); e.wb(0x43B6C1, 100)      # Roland's own level x multiplier
+    pushed.clear(); e.wb(bm.V_EFF + 1, 0x64); sim.run(230)                          # Roland's level came back, the multiplier still says silent
+    check((1, 0) in pushed and e.rb(bm.V_EFF + 1) == 0 and e.rb(bm.LMSLIP) == 1, 'a muted voice that got its level back is silent again within 0.2 s, SLIP counts 1')
+    e.ww(bm.MIX_LEVEL + bm.MIX_STEP, 100); pushed.clear(); sim.run(230); check((1, 0) in pushed and e.rb(bm.LMSLIP) == 2, 'the same when only the mixer has a level'); e.ww(bm.MIX_LEVEL + bm.MIX_STEP, 0)
+    e.wb(bm.V_MULT + 1, 0x80); sim.run(12); check(e.rb(bm.V_MULT + 1) == 0 and e.rb(bm.LMSLIP) == 2, 'a voice that started again is muted in the next pass (no slip)')
+    e.wb(bm.LDEBUG, 3); sim.call('lp_draw'); shots.append(('ENTER > voices, loop 2 muted', sim.shot())); e.wb(bm.LDEBUG, 0)
     pushed.clear(); press(bm.K_STATUS + 1); check(pushed == [(1, 0x80)] and not ons(t, 1), 'STATUS B again: back at full level, no restart')
     e.wb(bm.ADC_TAB, 5); pushed.clear(); sim.run(100); check(not pushed, 'a fader that jitters does nothing')
     e.wb(bm.ADC_TAB, 128); sim.run(100); check(pushed == [(0, 65)], 'fader A at half: loop 1 at half %s' % pushed)

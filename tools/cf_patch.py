@@ -105,6 +105,7 @@ DONE2 = re.compile(rb'\x5e...\x0b\x97\x0d\x00\x47.(\x6a\x28\x00\x40\x10\x00)', r
 WGUARD = 0x1BDE00                                         # the recorder's writes: did the whole block really land on the card? (v2.34)
 WG_LBA, WG_BUF, WG_SIG, WG_ON, WG_N, WG_TRY = 0x4010E4, 0x4010E8, 0x4010EC, 0x4010F0, 0x4010F2, 0x4010F3
 WG_AGAIN, WG_BAD, WG_GAVE, WG_AT, WG_CODE, WG_CHECKED = 0x4010F4, 0x4010F5, 0x4010F6, 0x4010F7, 0x4010F8, 0x4010FA
+WG_NOREAD, WG_LATE, WG_END = 0x4010FC, 0x4010FD, 0x401100          # v2.36: blocks nobody compared: could not be read back in WG_TRIES tries; the buffer was in use again
 LEFT, WG_MAGIC, WG_TRIES = 0x401003, 0x6B1D, 3            # LEFT = the boot ROM's count of sectors still to go
 WRITER = re.compile(rb'\xf9\x40\x01\x00\x6f\x70\x00\x04(\x5e\x40\x03\xac)\x0b\x97\x79\x00\x00\x01', re.S)      # the block writer of 1.05 / Rosetta (0x104856)
 WAITS = re.compile(rb'\x68\x68\x46\xda(\x6a\x28\x00\x42\x6b\xe1)\x46\xd2', re.S)                              # the file code's wait for the card (0x106142)
@@ -385,17 +386,20 @@ def wguard_stub():
     a.label('sx'); a.rts()
 
     a.label('look')                                              # the card is done with it (BUSY = 0): how did it end?
-    a.bsr16('sig'); a.mov_l_from_abs(WG_SIG, 0); a.cmp_l_rr(0, 1); a.bne('late')
+    a.bsr16('sig'); a.mov_l_from_abs(WG_SIG, 0); a.cmp_l_rr(0, 1); a.bne16('late')
     a.mov_b_from_abs(LEFT, 'r0l'); a.beq('all')
     a.mov_b_from_abs(WG_N, 'r1l'); a.sub_b_rr('r0l', 'r1l'); a.mov_b_to_abs('r1l', WG_AT); a.mov_w_from_abs(ERROR, 0); a.mov_w_to_abs(0, WG_CODE); a.bra('more')
     a.label('all')
-    a.bsr16('vfy'); a.cmp_b_imm(1, 'r0l'); a.bne('good'); a.mov_l_imm(WG_BAD, 0); a.bsr16('count')
+    a.mov_b_imm(WG_TRIES, 'r1l')                                 # v2.36: a read-back that fails is tried again, then counted (was: taken as good)
+    a.label('cmp'); a.push_l(1); a.bsr16('vfy'); a.pop_l(1); a.mov_b_rr('r0l', 'r0l'); a.beq16('good'); a.cmp_b_imm(1, 'r0l'); a.beq('bad')
+    a.dec_b('r1l'); a.bne('cmp'); a.mov_l_imm(WG_NOREAD, 0); a.bsr16('count'); a.bra16('good')
+    a.label('bad'); a.mov_l_imm(WG_BAD, 0); a.bsr16('count')
     a.label('more')
     a.mov_b_from_abs(WG_TRY, 'r0l'); a.dec_b('r0l'); a.mov_b_to_abs('r0l', WG_TRY); a.beq('gave')
     a.mov_l_imm(WG_AGAIN, 0); a.bsr16('count')
     a.label('issue')
     a.mov_l_from_abs(WG_BUF, 0); a.push_l(0); a.mov_l_from_abs(WG_LBA, 0); a.mov_b_from_abs(WG_N, 'r1l'); a.jsr(WRITE); a.adds4(7); a.rts()
-    a.label('late'); a.mov_b_from_abs(LEFT, 'r0l'); a.beq('good')        # the buffer is in use again: nothing to compare or write any more
+    a.label('late'); a.mov_l_imm(WG_LATE, 0); a.bsr16('count'); a.mov_b_from_abs(LEFT, 'r0l'); a.beq('good')        # the buffer is in use again: nothing to compare or write any more
     a.label('gave'); a.mov_l_imm(WG_GAVE, 0); a.bsr16('count')
     a.label('good'); a.mov_w_imm(0, 0); a.mov_w_to_abs(0, WG_ON); a.rts()
     a.label('count'); a.mov_b_ld(0, 'r1l'); a.inc_b('r1l'); a.beq('cx'); a.mov_b_st('r1l', 0); a.label('cx'); a.rts()
@@ -616,7 +620,7 @@ def mount_stub(mount, entries, init):
     a.sub_l(0, 0)
     for i in range(3): a.mov_l_to_abs(0, LOG + 4 * i)
     a.mov_l_to_abs(0, WLOG); a.mov_b_to_abs('r0l', WLOG + 4)
-    for o in range(RG_LBA, WG_CHECKED + 2, 4): a.mov_l_to_abs(0, o)
+    for o in range(RG_LBA, WG_END, 4): a.mov_l_to_abs(0, o)
     a.mov_w_imm(LOG_MAGIC, 0); a.mov_w_to_abs(0, LOG_ID); a.bsr16('clear')
     a.label('go')
     a.mov_l_from_abs(WRITE, 0); a.cmp_l_imm(0x5A000000 | ROM_WRITE, 0); a.bne('wrok')      # only on the boot ROM we know

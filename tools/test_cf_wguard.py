@@ -37,7 +37,7 @@ def machine(image):
     e, card = test_cf.make(image, bytes([0xEE]) * (512 * 64 * 100), 'generic-2gb', True); e.call(0xF30, limit=5_000_000)
     card.stop = []; e.ww(0x40101E, 0); e.ww(0x40F93A, 0x8000); e.wl(0x40F93C, FIRST); e.wl(C.WRITE, 0x5A000000 | C.PWRITE)
     for o in range(C.WLOG, C.WLOG + 5): e.wb(o, 0)
-    for o in range(C.RG_LBA, C.WG_CHECKED + 2, 4): e.wl(o, 0)
+    for o in range(C.RG_LBA, C.WG_END, 4): e.wl(o, 0)
     for n in range(56): e.ww(0x403320 + 2 * n, 0xFFFF)
     return e, card
 
@@ -96,11 +96,13 @@ def main(path, only=None):
             e, card = machine(image); card.lie = n; ok = write(e, 3); check(ok and on_card(card, 3) == 'new' and log(e) == (n, n, 0), 'the card says yes %d x but keeps the old content: noticed, written again, there (%s)' % (n, log(e)))
     def c4():
         e, card = machine(image); card.stop = [9] * 9; ok = write(e, 3); check(ok and log(e) == (2, 0, 1) and e.rw(C.WG_ON) == 0, 'it never works: it ends after three tries (%s)' % (log(e),)); card.stop = []; ok = write(e, 4); check(ok and on_card(card, 4) == 'new', '  the next block is a normal one')
-        e, card = machine(image); card.readbad = 1; ok = write(e, 3); check(ok and on_card(card, 3) == 'new' and log(e) == (0, 0, 0) and done(e) == 0, 'it can not be read back: left as it is, not counted as checked')
+        e, card = machine(image); card.readbad = 1; ok = write(e, 3); check(ok and on_card(card, 3) == 'new' and log(e) == (0, 0, 0) and done(e) == 1 and e.rb(C.WG_NOREAD) == 0, 'one read-back fails: read again, compared')
+        e, card = machine(image); card.readbad, card.lie = 2, 1; ok = write(e, 3); check(ok and on_card(card, 3) == 'new' and log(e) == (1, 1, 0) and e.rb(C.WG_NOREAD) == 0, 'the card lies AND two read-backs fail: still noticed and written again (%s)' % (log(e),))
+        e, card = machine(image); card.readbad = 9; ok = write(e, 3); check(ok and on_card(card, 3) == 'new' and log(e) == (0, 0, 0) and done(e) == 0 and e.rb(C.WG_NOREAD) == 1, 'it can not be read back at all: left as it is, NOT READ counts 1')
     def c5():
         for left in (True, False):
             e, card = machine(image); card.stop = [20] if left else []; write(e, 3, look=False); idle(e); put(e, RING, bytes(range(1, 255))); n = len(card.log); ok = look_(e)
-            check(ok and len(card.log) == n and log(e) == (0, 0, int(left)), 'nobody looked until the recorder filled the buffer again: nothing is written over it, %s' % ('counted as given up' if left else 'no false alarm'))
+            check(ok and len(card.log) == n and log(e) == (0, 0, int(left)) and e.rb(C.WG_LATE) == 1, 'nobody looked until the recorder filled the buffer again: nothing is written over it, %s' % ('counted as given up' if left else 'no false alarm'))
     def c6():
         e, card = machine(image); card.stop = [20]; write(e, 3, look=False); idle(e); e.er[7] = 0x43F000; e.push32(0x450000); e.s16(0, 12); e.s16(1, 0x4000); e.steps = 0; e.call(READER, sp=e.er[7], limit=90_000_000); idle(e)
         check(on_card(card, 3) == 'new' and log(e) == (1, 0, 0), 'a read comes before anybody looked: the block is written first'); check(bytes(e.ram[0x50000:0x58000]) == OLD, '  and the read still brings its data')

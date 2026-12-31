@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1235, '2.35'              # 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1236, '2.36'              # 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -508,7 +508,7 @@ LAB_TABS = [('ANALOG INPUTS', 'lab_an'), ('BUTTONS', 'lab_bt'), ('LED SHOW', 'la
             # v2.34 CARD CHECK (cf_patch.py WGUARD): recorded blocks read back and compared; written again; of those: the card said yes but had something else;
             # given up; the sector and the error where the last write stopped
             ('CARD CHECK', [('CHECKED', CF_LOG + 0xD8, 0, 0, 'ro', ('hxw',)), ('AGAIN', CF_LOG + 0xD2, 0, 0, 'ro', ('n',)), ('DIFFERENT', CF_LOG + 0xD3, 0, 0, 'ro', ('n',)),
-                            ('GAVE UP', CF_LOG + 0xD4, 0, 0, 'ro', ('n',)), ('STOPPED AT', CF_LOG + 0xD5, 0, 0, 'ro', ('n',)), ('CODE', CF_LOG + 0xD6, 0, 0, 'ro', ('hxw',))]),
+                            ('GAVE UP', CF_LOG + 0xD4, 0, 0, 'ro', ('n',)), ('NOT READ', CF_LOG + 0xDA, 0, 0, 'ro', ('n',)), ('TOO LATE', CF_LOG + 0xDB, 0, 0, 'ro', ('n',)), ('STOPPED AT', CF_LOG + 0xD5, 0, 0, 'ro', ('n',)), ('CODE', CF_LOG + 0xD6, 0, 0, 'ro', ('hxw',))]),
             # v2.33 CARD READS (cf_patch.py RGUARD): what the pads and loops read, blocks that did not arrive and were asked for again, given up (silence)
             ('CARD READS', [('READS', CF_LOG + 0xBA, 0, 0, 'ro', ('hxw',)), ('AGAIN', CF_LOG + 0xBC, 0, 0, 'ro', ('n',)), ('LOST', CF_LOG + 0xBD, 0, 0, 'ro', ('n',))]),
             # v2.02 CARD LOG: the last trouble the CF mount stub had (cf_patch.py LOG; CF builds with an ATA card only)
@@ -601,7 +601,7 @@ def VX(k): return VUI + vocdsp.UI_KEYS.index(k)
 INIT_LOOP = []                                  # Looper v2 lane
 STRS_LEAD = []                                  # (label, text): lead lane
 STRS_MFX = []                                   # MFX lane
-STRS_LOOP = [('s_lv_dbg1', 'TRACE  ENTER=MS'), ('s_lv_dbg2', 'MS SINCE PRESS  ENTER=OFF')]   # Looper v2 lane
+STRS_LOOP = [('s_lv_dbg1', 'TRACE  ENTER=MS'), ('s_lv_dbg2', 'MS SINCE PRESS  ENTER=VOICES')]   # Looper v2 lane
 LV_TRT = LANE_RAM['loop'][0]                    # 16 words: ms since the last looper press, per trace entry
 LV_T0 = LANE_RAM['loop'][0] + 0x20              # long: tick of the last looper press
 LV_IDLE1 = LANE_RAM['loop'][0] + 0x24           # byte: 1 = the looper take's first record idle not traced yet
@@ -630,11 +630,16 @@ LJLAY, LJTRY, LHEAD, LCLOSED, LJOFF = (_lj + 0x78 + i for i in range(5))        
 INIT_LOOP += [(v, 0) for v in (LJLAY, LJTRY, LHEAD, LCLOSED, LJOFF)]             # + 1 that joins, tries, bits: cue is not the real one, tap time ok, 1 = off
 JOIN_MIN_MS, JOIN_TAIL_MS, JOIN_LEADS = 2000, 500, (300, 700, 1500)              # shorter loops wait for their start as before
 JOIN_LOST = 4300                              # units: more than this to go = the moment went by
+# v2.36: on a real unit muted loops came back with MUTE still on the screen. The mute was sent only when it changed; now also every LMUTE_MS.
+LMSENT, LMAGAIN, LMSLIP = _lj + 0x80, _lj + 0x84, _lj + 0x85                     # long: when; bit 0 = send again in this pass; count: muted, but the
+LMUTE_MS = 200                                                                   # level Roland has for that voice was not 0
+INIT_LOOP += [(LMAGAIN, 0), (LMSLIP, 0)]
 PAD_CUE, CUE_DIRTY, CUE_TAB, CUE_LOADED, CUE_MASK = 0x122000, 0x422130, 0x422176, 0x403340, 0x16A19A
 PAD_TAB, PAD_STATE, CH_PLAY, CH_STATE = 0x4225B4, 0x4275AE, 0xFFF0D8, 0xFFEF34
 INIT_LOOP += [(LDEC, 0)] + [(LGAIN + i, 0x80) for i in range(4)]
 V_OWNER, V_OF_PAD, V_STRIP, V_MULT, V_CB = 0x43B631, 0x43B635, 0x43B649, 0x43B6C4, 0x43B6DC
 V_CB_NONE, V_CALC, STRIP_PUSH = 0x14F432, 0x14F56E, 0x135882
+V_EFF, MIX_LEVEL, MIX_STEP = 0x43B629, 0x42202E, 0x2A              # level x multiplier; the level word of mixer group 0 (= voice 0), next group
 FX_LOAD_PATCH, FX_PATCH_BUF = 0x1081D6, 0x42235E   # stock: load the FX patch at er0 (algorithm word first); current patch
 MF_CODE_NAMES = ['OFF', 'SEND/RETURN', 'TR.A PRE-EQ', 'TR.A POST-EQ', 'TR.B PRE-EQ', 'TR.B POST-EQ', 'TR.C PRE-EQ',
                  'TR.C POST-EQ', 'TR.D PRE-EQ', 'TR.D POST-EQ', 'MIC/LINE PRE-EQ', 'MIC/LINE POST', 'MASTER', 'RECORD',
@@ -996,8 +1001,8 @@ def build():
     a.label('ky_ntn')
     a.cmp_b_imm(P_LOOP, 'r0l'); a.bne16('k_other')
     a.cmp_w_imm(K_ENTER, 5); a.bne('kl_nent')                     # LOOP page: ENTER = debug trace on/off
-    a.mov_b_from_abs(LDEBUG, 'r0l'); a.inc_b('r0l'); a.cmp_b_imm(3, 'r0l'); a.bcs('lv_dbgm'); a.mov_b_imm(0, 'r0l')
-    a.label('lv_dbgm'); a.mov_b_to_abs('r0l', LDEBUG); a.bra16('redraw')       # ENTER: trace values / ms / off
+    a.mov_b_from_abs(LDEBUG, 'r0l'); a.inc_b('r0l'); a.cmp_b_imm(4, 'r0l'); a.bcs('lv_dbgm'); a.mov_b_imm(0, 'r0l')
+    a.label('lv_dbgm'); a.mov_b_to_abs('r0l', LDEBUG); a.bra16('redraw')       # ENTER: trace values / ms / voices / off
     a.label('kl_nent')                                            # (Looper v2 gets the ASSIGN menu)
     a.cmp_w_imm(K_EXIT, 5); a.beq16('k_other')                    # v2.12: EXIT = home, the loops keep playing (STOP stops)
     a.cmp_w_imm(K_LEFT, 5); a.bne('kl_nl')                        # LEFT = undo the last layer
@@ -5097,6 +5102,9 @@ def build():
     a.btst_abs(0, LRUN); a.bne('lvl_go'); a.rts()
     a.label('lvl_go')
     a.push_l(5); a.push_l(6)
+    set_byte(LMAGAIN, 0); since(LMSENT); a.cmp_l_imm(LMUTE_MS, 0); a.bcs('lvl_all')
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LMSENT); set_byte(LMAGAIN, 1)              # this pass sends every mute again
+    a.label('lvl_all')
     for i in range(MAX_LAYERS):
         nx, live, go = uniq('lvn'), uniq('lvv'), uniq('lvg')
         a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i, 'r0l'); a.bls16('lvl_out')
@@ -5135,14 +5143,19 @@ def build():
 
     a.label('lp_voice')                                         # r0l = pad, r6l = level 0-0x80 for the voice that plays it
     a.extu_w(0); a.extu_l(0); a.mov_l_rr(0, 5); a.mov_l_imm(V_OF_PAD, 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r0l')
-    a.cmp_b_imm(4, 'r0l'); a.bcc('lpv_x')
+    a.cmp_b_imm(4, 'r0l'); a.bcc16('lpv_x')
     a.mov_l_imm(V_OWNER, 1); a.add_l_rr(0, 1); a.mov_b_ld(1, 'r1l')
-    a.add_b_imm(0x10, 'r5l'); a.cmp_b_rr('r5l', 'r1l'); a.bne('lpv_x')          # the voice went to something else
+    a.add_b_imm(0x10, 'r5l'); a.cmp_b_rr('r5l', 'r1l'); a.bne16('lpv_x')          # the voice went to something else
     a.mov_l_rr(0, 5)                                            # er5 = voice
     a.shll_l2(0); a.mov_l_imm(V_CB, 1); a.add_l_rr(0, 1); a.mov_l_ind(1, 0)
-    a.cmp_l_imm(V_CB_NONE, 0); a.bne('lpv_x')                   # fading out: Roland's
-    a.mov_l_imm(V_MULT, 1); a.add_l_rr(5, 1); a.mov_b_ld(1, 'r0l'); a.cmp_b_rr('r6l', 'r0l'); a.beq('lpv_x')
-    a.mov_b_st('r6l', 1)
+    a.cmp_l_imm(V_CB_NONE, 0); a.bne16('lpv_x')                   # fading out: Roland's
+    a.mov_l_imm(V_MULT, 1); a.add_l_rr(5, 1); a.mov_b_ld(1, 'r0l'); a.cmp_b_rr('r6l', 'r0l'); a.bne('lpv_set')
+    a.mov_b_rr('r6l', 'r6l'); a.bne16('lpv_x'); a.btst_abs(0, LMAGAIN); a.beq16('lpv_x')                       # muted already: once more now and then
+    a.push_l(1); a.mov_l_imm(V_EFF, 1); a.add_l_rr(5, 1); a.mov_b_ld(1, 'r1l'); a.bne('lpv_slip')
+    a.mov_w_imm(MIX_STEP, 0); a.mulxu_w(5, 0); a.add_l_imm(MIX_LEVEL, 0); a.mov_w_ld(0, 0); a.beq('lpv_ok')
+    a.label('lpv_slip'); a.mov_b_from_abs(LMSLIP, 'r0l'); a.inc_b('r0l'); a.beq('lpv_ok'); a.mov_b_to_abs('r0l', LMSLIP)
+    a.label('lpv_ok'); a.pop_l(1)
+    a.label('lpv_set'); a.mov_b_st('r6l', 1)
     a.mov_l_rr(5, 0); a.jsr(V_CALC)
     a.mov_l_imm(V_STRIP, 1); a.add_l_rr(5, 1); a.mov_b_ld(1, 'r0l'); a.mov_b_rr('r5l', 'r0h')
     a.mov_w_imm(0x1000, 8); a.jsr(STRIP_PUSH)
@@ -5356,7 +5369,28 @@ def build():
     a.label('tf_l'); a.mov_b_st('r0l', 1); a.adds1(1)
     a.mov_b_ld_disp(1, 2, 'r0h'); a.mov_b_ld_disp(2, 2, 'r0l'); a.bsr16('hex4')
     putc(' '); a.rts()
+    a.label('lv_vox')                                           # v2.36: "1* P00 V0 O10 M00 L00 D00 C0": loop, * = muted, pad, voice, its owner (10 + pad),
+    a.push_l(2); a.push_l(3)                                    # multiplier, level x multiplier, level in the mixer, 1 = Roland fades it out
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, LDRAW_T); a.bsr16('gfx_clear')
+    a.mov_l_imm(DBGTXT, 1); puts_ram('LOOP VOICES  SLIP '); a.mov_b_from_abs(LMSLIP, 'r0l'); a.bsr16('hex2'); puts_ram(' ENT=OFF\0')
+    D.text(1, 1, DBGTXT, 'font_tiny')
+    for i in range(MAX_LAYERS):
+        on, st, nv, cb, ce = (uniq(k) for k in ('vxo', 'vxs', 'vxn', 'vxc', 'vxe'))
+        a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(i, 'r0l'); a.bls16('vx_out')
+        a.mov_l_imm(DBGTXT, 1); putc(str(i + 1)); a.btst_abs(i, LMUTE); a.bne(on); putc(' '); a.bra(st)
+        a.label(on); putc('*'); a.label(st)
+        puts_ram(' P'); a.mov_b_from_abs(LAYPAD + i, 'r0l'); a.bsr16('hex2')
+        a.mov_b_from_abs(LAYPAD + i, 'r3l'); a.extu_w(3); a.extu_l(3); a.add_l_imm(V_OF_PAD, 3); a.mov_b_ld(3, 'r3l'); a.extu_w(3); a.extu_l(3)
+        puts_ram(' V'); a.mov_b_rr('r3l', 'r0l'); a.bsr16('hex2'); a.cmp_b_imm(4, 'r3l'); a.bcc16(nv)
+        for ch, base in ((' O', V_OWNER), (' M', V_MULT), (' L', V_EFF)):
+            puts_ram(ch); a.mov_l_rr(3, 0); a.add_l_imm(base, 0); a.mov_b_ld(0, 'r0l'); a.bsr16('hex2')
+        puts_ram(' D'); a.mov_w_imm(MIX_STEP, 0); a.mulxu_w(3, 0); a.add_l_imm(MIX_LEVEL, 0); a.mov_w_ld(0, 0); a.bsr16('hex2')
+        puts_ram(' C'); a.mov_l_rr(3, 0); a.shll_l2(0); a.add_l_imm(V_CB, 0); a.mov_l_ind(0, 0); a.cmp_l_imm(V_CB_NONE, 0); a.beq(cb); putc('1'); a.bra(ce)
+        a.label(cb); putc('0'); a.label(ce)
+        a.label(nv); putc('\0'); D.text(1, 8 + 6 * i, DBGTXT, 'font_tiny')
+    a.label('vx_out'); a.bsr16('gfx_flush'); a.pop_l(3); a.pop_l(2); a.rts()
     a.label('lp_draw_dbg')
+    a.mov_b_from_abs(LDEBUG, 'r0l'); a.cmp_b_imm(3, 'r0l'); a.beq16('lv_vox')
     a.push_l(2); a.push_l(3)
     a.jsr('now_ms0'); a.mov_l_to_abs(0, LDRAW_T)
     a.bsr16('gfx_clear')
