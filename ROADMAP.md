@@ -26,7 +26,8 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] Bounce with fewer than 4 loops (with 4 it is the mix of v2.38)
 - [e] A new layer waits for the start of loop 1 before it records (v2.39, UP on the LOOP page; a tester's idea)
 - [ ] Four sounds per layer: pads 1 / 5 / 9 / 13 for loop 1, 2 / 6 / 10 / 14 for loop 2 and so on, swapped while the loop plays (a tester's idea)
-- [ ] Count-in, tempo from the loop, loop length to whole bars
+- [e] Loop length in whole bars: BPM + 1 to 8 bars in LOOP SETUP (v2.40, lvk's idea)
+- [ ] Count-in / click, tempo from the loop, other time signatures
 - [ ] Each control assignable, footswitch included
 
 ## 2. Effects as an instrument

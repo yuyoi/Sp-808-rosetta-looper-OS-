@@ -7,7 +7,10 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.39** (December 2026, emulator only so far): **press early, record from the top.** UP on the LOOP page switches TOP on: a tap for loop 2, 3, 4 or the mix then waits until loop 1 is
+**Newest: v2.40** (December 2026, emulator only so far): **loop 1 by BPM and bars.** ENTER on the LOOP page opens LOOP SETUP. Pick a tempo and 1 to 8 bars, and loop 1 ends by itself at exactly
+that length. Off by default. More: [Loop 1 by BPM and bars](#loop-1-by-bpm-and-bars-v240).
+
+**v2.39** (emulator only so far): **press early, record from the top.** UP on the LOOP page switches TOP on: a tap for loop 2, 3, 4 or the mix then waits until loop 1 is
 back at its start, so you have time to get ready. Off by default. More: [Start at the top](#start-at-the-top-v239).
 
 **v2.38** (emulator only so far): **the looper goes on after loop 4.** Tap 1 to 4 records loops 1 to 4 as before. The next tap records one round of
@@ -179,6 +182,22 @@ Emulator only so far. A tester's idea.
 - If the loops are stopped, the tap starts them, and the recording starts one round later.
 - Loop 1 itself always starts right at the tap.
 - UP again = off. It is off after power-on.
+
+### Loop 1 by BPM and bars (v2.40)
+
+Emulator only so far. lvk's idea: loops that fit a tempo, so they can run next to a drum machine or a song.
+
+1. On the LOOP page press **ENTER**: LOOP SETUP. Up / down picks a row, the VALUE dial changes it.
+2. Set LOOP 1 LENGTH to BARS, then BPM (40 to 240) and BARS (1 to 8, in 4/4). EXIT goes back.
+3. Press PAD SAMPLING and play. The screen counts bars and beats (BAR 2.3/4), and the loop closes by itself after the last bar.
+
+- Loops 2 to 4 and the mix always get the length of loop 1, as before.
+- Want fewer bars? Tap while it records: the bar line nearest to your tap becomes the end.
+- For a silent loop to play over, record loop 1 with nothing playing.
+- The SP doesn't play a click here, and it doesn't follow MIDI clock. The tempo only sets the length.
+- A new BPM counts for the next loop 1. Loops you already have don't change.
+
+LOOP SETUP also has START AT THE TOP, DECAY and TRACE (the numbers for a bug report; until v2.39 ENTER went through them). Everything is back to its default after power-on.
 
 ### More about the looper, the tuner and changing cards
 

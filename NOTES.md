@@ -1750,6 +1750,16 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - A mix also waits until all four loops sound. A second tap, UP, LEFT, STOP or leaving the page takes the waiting tap back.
 - Test: `tools/test_loop_top.py`.
 
+## v2.40: LOOP SETUP, loop 1 by BPM and bars (2026-12-31, emulator only)
+- Page `P_LSET` 0x20, a Mac page (`pid` lo) without a tile: ENTER on the LOOP page opens it, EXIT goes back. For the looper it counts as the LOOP page (redo, waiting taps, PLAY / STOP, STATUS A-D);
+  PAD SAMPLING goes to the LOOP page and records.
+- RAM 0x43D0E2: `LSYNC` (1 = by bars), `LBPM`, `LBARS`, `LSCUR`, `LSTAB`, `LBARN` (bars of this take), `LTGT` 0x43D0E8 (long, units of 16 samples, 0 = by taps), `LTGMS` 0x43D0EC (long, ms). 0xF0-0xFF are free.
+- `lp_target` (take starts): units = bars x 1875 x (units per ms << 13) / (64 x BPM), rounded; the VARI speed is in the rate. The error is half a unit (0.18 ms) per round, plus up to 0.004 % from the rate table.
+- `rec_idle` stops the take 150 ms after the last bar, `lp_layer_done` cuts it to `LTGT`. A take that is too short (disk full) is refused.
+- The loop's clock is set from the end of the recording, minus what was recorded too much. Counting from `REC_T0` was 18 ms late: it starts with the first idle pass, not with the recorder.
+- A tap during the take: bars = round(time / bar), at least 1.
+- Test: `tools/test_loop_bars.py`.
+
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).
