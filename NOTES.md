@@ -1788,7 +1788,7 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 
 ## v2.43: the OS knows that a touch screen is there (2027-01-01, emulator only)
 - Up to now a touch screen could only press keys and look at the picture. Now it says "I am here", and the OS keeps a table of the open page for it: every setting with name, value, limits, words, locked or not. It sets or chooses any of them directly.
-- **The whole protocol is at the top of `tools/touch_os.py`.** Short: MIDI channel 16 (over the slot or the MIDI plug), controller 30 = 4 "I am here" (once a second, gone after 3 s), 5 set, 6 choose, 7 answer a window (YES / NO); controllers 20-27 = value, setting, page number, order number, check.
+- **The whole protocol is at the top of `tools/touch_os.py`.** Short: MIDI channel 16 (over the slot or the MIDI plug), controller 30 = 4 "I am here" (once a second, gone after 3 s), 5 set, 6 choose, 7 answer a window (YES / NO), 8 open a screen by number; controllers 20-27 = value, setting, page number, order number, check.
   The table is at RAM 0x43F100. PG in it changes with every new page, and an order with an old PG is refused, so a late touch can't change the wrong thing. A window ("ARE YOU SURE?") has its own PG, and its words are in the table.
 - **For the slot:** the table also goes out in blocks of 136 bytes, changed settings first. Two blocks with `READY` / `TAKEN`, so the patch never sends a half-written one, and a check for each part, because about 1 % of the lines arrive damaged.
   In the emulator, with that damage and a line at any moment, a change was complete on the other side after 2.7 blocks on average, 4 at most.

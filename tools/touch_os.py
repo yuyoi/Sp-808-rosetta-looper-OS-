@@ -5,6 +5,8 @@ GLASS -> OS, as MIDI on channel 16 (over the slot, or the MIDI plug): controller
   5  set a setting: 20-23 = the value, 28 bits with sign, highest first; 24 = the setting's number; 25 = PG from the table; 26 = the order's number, another one each time, comes back with the answer
   6  choose a setting (move the cursor there): 24, 25, 26 as above
   7  answer the open window: value 1 = YES, 0 = NO; 25, 26 as above
+  8  open screen number (value), from any page: 24 and 25 don't count. Only the ones that Roland opens by a key or a menu row without asking anything first (OPEN), others 83h: choose them in their menu.
+     82h = not now: a take is running or waits, the disk works, or a page is open that has to be finished first (STAY)
 27 = the check of an order: s1 = s2 = 0, for controllers 20-26 and then the command: s1 += b, s2 += s1; (s2 + 15h) and 7Fh. A wrong one: no order, no answer, send it again. The same number twice is done once.
 Done in the main loop, where the dial is done, by Roland's own functions: 0x128A92 chooses, 0x12907C sets (limits, the handler, the picture, all as with the dial).
 
@@ -20,7 +22,7 @@ OS -> GLASS: the table at TB, always whole, always up to date while the glass is
       +4 value, +8 lowest, +12 highest (longs), +16 name (16), +32 the value in the unit's own words (16), as last drawn, without the spaces around it. Names and words end with 0 and may be empty
   end: SEQ, and SEQ inverted. SEQ at the top changes before anything else does, the one at the end after everything: a copy is good when all three fit.
 
-For the patch that sends the table over the slot, 136 bytes at a time: two blocks at BLOCKS, READY (ours) = the one to send next, TAKEN (the patch's) = the one it is sending. In front of byte 0: TAKEN = READY.
+For the patch that sends the table over the slot, 136 bytes at a time: two blocks at BLOCKS, READY (ours) = the one to send next, TAKEN (the patch's) = the one it is sending. In front of byte 0: TAKEN = READY. Ours writes only the other one, and only while both are the same.
   0-31 head: 1, counter, +2..+11 and +14..+31 of the table, check.   32-83, 84-135: a setting each: PG (0 none), its number, the 48 bytes, check.   Check: s1 = 5Ah, s2 = 0, every byte: s1 += b, s2 += s1; s1, s2.
   What changed goes first and three times, then all in turn."""
 from h8asm import Asm
@@ -32,10 +34,13 @@ KTAB, TSEEN, ORIG, TDST, LPTR, LO, HI, LROW, LCOL, LBEST, LDEEP = (V + 0x10 + 4 
 TANY, TPIX, TROW, TX0 = (V + 0x3C + i for i in range(4))
 DIRTY, LASTK, LTAG, SNAP, KMSG, COUNTER = 0x43F7C4, 0x43F7DC, 0x43F7DD, 0x43F7DE, 0x43F7E0, 0x43F7E4
 BLOCKS, READY, TAKEN, BLK = 0x43F6B0, 0x43F7C0, 0x43F7C1, 136
+OPEN = (5, 6, 7, 8, 9, 0x0A, 0x0B, 0x0C, 0x0D, 0x28, 0x29, 0x2A, 0x2B, 0x2F, 0x41, 0x42, 0x43, 0x52, 0x57, 0x58, 0x5A)
+STAY = (0, 1, 2, 3, 4, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24)     # disk messages, eject, song and pad recording
+GO = 0x13FC0E
 KMAN, URG, PK = 0x43F7E8, 0x43F7EC, 0x43F7ED
 WINDOW, WINMAN, MSGHAND, MSGLIST, SURE = 0x166C60, 0x42791E, 0x14D284, 0x43B5C0, 0x16A206     # Roland's windows: the record they all share; where the open one is: flags(word), picture list, settings, handler; of messages: handler, list; "ARE YOU SURE?"
 KPAGE, PREC, ROWS, ROWAT, KOURS, WBUF = V + 0x6C, V + 0x70, V + 0x74, V + 0x78, V + 0x7C, V + 0x80
-SETQ, SETC, TBUF, ROOT, OC1, OC2, INIT = V + 0x40, V + 0x48, V + 0x50, V + 0x60, V + 0x64, V + 0x68, [(TMON, 0), (HERE, 0), (SETP, 0), (SETD, 0), (TACT, 0), (PGN, 0), (SEQ, 0), (TB + 6, 0), (TB + 7, 0), (READY, 0), (TAKEN, 1), *((BLOCKS + i, 0) for i in (0, 1, 30, 31, BLK, BLK + 1, BLK + 30, BLK + 31)), *((BLOCKS + BLK * j + 32 + 52 * i, 0) for i in (0, 1) for j in (0, 1))]
+SETQ, SETC, TBUF, ROOT, OC1, OC2, INIT = V + 0x40, V + 0x48, V + 0x50, V + 0x60, V + 0x64, V + 0x68, [(TMON, 0), (HERE, 0), (SETP, 0), (SETD, 0), (TACT, 0), (PGN, 0), (SEQ, 0), (TB + 6, 0), (TB + 7, 0), (READY, 0), (TAKEN, 0), *((BLOCKS + i, 0) for i in (0, 1, 30, 31, BLK, BLK + 1, BLK + 30, BLK + 31)), *((BLOCKS + BLK * j + 32 + 52 * i, 0) for i in (0, 1) for j in (0, 1))]
 TABLE, CHOSEN, RECORD, SCR, PENDING, UIFLAGS, DEFAULT, CHARFN = 0x426D7C, 0x403126, 0x4278F6, 0x4278FC, 0x4278FE, 0x42790E, 0x166B08, 0x401EC8
 CHOOSE, SETVAL, VALUE, LIMITS, DRAW1, PLAYING = 0x128A92, 0x12907C, 0x128FFA, 0x128EC2, 0x128DA8, 0x141C14
 MENU, MENU_AT, MENU_GO, CUR1, CUR2 = 0x13FE56, 0x427902, 0x13FFC4, 0x400434, 0x400438          # a page that is a list of questions ("Divide?"); the boot ROM's two "write here" (letters / pixels)
@@ -53,7 +58,7 @@ def code(x):
 
     # ---- controller 30 with a value from 4 on (r1h), in the MIDI handler. Keeps er1-er6
     a.label('cc'); a.cmp_b_imm(4, 'r1h'); a.bne('cc_cmd'); sb(1, HERE); a.rts()
-    a.label('cc_cmd'); a.cmp_b_imm(8, 'r1h'); a.bcc16('cc_x')
+    a.label('cc_cmd'); a.cmp_b_imm(9, 'r1h'); a.bcc16('cc_x')
     a.push_l(1); a.mov_w_imm(0, 1)                                        # the check: r1l = s1, r1h = s2
     for i in range(7): a.mov_b_from_abs(x['reg'] + i, 'r0l'); a.add_b_rr('r0l', 'r1l'); a.add_b_rr('r1l', 'r1h')
     a.mov_w_disp(2, 7, 0); a.add_b_rr('r0h', 'r1l'); a.add_b_rr('r1l', 'r1h'); a.add_b_imm(0x15, 'r1h'); a.and_b_imm(0x7F, 'r1h'); a.mov_b_from_abs(x['reg'] + 7, 'r0l'); a.mov_b_rr('r1h', 'r0h'); a.pop_l(1)
@@ -232,7 +237,7 @@ def code(x):
     a.mov_b_from_abs(SETP, 'r0h'); a.cmp_b_rr('r0h', 'r4l'); a.beq('d_got'); a.rts()                                           # another one came in just now: next pass
     a.label('d_got'); a.mov_b_to_abs('r4l', SETD)
     a.mov_b_from_abs(SETC + 6, 'r0l'); a.mov_b_from_abs(LTAG, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne('d_new'); a.rts()                      # the same one again: it has its answer
-    a.label('d_new'); a.mov_b_to_abs('r0l', LTAG); a.mov_b_imm(0x81, 'r5l'); a.mov_b_from_abs(SETC + 5, 'r0l'); a.mov_b_from_abs(PGN, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne16('d_say')
+    a.label('d_new'); a.mov_b_to_abs('r0l', LTAG); a.mov_b_from_abs(SETC + 7, 'r0l'); a.cmp_b_imm(8, 'r0l'); a.beq16('d_scr'); a.mov_b_imm(0x81, 'r5l'); a.mov_b_from_abs(SETC + 5, 'r0l'); a.mov_b_from_abs(PGN, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne16('d_say')
     a.mov_b_from_abs(SETC + 7, 'r0l'); a.cmp_b_imm(7, 'r0l'); a.beq16('d_win'); a.mov_b_imm(0x84, 'r5l'); a.mov_b_from_abs(KPOP, 'r0l'); a.bne16('d_say'); a.mov_b_imm(0x81, 'r5l')
     a.mov_w_from_abs(SCR, 0); a.mov_w_from_abs(PENDING, 1); a.cmp_w_rr(1, 0); a.bne16('d_say')                                  # on its way to another page
     a.mov_b_imm(0x83, 'r5l'); a.mov_b_from_abs(SETC + 4, 'r0l'); a.mov_b_from_abs(CNT, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bcc16('d_say')
@@ -248,6 +253,24 @@ def code(x):
     a.bsr16('number')
     a.mov_l_rr(2, 0); a.jsr(SETVAL); a.mov_b_imm(0x80, 'r5l')
     a.label('d_say'); a.bsr16('begin'); a.mov_b_from_abs(SETC + 6, 'r0l'); a.mov_b_to_abs('r0l', TB + 14); a.mov_b_to_abs('r5l', TB + 15); a.bsr16('end'); a.rts()
+
+    a.label('d_scr')                                                     # open a screen
+    a.mov_b_imm(0x84, 'r5l'); a.mov_b_from_abs(KPOP, 'r0l'); a.bne16('d_say'); a.bsr16('number'); a.mov_b_imm(0x83, 'r5l'); a.mov_l_rr(2, 0); a.bsr16('d_open'); a.beq16('d_say')
+    a.mov_b_imm(0x82, 'r5l')
+    for v in x['busy']: a.mov_b_from_abs(v, 'r0l'); a.bne16('d_say')
+    a.mov_w_from_abs(PENDING, 0); a.mov_w_from_abs(SCR, 1); a.cmp_w_rr(1, 0); a.bne16('d_say')
+    a.bsr('d_stay'); a.bne16('d_say')
+    a.mov_w_rr(2, 0); a.push_l(2); a.push_l(5); a.jsr(GO); a.pop_l(5); a.pop_l(2); a.mov_w_from_abs(PENDING, 0); a.and_b_imm(0x7F, 'r0h'); a.cmp_w_rr(2, 0); a.bne16('d_say')          # Roland said no (pads are being sampled)
+    a.mov_b_imm(0x80, 'r5l'); a.bra16('d_say')
+    a.label('d_stay')                                                    # r0l = one of STAY? Z = no
+    for n in STAY: a.cmp_b_imm(n, 'r0l'); a.beq16('d_yes')
+    a.bra16('d_no')
+    a.label('d_open')                                                    # er0 = one of OPEN? Z = no
+    a.cmp_l_imm(0x6C, 0); a.bcc16('d_no')
+    for n in OPEN: a.cmp_b_imm(n, 'r0l'); a.beq16('d_yes')
+    a.label('d_no')
+    a.mov_b_imm(0, 'r0h'); a.rts()
+    a.label('d_yes'); a.mov_b_imm(1, 'r0h'); a.rts()
 
     a.label('d_win')                                                     # YES or NO for the window: as the unit's own key, pressed and let go
     a.mov_b_imm(0x83, 'r5l'); a.mov_b_from_abs(KPOP, 'r0l'); a.beq16('d_say'); a.bsr16('number'); a.mov_w_imm(0xB0, 3); a.mov_l_rr(2, 2); a.beq('d_key')

@@ -6285,7 +6285,7 @@ def main(raw, outdir):
     assert CODE_BASE + len(blob) < wu_os.BASE and wu_os.BASE + wu_os.ROOM <= ANIM_BASE
     wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE), cmd=DISK_CMD,
                           force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO, sig=labels['drive_sig']))
-    TOUCH = touch_os.apply(img, dict(now=labels['now_ms0'], screen=SCREEN, reg=RM_REG, pages=labels['tm_pages'], page=PAGE, menu=KDMENU, menusel=KDMSEL, draw=labels['draw'], remkey=wu_os.REMKEY, msg=MSG, rkr=RKR, rkw=RKW, rkq=RKQ))
+    TOUCH = touch_os.apply(img, dict(now=labels['now_ms0'], screen=SCREEN, reg=RM_REG, pages=labels['tm_pages'], page=PAGE, menu=KDMENU, menusel=KDMSEL, draw=labels['draw'], remkey=wu_os.REMKEY, msg=MSG, rkr=RKR, rkw=RKW, rkq=RKQ, busy=(MSTATE, DISK_CMD)))
     def ram_init(a):                        # once per power-on, before the animation
         a.mov_l_imm(MAGIC, 0); a.mov_l_to_abs(0, CANARY)
         a.mov_b_imm(0, 'r0l')

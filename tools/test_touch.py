@@ -71,7 +71,7 @@ def order(e, cmd, k, v, pg, tag, bad=0):
 
 
 CCAT = int.from_bytes(img[B.MIDI_CC_SLOT - 0x100000:][:4], 'big')
-lab = T.code(dict(now=0x123456, screen=5, reg=REG, pages=0x123456, page=0x43C004, menu=0x43C004, menusel=0x43C004, draw=0x123456, rkr=0x43C801, rkw=0x43C802, rkq=0x43C810, remkey=0x43C004, msg=0x43C004)); lab.assemble(); o = lab.labels['p_go'] - 0x100000 + 4 * 6; assert img[o] == 0x5E; NOWAT = int.from_bytes(img[o + 1:o + 4], 'big')
+lab = T.code(dict(now=0x123456, screen=5, reg=REG, pages=0x123456, page=0x43C004, menu=0x43C004, menusel=0x43C004, draw=0x123456, rkr=0x43C801, rkw=0x43C802, rkq=0x43C810, busy=(0x43C008, 0x401000), remkey=0x43C004, msg=0x43C004)); lab.assemble(); o = lab.labels['p_go'] - 0x100000 + 4 * 6; assert img[o] == 0x5E; NOWAT = int.from_bytes(img[o + 1:o + 4], 'big')
 t0 = time.time(); pages = nset = words = names = cmds = 0; fake = {}
 for i, _, _, p, _, _ in ui_map.screens(img):
     if p in (None, ui_map.DEFAULT) or i == 5 or i % PARTS != PART: continue
@@ -201,6 +201,17 @@ for v in range(60):
     late.append(g['blocks'] - n0)
 run(e, 200); check(g['sets'] == tab(e) and max(late) < 8, 'every change arrives', late); check(g['bad'][1] == 0 and g['bad'][0] > 0, 'a half-written part', g['bad'])
 e.on_step = None; print('block: %d sent, %d parts thrown away (1 %% of the lines damaged), a change is there after %.1f blocks, at most %d' % (g['blocks'], g['bad'][0], sum(late) / len(late), max(late)))
+# command 8: open a screen
+e = fresh42(); n = 50; PG = lambda: look(e)['pg']
+def opened(v, want, why, pend=None):
+    global n
+    n += 1; e.ww(T.PENDING, e.rw(T.SCR)); order(e, 8, 0, v, 0, n); run(e); got = look(e)['ans'], e.rw(T.PENDING) & 0x7FFF; check(got == ((n, want), v if want == 0x80 else e.rw(T.SCR)), 'open %02X: %s' % (v, why), [hex(x) for x in got[0]], hex(got[1])); e.ww(T.PENDING, e.rw(T.SCR))
+for v in range(-1, 0x70): opened(v, 0x80 if v in T.OPEN else 0x83, 'free')
+opened(0x10A, 0x83, 'no such screen')
+for v in (B.MSTATE, B.DISK_CMD): e.wb(v, 1); opened(0x0A, 0x82, 'busy'); e.wb(v, 0)
+for v in T.STAY: e.ww(T.SCR, v); opened(0x0A, 0x82, 'from %02X' % v)
+e.ww(T.SCR, 0x42); e.wb(T.UIFLAGS, 2); opened(0x0A, 0x82, 'pads are being sampled'); e.wb(T.UIFLAGS, 0); opened(0x0A, 0x80, 'free again')
+e.wl(T.RECORD, T.WINDOW); e.wl(T.WINMAN, 0x1683CC); e.wb(T.UIFLAGS, 8); opened(0x0A, 0x84, 'a window'); e.wb(T.UIFLAGS, 0)
 # a page of questions: choose one
 e = start(0x52); e.call(0x128D1C, limit=500000); cc(e, (30, 4)); run(e, 3); t = look(e); check(t['kind'] == 3 and t['set'][1][7] == 'Divide?' and t['set'][1][4] == 0x54, 'questions', t)
 order(e, 6, 4, 0, t['pg'], 1); run(e, 2); t = look(e); check(t['chosen'] == 4 and e.rb(T.MENU_AT) == 4 and t['ans'] == (1, 0x80), 'choose a question', t)
