@@ -846,6 +846,8 @@ P_TUNE = 11                                                               # v2.2
 P_LSET = 0x20                                                            # v2.40: LOOP SETUP, a page of the LOOP page (no tile)
 import tuner
 INIT_LEAD += tuner.INIT
+import touch_os                                                            # v2.43: the OS knows that a touch screen is there, own code at 0x19D000
+INIT_LEAD += touch_os.INIT
 SM_NEXT, SM_CLASSIC, SM_TAP, SM_HOLD = 0, 1, 2, 3
 MS_IDLE, MS_ARMED, MS_REC = 0, 1, 2
 
@@ -2729,7 +2731,8 @@ def build():
     a.cmp_b_imm(15, 'r0l'); a.beq('rmc_16'); a.jmp(STOCK_M_CC)
     a.label('rmc_16'); a.push_l(1)
     a.mov_b_from_abs(MIDI_NOTE, 'r1l'); a.mov_b_from_abs(MIDI_VEL, 'r1h')
-    a.cmp_b_imm(30, 'r1l'); a.bne('rmc_reg'); a.mov_b_to_abs('r1h', RM_CMD); a.bra('rmc_x')   # run it in the main loop
+    a.cmp_b_imm(30, 'r1l'); a.bne('rmc_reg'); a.cmp_b_imm(4, 'r1h'); a.bcs('rmc_own'); a.jsr(touch_os.BASE + 4); a.bra('rmc_x')   # v2.43: from the touch screen
+    a.label('rmc_own'); a.mov_b_to_abs('r1h', RM_CMD); a.bra('rmc_x')   # run it in the main loop
     a.label('rmc_reg'); a.add_b_imm((-20) & 0xFF, 'r1l'); a.cmp_b_imm(8, 'r1l'); a.bcc('rmc_x')   # CC 20-27
     a.mov_b_rr('r1l', 'r0l'); a.extu_w(0); a.extu_l(0); a.add_l_imm(RM_REG, 0); a.mov_b_st('r1h', 0)
     a.label('rmc_x'); a.pop_l(1); a.rts()
@@ -3056,7 +3059,7 @@ def build():
     a.mov_b_from_abs(RM_CMD, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('rkg_k'); a.bsr16('rm_exec')   # v1.99 talk-back
     a.label('rkg_k')
     a.mov_b_from_abs(wu_os.RDY, 'r0l'); a.beq('rkg_u'); a.jsr(wu_os.BASE)                        # v2.17: a frame of an OS update
-    a.label('rkg_u')
+    a.label('rkg_u'); a.jsr(touch_os.BASE)                                                       # v2.43: the touch screen
     a.mov_b_from_abs(LHEAD, 'r0l'); a.beq('rkg_h'); a.bsr16('lp_away')                 # v2.30: a joined loop's pad gets its real start back on every screen
     a.label('rkg_h')
     a.mov_b_from_abs(RKR, 'r0l'); a.mov_b_from_abs(RKW, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne('rkg_one')
@@ -6249,6 +6252,7 @@ def main(raw, outdir):
     assert CODE_BASE + len(blob) < wu_os.BASE and wu_os.BASE + wu_os.ROOM <= ANIM_BASE
     wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE), cmd=DISK_CMD,
                           force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO, sig=labels['drive_sig']))
+    TOUCH = touch_os.apply(img, dict(now=labels['now_ms0'], screen=SCREEN, reg=RM_REG))
     def ram_init(a):                        # once per power-on, before the animation
         a.mov_l_imm(MAGIC, 0); a.mov_l_to_abs(0, CANARY)
         a.mov_b_imm(0, 'r0l')
