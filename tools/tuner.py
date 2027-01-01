@@ -202,7 +202,7 @@ def code(G, main):
     a.mov_b_from_abs(G.MON, 'r0l'); a.beq('tn_ofs')
     a.jsr('mx2_engine'); a.jsr('mfx_route'); a.bra('tn_ofm')             # MFX / VOICE was on: its program and slots again
     a.label('tn_ofs')
-    a.mov_w_from_abs(G.FX_PATCH_BUF, 0); a.cmp_w_imm(20, 0); a.bcc('tn_ofm'); a.mov_l_imm(G.FX_PATCH_BUF, 0); a.jsr(G.FX_LOAD_PATCH)    # else Roland's
+    G.fx_stock(a, 'tn_ofm')    # else Roland's
     a.label('tn_ofm')
     a.mov_b_from_abs(G.MON, 'r0l'); a.bne('tn_ofx')
     mute(0)                                                              # (an insane patch buffer: at least not muted)

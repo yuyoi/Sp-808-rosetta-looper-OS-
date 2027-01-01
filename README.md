@@ -7,7 +7,12 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.46** (January 2027, emulator only so far): **pads that only play on the left output are put in the middle.**
+**Newest: v2.47** (January 2027, emulator only so far): **your effect is still there after MFX or the tuner.**
+- After MFX off, or after the tuner, the OS always loaded Roland's filter back, also when one of Roland's effects was on. Now it loads back what was on.
+- **ROUTING > FX RETURN** did nothing for Roland's effects. Now it sets how loud the SEND/RETURN effect comes back.
+- New row **ROUTING > LEVELS > ESP RETURN**: only for an SP with the [Neo](https://github.com/yuyoi/sp-808-rosetta-neo) boards inside, the volume of the effects that run there.
+
+**v2.46** (January 2027, emulator only so far): **pads that only play on the left output are put in the middle.**
 - Some songs are saved with the pads' own pan at 0, which is hard left, while the tracks are in the middle. Found on a real SP-808EX, in a song from 2024. From v2.46 on such a song plays its pads in the middle when it is loaded.
 - It only does that when the pads' pan **and** their effect send are both 0. Any other pan stays as you set it.
 - Older version, or you want to set it yourself: SHIFT + CLEAR opens Roland's mix page with the pan of the pads. Save the song after.

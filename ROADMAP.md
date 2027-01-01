@@ -16,7 +16,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [x] No click where a loop or a mix starts again (v2.42)
 - [e] Starts without the disk, and a card can simply be pulled (v2.45)
 - [e] Pads panned hard left by an old song go to the middle (v2.46)
-- [ ] ROUTING: the FX RETURN row moves a channel Roland doesn't use; it has to move the effect's real return (mixer group 6, index 8)
+- [e] ROUTING: FX RETURN moves the effect's real return, ESP RETURN for the Neo boards (v2.47)
 - [e] The other loops don't stutter when a recording ends (v2.44; heard on a real unit up to v2.42)
 - [ ] **Open:** a loop recorded with TOP was silent for its first 1.5 s, once (real unit, v2.39)
 - [x] PLAY: all loops sound from the start (v2.41)

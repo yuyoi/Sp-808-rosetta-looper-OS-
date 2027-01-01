@@ -705,7 +705,7 @@ Rules, space ledger and owners: `PARALLEL.md` (local, not in git). Newest note f
     load, FX_CUR = 0xFFFF, levels, unmute), routes: slot 1 the stock way (index + bit 7 + 0x1361CE, so EFFECTS off =
     slot 1 off, and the OS's re-apply on pad playback agrees), slots 2/3 straight MIXER_PARAM(7, 1/2, code).
   - OFF: gate open, slots 2/3 to code 0, the stock location back, and the stock FX patch reloaded with Roland's
-    0x1081D6(0x42235E) if its algorithm word is < 20 (**unverified on hw**: 0x42235E looked like the current patch).
+    0x1081D6(0x42235E) if its algorithm word is < 20 (**wrong up to v2.46**: 0x42235E is FILTER & ISOLATOR, the effect patch is 0x42225E, see v2.47).
   - KEYS and MFX share DSP1: each load clears the other's "loaded" flag; mfx_guard (idle, our screens only) reloads
     MFX after KEYS gives DSP1 back.
   - Emulator (`tools/test_mfx.py`, DSP1 model): load through the flash table, all slots x1.0, slot 2 at 32 -> x0.5,
@@ -1186,7 +1186,7 @@ shadow (0x410362, 4 bytes per word: bytes 0-2 = ROM order, coef first) for value
 g[61]/g[69] (words 0x14/0x16; level 0x1CD, pan, 2 = MIX / REC). Power-on level 0 (table 0x160AE6), and no call of Roland's sets it. Its six calls
 with group 5 use index 11, which 0x11F4EE ignores (they only write 0x422100 = group 6 idx 8 in RAM). **Corrected in v2.46:** this was called FX RETURN here.
 Roland's SEND/RETURN effect comes back through i[1D]/i[1F] (words 0x252/0x254) = i[1E]/i[20] one sample later = **group 6 idx 8/9**. ROUTING's FX RETURN
-row still sets group 5, so it does nothing for Roland's effects: to be fixed.
+row set group 5 up to v2.46, so it did nothing for Roland's effects; v2.47: FX RETURN = (6,8), ESP RETURN = (5,0).
 Group 6: 0/1 master, 2/3 REC bus, 4/5 send-1 master, 6/7 send-2 master, 8/9 i[1E] channel, 10 i[1E] to MIX / REC,
 11 = a second tap selector (words 0x278/0x27A -> g[EA]/g[EC], same codes as below).
 DSP0 0x27E-0x2ED: 14 peak meters (abs + decay) -> GRAM g[84]...g[C6].
@@ -1857,3 +1857,17 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - Where it can be set by hand: Roland's mix page (screen 0x2B, SHIFT + CLEAR), row 15, 0 to 127. The pads' own page (screen 0x27) only goes down to 1.
 - Fix: `0x1357CC` sends all seven strips to the mixer after a song load (`0x1436EE`, `0x13B05E`). Its `mov.w #1FFF,e4` at `0x1357D0` is now `jsr pads_mid`: pan 0 and FX 0 -> pan 64. The song on the disk changes only when it is saved.
 - Test: `tools/test_padpan.py` runs Roland's two routines for real.
+
+## v2.47: Roland's effects: which one is on, how to load one (2027-01-02, emulator only)
+
+- **Two buffers of 0x100 bytes:** `0x42225E` = the effect patch, `0x42235E` = FILTER & ISOLATOR. Word +0 = algorithm (0-19), +2 = name, 10 letters. **Word `0x426FEC`: 0 = the effect patch is on, 1 = FILTER / ISOLATOR** (`0x426FE8` points to
+  the buffer). `0x426DD0` bit 6: 0 FILTER, 1 ISOLATOR; its bit 7 also means "use the FX LOCATION setting", ROUTING and MFX set it too, so it does not tell which one is on. `0x426DD4` word = patch number, `0x426D98` bit 1 = effect on.
+- **Patches:** 1-99 presets (pointers at `0x1576BC` + 4 n), 101-199 the user's, in flash at `0x1F0000` + 0x100 (n - 100); the place of number 100 keeps the FILTER & ISOLATOR settings. Nothing is read from the disk.
+- **Load one:** `0x12DB48`(r0l = 1-99, 101-199, 200 FILTER, 201 ISOLATOR). Roland calls it for a **program change on MIDI channel 11** (`0x134FB4`): CC 0 = 0, then program n - 1 = preset n; CC 0 = 64, then program n - 101 = user patch n;
+  program 99 / 100 = FILTER / ISOLATOR (these also set the patch number back to 1). The bank is forgotten after each program change. Run in the emulator for presets and FILTER / ISOLATOR.
+- **Keys:** SHIFT + C2 = effect <-> FILTER / ISOLATOR (`0x12EC0C`), C2 = FILTER <-> ISOLATOR or the effect's other settings, C0 = its page (screens 61-64, table at `0x163414`, 28 bytes each), C3 = on / off, SHIFT + C3 = load again what was saved, SHIFT + C0 = screen 5A.
+- **While it loads** (`0x1081D6`): both inputs of the effect muted, 20 ms of waiting (the song is fed meanwhile), the program only if the algorithm changed, the delay memory cleared, the settings. Roland loads a patch twice.
+- **Algorithms:** blocks per algorithm at `0x15D4BA` (8 bytes: how many, which), names at `0x15D55A` (24 bytes each). 2 = compressor, enhancer, EQ, noise suppressor; 4 = tape echo.
+- **Fixed:** MFX off and the tuner's exit loaded `0x42235E` whatever was on. `fx_stock` picks by `0x426FEC`. MFX off gives back only bit 7 of `0x426DD0`, so a FILTER / ISOLATOR switch made meanwhile stays.
+- **Open:** Roland writes 0 and then 100 to group 5 index 11 when a recording starts or ends; that only changes the byte `0x422101`, which FX RETURN shows. So the row can show 100 while the sound has the old value, until it is moved.
+- Test: `tools/test_fxback.py`.
