@@ -7,7 +7,12 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.45** (January 2027, emulator only so far): **it starts without waiting for the disk, and you can just pull the card.**
+**Newest: v2.46** (January 2027, emulator only so far): **pads that only play on the left output are put in the middle.**
+- Some songs are saved with the pads' own pan at 0, which is hard left, while the tracks are in the middle. Found on a real SP-808EX, in a song from 2024. From v2.46 on such a song plays its pads in the middle when it is loaded.
+- It only does that when the pads' pan **and** their effect send are both 0. Any other pan stays as you set it.
+- Older version, or you want to set it yourself: SHIFT + CLEAR opens Roland's mix page with the pan of the pads. Save the song after.
+
+**v2.45** (January 2027, emulator only so far): **it starts without waiting for the disk, and you can just pull the card.**
 - **Start:** straight to the home menu. The disk is loaded when you open CARD, MPC or LOOP, or hit a pad. Any key skips the start animation.
 - **Pulling the card:** the sounds from it stop, the page stays, the next card you put in is loaded by itself. Nothing is ever written to a card that is not the one you had open. **What you had not saved is gone**, also when the same card comes back.
 - More: [Start and cards](#start-and-cards-v245).

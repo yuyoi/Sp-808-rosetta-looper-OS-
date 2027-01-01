@@ -1181,8 +1181,12 @@ shadow (0x410362, 4 bytes per word: bytes 0-2 = ROM order, coef first) for value
 | 20 | 1 = direct out on GRAM g[88]/g[8A]... (words 0x26C/0x26E) |
 
 **Buses** (DSP0 0x1D5-0x237): send-1 sum -> i[13]/i[16] (= AUX OUT), send-2 sum -> i[19]/i[1B] (= FX SEND), MIX sum
-(+ FX return channel group 5, + i[1E]) -> i[07]/i[0A] -> master level 0x20D (group 6 idx 0/1) -> i[08]/i[0B], REC bus
--> i[0D]/i[10] (level 0x233 = group 6 idx 2/3). Group 5 = FX RETURN channel (level 0x1CD, pan, 2 = MIX / REC).
+(+ group 5, + i[1E] = the FX return) -> i[07]/i[0A] -> master level 0x20D (group 6 idx 0/1) -> i[08]/i[0B], REC bus
+-> i[0D]/i[10] (level 0x233 = group 6 idx 2/3). Group 5 = a fifth stereo input,
+g[61]/g[69] (words 0x14/0x16; level 0x1CD, pan, 2 = MIX / REC). Power-on level 0 (table 0x160AE6), and no call of Roland's sets it. Its six calls
+with group 5 use index 11, which 0x11F4EE ignores (they only write 0x422100 = group 6 idx 8 in RAM). **Corrected in v2.46:** this was called FX RETURN here.
+Roland's SEND/RETURN effect comes back through i[1D]/i[1F] (words 0x252/0x254) = i[1E]/i[20] one sample later = **group 6 idx 8/9**. ROUTING's FX RETURN
+row still sets group 5, so it does nothing for Roland's effects: to be fixed.
 Group 6: 0/1 master, 2/3 REC bus, 4/5 send-1 master, 6/7 send-2 master, 8/9 i[1E] channel, 10 i[1E] to MIX / REC,
 11 = a second tap selector (words 0x278/0x27A -> g[EA]/g[EC], same codes as below).
 DSP0 0x27E-0x2ED: 14 peak meters (abs + decay) -> GRAM g[84]...g[C6].
@@ -1844,3 +1848,12 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **`cp_gone`:** take dropped, looper empty, pads off, `sw_shut` without leaving the page, then `SW_IN` / `SW_PLAIN` on any page (`CPOUT`). The card is opened when KACTIVE, MSTATE and LRUN are 0.
 - Messages 12 LOADING DISK, 13 PUT A DISK IN, 14 DISK IS OUT. Drawn in `d_flush`. The LOOP page and its TRACE pages had their own end and never showed 4-14 (also BANK / SONG messages of older versions): they end in `d_flush` now, and PLAY, STOP and a looper tap close the message. `tools/test_pull.py` compares the picture on every page. Wi-Fi update: AUTO counts down without a disk when DLATE = 1. RAM 0x43C8DA-0x43C8FF.
 - To check on a unit: how long the first load takes, whether a pull with the ZuluIDE is clean while pads and loops play, a different card, HOLD at power-on.
+
+## v2.46: pads on the left output only (2027-01-01, emulator only; the cause was read on a real SP-808EX)
+
+- Symptom on a real unit: pads play on the left output only, tracks on both. Cause: the song. The strips are 18 bytes each from `0x426DDE` (A, B, C, D, MIC/LINE, pads, master), in `VSNGnnnn.VS2` from 0x6E: +2 fader raw, +4 level, **+5 pan**, +7 AUX send, +9 FX send, +10 EQ.
+- The pads' strip (`0x426E38`) had pan 0, +6 0, +7 0, +9 0. In a normal song: 0x40, 0, 0, 0x50. Two songs of the same owner have it, one from 2024. What wrote it first is not known.
+- Way of the value: pad starts on channel n -> `0x135806(5, 0x1000)` -> `0x13593E` -> `0x120790(n, level, strip pan)` -> mixer `0x422018 + 0x2A * n`, index 11 / 12.
+- Where it can be set by hand: Roland's mix page (screen 0x2B, SHIFT + CLEAR), row 15, 0 to 127. The pads' own page (screen 0x27) only goes down to 1.
+- Fix: `0x1357CC` sends all seven strips to the mixer after a song load (`0x1436EE`, `0x13B05E`). Its `mov.w #1FFF,e4` at `0x1357D0` is now `jsr pads_mid`: pan 0 and FX 0 -> pan 64. The song on the disk changes only when it is saved.
+- Test: `tools/test_padpan.py` runs Roland's two routines for real.

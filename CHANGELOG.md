@@ -2,6 +2,7 @@
 
 Newest first. "Emulator only" = not tried on a real unit when it came out.
 
+- **v2.46** (emulator only so far): a song whose pads are panned hard left because their pan was never set (pan 0 and effect send 0) plays them in the middle. Before, such pads were only on the left output, while the tracks were on both. Found on a real SP-808EX, in a song saved in 2024; Roland's own code does the same with such a song.
 - **v2.45** (emulator only so far): the start does not wait for the disk any more. It goes straight to the home menu, and the disk is loaded when you open CARD, MPC or LOOP or hit a pad. Any key skips the start animation; a key held at power-on starts Roland's way (HOLD = update, PAD SAMPLING = format).
   A card can be pulled while it is open: its sounds stop, the page stays, nothing is written to any other card, and the next card is loaded by itself. Changes that were not saved are lost. Before, the SP could freeze for up to 15 seconds and then write the old song's data to the new card.
 - **v2.44** (starts and runs on a real SP-808EX, updated over Wi-Fi from v2.23; the fix itself has not been heard there yet): the other loops no longer stutter when a recording ends (found by a tester on a real SP-808). Saving a take kept the SP busy for a second or more, and in that time no loop got new sound from the card. Now it does, all through the save. The take is also saved once instead of twice, so a new loop comes in sooner.
