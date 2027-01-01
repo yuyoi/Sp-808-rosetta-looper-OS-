@@ -2,6 +2,7 @@
 
 Newest first. "Emulator only" = not tried on a real unit when it came out.
 
+- **Patcher fix** (January 2027, no new OS version): Roland's EX update (`SP808EXv1001.zip`) works as it is. Its files are called `SP8EX#1.mid` to `SP8EX#8.mid`, and the patcher and the MIDI tools only opened `SP808#1.MID` to `SP808#8.MID`, so they stopped with FileNotFoundError.
 - **v2.42** (emulator only so far): no click where a loop starts again. The last 12 ms of every loop and mix are blended into what was recorded just before its start.
 - **v2.41** (emulator only so far): after STOP and PLAY all loops sound from the start. Loops recorded with TOP came back one per round, the others at their own place in the round.
 - **v2.40** (emulator only so far): LOOP SETUP (ENTER on the LOOP page), and loop 1 by BPM and bars (lvk's idea): it ends by itself at exactly that length. The trace pages are now a row there.
