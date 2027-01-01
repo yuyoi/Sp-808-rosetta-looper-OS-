@@ -176,10 +176,22 @@ def screens(path):
                        (3, {'mpc': (bm.P_MPC, 0), 'loop': (bm.P_LOOP, 0), 'card': (bm.P_LAB, 1)}), (0, {'mpc': (bm.P_MPC, 0), 'loop': (bm.P_LOOP, 0), 'card': (bm.P_LAB, 0)})):
         for tile, (page, load) in want.items():
             e.wb(bm.DLATE, late); p, m, n = home(tile); chk((p, m, n) == (page, 12 * load, bm.LATE_LOOKS * load), 'DLATE %d, tile %s: page %d, %s' % (late, tile, p, 'LOADING DISK' if load else 'nothing loaded'))
-    for m in (0, 12, 13, 14):
-        e.wb(bm.PAGE, bm.P_HOME); e.wb(bm.MSG, m); sim.call('draw'); sim.run(1); p = [''.join('#' if v else '.' for v in r) for r in sim.shot().px]
-        if m == 0: base = p; continue
-        xs = [x for y, r in enumerate(p) for x, v in enumerate(r) if v != base[y][x]]; chk(xs and min(xs) > 0 and max(xs) < len(p[0]) - 1, 'message %d %r, columns %d-%d' % (m, bm.POPUPS[m - 1][1], min(xs), max(xs)))
+    def pic(): sim.call('draw'); sim.run(1); return [''.join('#' if v else '.' for v in r) for r in sim.shot().px]
+    def clean(page, tr=0, lmsg=0):
+        for v, x in ((bm.KDMENU, 0), (bm.LMSG, lmsg), (bm.LDEBUG, tr), (bm.PAGE, page)): e.wb(v, x)
+    boxes = {}                                                              # every page shows the disk messages, the LOOP page and its trace pages too
+    for name, page, tr in [('home', bm.P_HOME, 0), ('MPC', bm.P_MPC, 0), ('LOOP', bm.P_LOOP, 0)] + [('LOOP trace %d' % k, bm.P_LOOP, k) for k in (1, 2, 3)] + [
+            ('KEYS', bm.P_KEYS, 0), ('ROUTING', bm.P_ROUTE, 0), ('LAB', bm.P_LAB, 0), ('MFX', bm.P_MFX, 0), ('LOOP SETUP', bm.P_LSET, 0)]:
+        clean(page, tr); e.wb(bm.MSG, 0); base = pic()
+        for m in range(4, len(bm.POPUPS) + 1):
+            e.wb(bm.MSG, m); p = pic()
+            d = [(x, y) for y, r in enumerate(p) for x, v in enumerate(r) if v != base[y][x]]; xs = [x for x, _ in d]
+            if name == 'home': boxes[m] = (min(xs), max(xs), min(y for _, y in d), max(y for _, y in d)) if d else None
+            x0, x1, y0, y1 = boxes[m] or (0, 0, 0, 0); same = [r[x0:x1 + 1] for r in p[y0:y1 + 1]]
+            if name == 'home': ref = boxes.setdefault('px', {}); ref[m] = same
+            good = d and min(xs) > 0 and max(xs) < len(p[0]) - 1 and same == ref[m]
+            if not good or m >= 12: chk(good, '%s: message %d %r is on the screen, as on the home menu' % (name, m, bm.POPUPS[m - 1][1]))
+    clean(bm.P_LOOP, 0, 6); e.wb(bm.MSG, 12); p = pic(); clean(bm.P_LOOP); q = pic(); chk(p == q, 'LOOP: a disk message goes before the looper\'s own'); e.wb(bm.MSG, 0)
     ram = tf.boot(open(path, 'rb').read(), None)
     for v, rom, n in ((bm.VEC_IDE, bm.ROM_IDE, 'interrupt'), (bm.VEC_INIT, bm.ROM_INIT, 'init'), (bm.VEC_EJECT, bm.ROM_EJECT, 'eject'), (bm.VEC_READ, bm.ROM_READ, 'read'), (bm.VEC_WRITE, bm.ROM_WRITE, 'write')):
         chk(ram.rl(v) == 0x5A000000 | rom, 'the boot ROM\'s table: %s at %06X' % (n, v))

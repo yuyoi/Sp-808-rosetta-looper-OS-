@@ -3748,9 +3748,9 @@ def build():
     # ================= key groups 3 + 6 on the LOOP page: PLAY / STOP, STATUS A-D =================
     def loop_page(no):                                            # ours only while the LOOP page (or its take) shows
         ok, st = uniq('lpg'), uniq('lps')
-        a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_LSET, 'r0l'); a.beq(st); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne(no)
+        a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_LSET, 'r0l'); a.beq(st); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne16(no)
         a.btst_abs(0, LOOPTAKE); a.bne(ok); a.label(st)
-        a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne(no)
+        a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne16(no)
         a.label(ok)
     a.label('g3')
     a.jsr('late_key'); a.bne16('ret1')
@@ -3763,11 +3763,11 @@ def build():
     a.cmp_w_imm(K_PLAY, 0); a.bne('g3_stop')
     a.btst_abs(0, LOOPTAKE); a.bne16('ret1')                      # a take runs: PLAY waits
     a.mov_b_from_abs(NLAYER, 'r0l'); a.beq16('ret1')
-    set_byte(LMSG, 0); a.bsr16('lp_same'); a.bne16('ret1'); a.bsr16('lp_restart'); a.bra16('ret1')
+    set_byte(LMSG, 0); set_byte(MSG, 0); a.bsr16('lp_same'); a.bne16('ret1'); a.bsr16('lp_restart'); a.bra16('ret1')
     a.label('g3_stop')
     a.cmp_w_imm(K_STOP, 0); a.bne16('ret1')
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_BUSY, 'r0l'); a.beq16('ret1')     # the take is being saved
-    set_byte(LMSG, 0); a.bsr16('lp_stop_all'); a.bra16('ret1')
+    set_byte(LMSG, 0); set_byte(MSG, 0); a.bsr16('lp_stop_all'); a.bra16('ret1')
     a.label('g3_away')                                            # another Rosetta page: STOP also stops the loops
     a.mov_w_from_abs(KEY_EVENT, 0); a.cmp_w_imm(K_STOP, 0); a.bne16('g3_no')
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne16('g3_no')
@@ -5326,7 +5326,7 @@ def build():
     a.btst_abs(0, LOOPTAKE); a.beq('lv_pnq')
     trace('Q', lambda: a.mov_w_from_abs(REC_MS + 2, 0))         # a press during a take: its record ms so far
     a.label('lv_pnq')
-    set_byte(LMSG, 0); set_byte(LPRESSED, 1)
+    set_byte(LMSG, 0); set_byte(MSG, 0); set_byte(LPRESSED, 1)
     a.mov_b_from_abs(LSTATE, 'r0l'); a.mov_b_to_abs('r0l', LST_AT_PRESS)
     since(LPRESS_T); a.jsr('now_ms1'); a.mov_l_to_abs(1, LPRESS_T)
     a.bra('lpp_single')                                         # v1.9: taps only (EXIT / LEFT / DOWN do the rest)
@@ -6030,7 +6030,7 @@ def build():
         puts_ram(' C'); a.mov_l_rr(3, 0); a.shll_l2(0); a.add_l_imm(V_CB, 0); a.mov_l_ind(0, 0); a.cmp_l_imm(V_CB_NONE, 0); a.beq(cb); putc('1'); a.bra(ce)
         a.label(cb); putc('0'); a.label(ce)
         a.label(nv); putc('\0'); D.text(1, 8 + 6 * i, DBGTXT, 'font_tiny')
-    a.label('vx_out'); a.bsr16('gfx_flush'); a.pop_l(3); a.pop_l(2); a.rts()
+    a.label('vx_out'); a.jmp('d_flush')
     a.label('lp_draw_dbg')
     a.mov_b_from_abs(LDEBUG, 'r0l'); a.cmp_b_imm(3, 'r0l'); a.beq16('lv_vox')
     a.push_l(2); a.push_l(3)
@@ -6056,9 +6056,7 @@ def build():
     a.mov_b_from_abs(LDEBUG, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.beq16('lv_dh2')    # help line: which page
     D.text(1, 27, 's_lv_dbg1', 'font_tiny'); a.bra16('lv_dh')
     a.label('lv_dh2'); D.text(1, 27, 's_lv_dbg2', 'font_tiny')
-    a.label('lv_dh')
-    a.bsr16('gfx_flush')
-    a.pop_l(3); a.pop_l(2); a.rts()
+    a.label('lv_dh'); a.jmp('d_flush')
 
     # ---- LOOP page ----
     LP_STATES = [(LS_EMPTY, 'icon_recring', 's_ls0', 's_lh0'), (LS_REC1, 'icon_recdot', 's_ls1', None),
@@ -6167,13 +6165,13 @@ def build():
     a.mov_b_rr('r0l', 'r2l'); a.beq('lw_nobar')
     a.mov_b_imm(0, 'r1l'); a.mov_b_imm(25, 'r1h'); a.mov_b_imm(1, 'r2h'); a.bsr16('gfx_fill')
     a.label('lw_nobar')
+    a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(4, 'r0l'); a.bcc16('lw_msg')     # a disk message goes before the looper's own
     for k, (plbl, s) in enumerate(LP_MSGS, 1):
         nx = uniq('lwm')
         a.mov_b_from_abs(LMSG, 'r0l'); a.cmp_b_imm(k, 'r0l'); a.bne16(nx)
         D.popup(plbl, len(s))
         a.label(nx)
-    a.bsr16('gfx_flush')
-    a.pop_l(3); a.pop_l(2); a.rts()
+    a.label('lw_msg'); a.jmp('d_flush')
 
     # ================= graphics engine + data =================
     gfxlib.emit(a, FB, GMODE)
