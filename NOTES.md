@@ -1825,3 +1825,8 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).
 - Size comes from READ CAPACITY (0x124B1C -> 0x426C26). No 100 MB check at the mount; up to 4 partitions per drive; `0x106B70` works out a geometry up to 1024 x 255 x 64. `0x106D94` (whole-disk copy) refuses with 0x8020 unless internal and external have the same number of sectors.
 - Playing and recording use the internal drive only (0x104756 / 0x104856 -> boot ROM IDE). Our patches don't touch 0x124000-0x126000; the card build's FORMAT change (1 GB partitions) is in shared code.
+
+- **On the unit, v2.23 -> v2.44 over Wi-Fi with AUTO (2027-01-01, SP-808EX):** it starts normally, version word 04DC, a song open, same tempo as before. 260 blocks in about 130 s, 32 sent again.
+  The first try wrote nothing: a logger on the PC shared the status window the sender listens to, so the sender gave up. The receiver had saved the song, waited, stopped with error 3, and v2.23 stayed as it was.
+  After the start: 0x43DFEC = 80, 0x43DFEE = 0000, 0x43C880 empty (12 zero bytes), 0x43BF00 = 01. READY / TAKEN alternate, and page, titles and number of settings are right on the home and SYSTEM pages.
+  Not tried yet: whether a song with unsaved changes survives AUTO, a value set by touch, loops that play while a take is stored.

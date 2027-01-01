@@ -7,10 +7,10 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.44** (January 2027, emulator only so far): **the loops keep playing cleanly while a take is saved.** On a real SP the other loops stuttered each time a recording ended.
+**Newest: v2.44** (January 2027, starts and runs on a real SP-808EX; the fix itself has not been heard there yet): **the loops keep playing cleanly while a take is saved.** On a real SP the other loops stuttered each time a recording ended.
 Now they get their sound from the card during the save, too, and the new loop comes in sooner.
 
-**v2.43** (emulator only so far): **the OS knows a touch screen is there**, and hands it every setting of the open page ([Neo](https://github.com/yuyoi/sp-808-rosetta-neo)).
+**v2.43** (the page table is alive on a real SP-808EX; setting a value by touch is not tried there yet): **the OS knows a touch screen is there**, and hands it every setting of the open page ([Neo](https://github.com/yuyoi/sp-808-rosetta-neo)).
 Without a screen nothing changes.
 
 **v2.42** (works on a real SP-808): **no more click where a loop starts again.** A loop used to be cut hard at its end, and on a real SP you could hear that every round.
