@@ -45,7 +45,7 @@ class Rec(J.Eng):
         if s.job: s.bad.append('READ while a write runs at %d'%s.t)
         lba,n,to=e.g32(0),e.g8(9),e.rl(e.er[7]); s.reads+=1; s.wait(s.seek+n*.5/s.kb_ms)
         for k in range(n): s.mem[to+512*k]=s.card.get(lba+k,(lba//64+2,lba%64+k))
-        e.ww(to,0x0101)
+        e.ww(to,0x0101); e.wl(to+512*n-4,0)                    # (the data came: the card build's mark is gone, cf_patch.py RGUARD)
     def audio(s):
         if not hasattr(s,'job'): return super().audio()
         e=s.e; per=16/44.1*1000/e.rw(bm.VARI_PM)*(1 if e.rb(bm.SONG_44K)==1 else 44.1/32); goal=s.t

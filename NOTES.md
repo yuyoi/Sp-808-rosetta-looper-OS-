@@ -1806,6 +1806,20 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
   `tools/test_touch.py` (Roland's pages against Roland's dial code, 628 values; needs your own boot ROM). Not reachable in the emulator: Roland's pages 0D, 12-16, 18, 4A, 59 and some settings that wait for hardware.
 - To check on a unit: does a page with many settings slow anything down while four loops play.
 
+## v2.44: the loops get their sound while a take is stored (2027-01-01, emulator only)
+- **Tester, real SP-808, v2.42 card build:** loops blend with no click, PLAY brings all of them back at once. Still: when a recording ends, the other loops stutter.
+- **Found:** storing a take ends in `0x137BC4`(1) -> `0x10AEDA`: take the chain of free blocks apart (`0x10A038`), pack the whole FAT (`0x109C5E`, 32768 entries) and write both copies, then build the chain of free blocks again (`0x109F7E`).
+  Counted in the emulator: 2.2 million instructions after loop 1, 2.8 million after later ones, without one call of the disk service `0x120C30`. Roland does it at the end of screen 0x23 event 2 (`0x13CEF0`), our `lp_layer_done` did it again.
+  A stereo block lasts 0.495 s, so a voice runs dry after about a second and repeats old blocks. In the model (1500 instructions per ms, stereo, 3 loops): 23 blocks late. How many instructions a real unit does per ms with four voices is not known.
+- **Fix, `SV_HOOKS`:** `sv_go` runs the disk service until no voice wants a block (8 at most), and waits for the drive each time, so Roland's code finds the drive idle and its own error word (0x40101E). It is called every 1024 rounds of the three long loops
+  (`0x10A0C8`, `0x109D52`, `0x10A022`), every 32 sectors of the byte swap (`0x10A334`), and before every command of the file code (`0x10620E` read, `0x1062E2` write).
+  Only while `SVON` (0x43CA3A) = 5Ah: set around Roland's store of a looper take and in `lp_store` (our own stores, also when a loop is cleared); never while recording, never without a voice.
+- **Once instead of twice:** `sv_once` at `0x13CEF0` leaves the FAT out of Roland's store of a looper take; `lp_layer_done` stores it right after (also when it gives up, `ld_fail`).
+- Memory: Roland's file code works in 0x5D0000-0x5FFFFF here, the voices in 0x440000-0x4BFFFF, pad cues from 0x4C0000.
+- Model: no block late with 1000 to 3000 instructions per ms, stereo and mono, 0.8 and 1.5 KB/ms; longest wait 0.13 s (was 2.9 s). One store takes 30-55 % longer because of the reads, but there is only one.
+- Test: `tools/test_loop_save.py` (also without the hooks: then it has to stutter; and a card formatted by Roland's code: the same bytes on the card, the same free blocks with 196 reads in between).
+- To check on a unit: is the stutter gone, and how long until a new loop comes in.
+
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).

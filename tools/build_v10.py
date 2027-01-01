@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1243, '2.43'              # 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1244, '2.44'              # 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -674,6 +674,14 @@ BLENC, BLDEC = _bl + 0x80, _bl + 0x100                                          
 INIT_LOOP += [(LXT, 0), (LXMS, 0), (LXMS + 1, 0), (BLDONE, 0), (BLNOT, 0)]
 V_SERVICE, HAND_MS = 0x14F16C, 12                                                # Roland's voice task (runs the fades); one old loop goes this much earlier
 MIX_HOOKS = [(0x14E6A6, '6df60d06', 'mx_busy'), (0x14EF92, '01006df3', 'mx_mon'), (0x14F0C6, '01006df6', 'mx_rec'), (0x14F12A, '01006df6', 'mx_stop')]
+# v2.44 (found by a tester: the other loops stutter when a recording ends). Storing a take = the pad, the free blocks counted anew, the whole FAT packed and written: 2 to 3 million
+# instructions without one look at the voices, and Roland does it once, we once more. Now the voices' disk work runs in between: before every command of Roland's file
+# code, and all SV_N rounds of its long loops. Only while lp_store / Roland's own store of a looper take runs (SVON = SV_YES), voices sound and nothing is recorded.
+SVON, SV_YES, SV_N, SV_MAX = _bl + 0x3A, 0x5A, 0x400, 8
+INIT_LOOP += [(SVON, 0)]
+SV_HOOKS = [(0x10A0C8, '6f600004', 'sv_free', 0x5E), (0x109D52, '0b5c792c8000', 'sv_pack', 0x5E), (0x10A022, '0b5679267fff', 'sv_count', 0x5E), (0x10A334, '6f40000c', 'sv_swap', 0x5E),
+            (0x10620E, '01106df4', 'sv_read', 0x5A), (0x1062E2, '01106df4', 'sv_write', 0x5A),
+            (0x13CEF0, '79000001', 'sv_once', 0x5E)]                # jsr (flags as the old code left them) / jmp. The last one: Roland's own store leaves the FAT to ours, which follows at once
 REC_ON, REC_NEW, CH_NEW, CH_CTL, CH_MONO, REC_SH = 0xFFF0D9, 0xFFF0DB, 0xFFF0DE, 0xFFF0DC, 0xFFF0DD, 0xFFEFF4
 COEF_MAKE, COEF_PUT, MIXW_IN, RECW = 0x108FE8, 0x108A5C, 0x080C, (0x0884, 0x088C, 0x0894, 0x089C)      # the input's MIX switch, the strips' REC switches
 PAD_CUE, CUE_DIRTY, CUE_TAB, CUE_LOADED, CUE_MASK = 0x122000, 0x422130, 0x422176, 0x403340, 0x16A19A
@@ -3510,7 +3518,7 @@ def build():
     a.label('w23_l6')
     a.cmp_w_imm(0x0002, 6); a.bne('w23_l2')
     trace('B', lambda: a.mov_w_imm(0, 0))                        # stock write begins
-    a.mov_w_rr(6, 0); a.jsr(STOCK_SCR23)                        # stock writes the take into its pad
+    set_byte(SVON, SV_YES); a.mov_w_rr(6, 0); a.jsr(STOCK_SCR23); set_byte(SVON, 0)            # stock writes the take into its pad
     set_byte(LP_WRITTEN, 1)
     trace('W', lambda: (a.mov_b_from_abs(SMP_PAD, 'r0l'), a.extu_w(0)))
     a.bsr16('lp_draw'); a.bra16('w23_out')                      # cover stock's "Now Working..."
@@ -5404,11 +5412,37 @@ def build():
     a.label('lf_nw')
     a.mov_l_rr(7, 0); a.jsr(ENTRY_EMPTY)
     a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_SET)
-    a.mov_w_imm(0, 8); a.mov_b_imm(0, 'r0l'); a.jsr(PAD_SET_POST)
-    a.mov_w_imm(1, 0); a.jsr(PAD_REFRESH)
+    a.bsr16('lp_store')
     a.label('lf_out')
     a.add_l_imm(32, 7)
     a.pop_l(6); a.rts()
+
+    # ================= the voices while a take is stored (v2.44, see SV_HOOKS) =================
+    a.label('lp_store')                                         # the pads changed: to the disk
+    a.mov_b_from_abs(SVON, 'r0l'); a.push_w(0); set_byte(SVON, SV_YES)
+    a.mov_w_imm(0, 8); a.mov_b_imm(0, 'r0l'); a.jsr(PAD_SET_POST)
+    a.mov_w_imm(1, 0); a.jsr(PAD_REFRESH)
+    a.pop_w(0); a.mov_b_to_abs('r0l', SVON); a.rts()
+    a.label('sv_go')                                            # keeps every register and Roland's disk error
+    a.push_l(0); a.mov_b_from_abs(SVON, 'r0l'); a.cmp_b_imm(SV_YES, 'r0l'); a.bne('sv_x0')
+    a.mov_b_from_abs(CH_PLAY, 'r0l'); a.beq('sv_x0'); a.mov_b_from_abs(REC_ON, 'r0l'); a.bne('sv_x0')
+    set_byte(SVON, 1); a.push_l(1); a.push_l(2); a.mov_w_from_abs(0x40101E, 0); a.push_w(0); a.mov_b_imm(SV_MAX, 'r2l')
+    a.label('sv_l'); a.jsr(DISK_SERVICE); a.mov_b_from_abs(DISK_CMD, 'r0l'); a.beq('sv_x')          # one block each time, until no voice wants any
+    a.jsr(DISK_IDLE); a.dec_b('r2l'); a.bne('sv_l')
+    a.label('sv_x'); a.pop_w(0); a.mov_w_to_abs(0, 0x40101E); a.pop_l(2); a.pop_l(1); set_byte(SVON, SV_YES)
+    a.label('sv_x0'); a.pop_l(0); a.rts()
+    a.label('sv_free'); a.mov_w_disp(4, 6, 0); a.and_w_imm(SV_N - 1, 0); a.bne('sv_f1'); a.bsr16('sv_go')                     # takes the free blocks' chain apart
+    a.label('sv_f1'); a.mov_w_disp(4, 6, 0); a.rts()
+    a.label('sv_pack'); a.mov_w_rr(12, 0); a.and_w_imm(SV_N - 1, 0); a.bne('sv_p1'); a.bsr16('sv_go')                         # the FAT, as the disk has it
+    a.label('sv_p1'); a.raw(bytes.fromhex('0b5c792c8000')); a.rts()
+    a.label('sv_count'); a.mov_w_rr(6, 0); a.and_w_imm(SV_N - 1, 0); a.bne('sv_c1'); a.bsr16('sv_go')                         # a new chain of the free blocks
+    a.label('sv_c1'); a.raw(bytes.fromhex('0b5679267fff')); a.rts()
+    a.label('sv_swap'); a.mov_w_rr(6, 0); a.and_w_imm(31, 0); a.bne('sv_s1'); a.bsr16('sv_go')                                # its bytes swapped, sector by sector
+    a.label('sv_s1'); a.mov_w_disp(12, 4, 0); a.rts()
+    a.label('sv_once'); a.mov_b_from_abs(SVON, 'r0l'); a.cmp_b_imm(SV_YES, 'r0l'); a.beq('sv_o1'); a.mov_w_imm(1, 0); a.rts()
+    a.label('sv_o1'); a.mov_w_imm(0, 0); a.rts()
+    a.label('sv_read'); a.bsr16('sv_go'); a.raw(bytes.fromhex('01106df4')); a.jmp(0x106212)
+    a.label('sv_write'); a.bsr16('sv_go'); a.raw(bytes.fromhex('01106df4')); a.jmp(0x1062E6)
 
     a.label('lp_take_failed')                                   # empty take (0x23 event 0 -> 0x20)
     trace('F', lambda: a.mov_w_imm(0, 0))
@@ -5483,8 +5517,7 @@ def build():
     a.mov_b_ld_disp(14, 7, 'r0l'); a.and_b_imm(0xF0, 'r0l'); a.or_b_imm(0x06, 'r0l'); a.mov_b_st_disp('r0l', 14, 7)
     a.label('ld_rot')
     a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_SET)
-    a.mov_w_imm(0, 8); a.mov_b_imm(0, 'r0l'); a.jsr(PAD_SET_POST)
-    a.mov_w_imm(1, 0); a.jsr(PAD_REFRESH)
+    a.bsr16('lp_store')
     a.bsr16('lp_drop')                                          # a new loop: what was undone is gone for good
     a.btst_abs(0, LMIXT); a.beq('ld_nms'); a.bsr16('lp_mixset'); a.label('ld_nms')
     a.mov_w_rr(6, 0); a.mov_l_rr(7, 1); a.jsr(PAD_GET); a.mov_w_disp(12, 7, 5); a.mov_l_ld_disp(20, 7, 4)       # how to know it again
@@ -5508,7 +5541,9 @@ def build():
     set_byte(LSTATE, LS_PLAY); a.bra16('ld_end')
     a.label('ld_short')                                         # under 100 ms: drop it
     a.mov_b_rr('r6h', 'r0l'); a.bsr16('lp_free_pad'); set_byte(LMSG, 5)
-    a.label('ld_fail')
+    a.bra('ld_fl2')
+    a.label('ld_fail'); a.bsr16('lp_store')                      # (Roland's store left the FAT to us)
+    a.label('ld_fl2')
     a.mov_b_from_abs(NLAYER, 'r0l'); a.beq('ld_fe'); set_byte(LSTATE, LS_PLAY); a.bra('ld_end')
     a.label('ld_fe'); set_byte(LSTATE, LS_EMPTY)
     a.label('ld_end')
@@ -6253,6 +6288,9 @@ def main(raw, outdir):
     o = SONG_Q_SITE - 0x100000                  # mov.l #SONG_Q,er1 -> jsr sw_quest; nop
     assert bytes(img[o:o + 6]) == b'\x7a\x01' + struct.pack('>I', SONG_Q), 'save question site'
     img[o:o + 6] = b'\x5e' + labels['sw_quest'].to_bytes(3, 'big') + bytes(2)
+    for s, old, lbl, op in SV_HOOKS:            # v2.44: the voices' disk work while a take is stored
+        o = bytes.fromhex(old); assert bytes(img[s - 0x100000:s - 0x100000 + len(o)]) == o, 'code at %06X changed?' % s
+        img[s - 0x100000:s - 0x100000 + len(o)] = bytes([op]) + labels[lbl].to_bytes(3, 'big') + bytes(len(o) - 4)
     for s, old, lbl in MIX_HOOKS:               # v2.38: a mix take records without a voice
         o = s - 0x100000; assert bytes(img[o:o + 4]) == bytes.fromhex(old), 'mix hook %X' % s
         img[o:o + 4] = b'\x5a' + labels[lbl].to_bytes(3, 'big')
