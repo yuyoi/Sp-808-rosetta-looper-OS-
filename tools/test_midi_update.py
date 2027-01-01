@@ -12,7 +12,7 @@ BUF, SIZE = 0x440000, 0xC0000
 
 def stream(folder):
     for n in range(1, 9):
-        _, evs = E.read_track(os.path.join(folder, 'SP808#%d.MID' % n))
+        _, evs = E.read_track(E.decode_upd.upd_file(folder, n))
         for _, raw in evs:
             if raw[0] == 0xF0:
                 yield 0xF0

@@ -130,7 +130,7 @@ def extras(folder, tracks, new):
 
 
 def load(folder):
-    return [read_track(os.path.join(folder, 'SP808#%d.MID' % n)) for n in range(1, 9)]
+    return [read_track(decode_upd.upd_file(folder, n)) for n in range(1, 9)]
 
 
 def encode(folder, new, outdir):

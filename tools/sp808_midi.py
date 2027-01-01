@@ -340,7 +340,7 @@ def main():
                                           open(recp.rsplit('.', 1)[0] + '.json', 'w'), indent=1)
             for x in log: print(x)
         elif a[0] == 'update':                        # Roland's SMF update into the boot ROM's "Waiting MIDI..." mode
-            files = [os.path.join(a[1], 'SP808#%d.MID' % n) for n in range(1, 9)]
+            import decode_upd; files = [decode_upd.upd_file(a[1], n) for n in range(1, 9)]
             evs = [smf_sysex(f) for f in files]
             print('%d files, %d SysEx, %.0f s at the files\' own pacing' % (len(files), sum(map(len, evs)),
                                                                            sum(e[-1][0] for e in evs if e)))

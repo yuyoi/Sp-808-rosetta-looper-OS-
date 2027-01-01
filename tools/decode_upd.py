@@ -42,10 +42,17 @@ def unpack7(b):
     return out
 
 
+def upd_file(folder, n):
+    """Roland's update file number n: SP808#n.MID, in the EX update SP8EX#n.mid. Only the end of the name counts."""
+    hits = sorted(f for f in os.listdir(folder) if f.lower().endswith('#%d.mid' % n))
+    if len(hits) != 1: raise FileNotFoundError('%s in %s: need exactly one file ending in #%d.MID (Roland calls them SP808#%d.MID or SP8EX#%d.mid)' % (' and '.join(hits) + ' are both' if hits else 'nothing for part %d' % n, folder, n, n, n))
+    return os.path.join(folder, hits[0])
+
+
 def decode(folder):
     img = bytearray(); chunks = 0
     for n in range(1, 9):
-        data = open(os.path.join(folder, 'SP808#%d.MID' % n), 'rb').read()
+        data = open(upd_file(folder, n), 'rb').read()
         for m in sysex(data):
             h = next((len(x) for x in HEADERS if m.startswith(x)), 0)
             if not h or m[-1] != 0xF7: continue
