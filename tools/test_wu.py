@@ -60,7 +60,7 @@ class Rig:
     def x():
         L = bm.build()[1]
         return dict(now=L['now_ms0'], page=bm.PAGE, home=bm.P_HOME, cur=bm.CUR_SCREEN, screen=bm.SCREEN, busy=(bm.MSTATE, bm.LRUN, bm.KACTIVE), cmd=0x401000, force=bm.FORCE_SCREEN,
-                    state=bm.DISK_STATE, check=bm.DISK_CHECK, go=bm.DISK_GO, sig=bm.build()[1]['drive_sig'])
+                    state=bm.DISK_STATE, check=bm.DISK_CHECK, go=bm.DISK_GO, sig=bm.build()[1]['drive_sig'], late=bm.DLATE)
     def junk(self, n):                                               # Roland's routines keep er2-er6 only
         self.log.append(n); self.e.er[0], self.e.er[1] = 0xDEADBEE1, 0xBADC0DE3
     def mem(self, a, n): return bytes(self.e.flash[a - 0x100000:a - 0x100000 + n]) if a < 0x400000 else bytes(self.e.ram[a - 0x400000:a - 0x400000 + n])
@@ -159,7 +159,9 @@ def cases(old, new):
         r = go(pre=lambda r: (auto(r), setattr(r, 'save_err', err))); check(r.flash == new and r.e.rw(wu.SAVED) != 0, 'the same with a finger on YES: goes on, word kept: %04X' % r.e.rw(wu.SAVED))
     r = Rig(old, answer='-'); auto(r); r.sender = lambda r: r.q.extend(wp.frame(wp.ABORT, 0)) if r.status()[0] == wp.ASK and r.status()[2] == 4 else None; r.run(fs[0]); check(r.status()[:2] == (0x80, wp.E_ABORT) and 'save' not in r.log and r.log[-1] == 'force' and r.e.rb(wu.AUTOST) == 0x80 and r.status()[2] == 0, 'ABORT with 4 s left: the countdown stops')
     r = go(pre=auto, answer='no'); check(r.end[:2] == (0x80, wp.E_NO) and r.flash is None and 'save' not in r.log, 'AUTO, and NO pressed: stopped')
-    for n, p2 in (('protected song', lambda r: r.e.wb(wu.SONG, 0x84)), ('no disk', None), ('AUTO off', lambda r: r.e.wb(wu.AUTO, 0)), ('AUTO = FFh (not our value)', lambda r: r.e.wb(wu.AUTO, 0xFF))):
+    def late(r): auto(r); r.e.wb(bm.DLATE, 1)
+    r = go(pre=late, answer='-', disk=0); check(r.flash == new and asks(r) == list(range(10, 0, -1)) and 'save' not in r.log, 'AUTO, disk not loaded since power-on (v2.45): counts, nothing to save, new image')
+    for n, p2 in (('protected song', lambda r: r.e.wb(wu.SONG, 0x84)), ('no disk', None), ('a disk was looked for and not found', lambda r: (r.e.wb(bm.DLATE, 3), r.e.wb(bm.DISK_STATE, 0))), ('AUTO off', lambda r: r.e.wb(wu.AUTO, 0)), ('AUTO = FFh (not our value)', lambda r: r.e.wb(wu.AUTO, 0xFF))):
         def pre(r): auto(r); p2 and p2(r)
         r = Rig(old, answer='-', disk=2 if p2 else 0); pre(r); r.sender = lambda r: r.q.extend(wp.frame(wp.ABORT, 0)) if r.status()[0] == wp.ASK and r.shown > 1500 else None; r.run(fs[0])
         check(r.end if False else r.status()[:2] == (0x80, wp.E_ABORT) and set(asks(r)) == {0} and r.t - r.t0 > 20000 and 'save' not in r.log and r.flash is None, '%s: asks, for %.0f s, no countdown' % (n, (r.t - r.t0) / 1000))

@@ -7,7 +7,12 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.44** (January 2027, starts and runs on a real SP-808EX; the fix itself has not been heard there yet): **the loops keep playing cleanly while a take is saved.** On a real SP the other loops stuttered each time a recording ended.
+**Newest: v2.45** (January 2027, emulator only so far): **it starts without waiting for the disk, and you can just pull the card.**
+- **Start:** straight to the home menu. The disk is loaded when you open CARD, MPC or LOOP, or hit a pad. Any key skips the start animation.
+- **Pulling the card:** the sounds from it stop, the page stays, the next card you put in is loaded by itself. Nothing is ever written to a card that is not the one you had open. **What you had not saved is gone**, also when the same card comes back.
+- More: [Start and cards](#start-and-cards-v245).
+
+**v2.44** (January 2027, starts and runs on a real SP-808EX; the fix itself has not been heard there yet): **the loops keep playing cleanly while a take is saved.** On a real SP the other loops stuttered each time a recording ended.
 Now they get their sound from the card during the save, too, and the new loop comes in sooner.
 
 **v2.43** (the page table is alive on a real SP-808EX; setting a value by touch is not tried there yet): **the OS knows a touch screen is there**, and hands it every setting of the open page ([Neo](https://github.com/yuyoi/sp-808-rosetta-neo)).
@@ -229,7 +234,17 @@ LOOP SETUP also has START AT THE TOP, DECAY and TRACE (the numbers for a bug rep
   TAKE THE CARD OUT, then PUT THE NEW ONE IN. The new card opens by itself while the home menu is open: a ZuluIDE needs up to about 10 seconds to notice it, a
   real Zip drive about 3. With a CF or SD card on a plain adapter it says SWAP THE CARD NOW; an SD adapter that does not notice the new card needs SWAP CARD = YES
   once more. No card at hand: go on without a disk, and choose SWAP CARD later. A real Zip drive that was empty at power-on is opened the same way.
-  **Never pull a card without it.** The unit would go on writing the old song's data, and that would land on the next card.
+  **Up to v2.44: never pull a card without it.** The unit would go on writing the old song's data, and that would land on the next card. From v2.45 on it is only needed to save the song first.
+
+### Start and cards (v2.45)
+Tested in the emulator against models of a ZuluIDE, a real Zip drive and a plain CF card, not on a real unit yet.
+- **The disk is loaded when it is needed:** the CARD tile, MPC, LOOP, a pad, PAD SAMPLING or PLAY on those pages and the home menu, or a page of Roland's that asks for a disk. LOADING DISK, then you are where you were. KEYS, MFX, ROUTING and the rest work without it.
+- **No disk in:** PUT A DISK IN, and it is loaded when it comes. No drive at all: NO DISK, and it does not ask again until you open CARD.
+- **Start animation:** full length, any key ends it. A key that is **held while you switch on** makes the unit start Roland's way, with the disk: HOLD = install the update from the disk, PAD SAMPLING = format. Keep it held until the animation is over.
+- **Update from a disk:** "Update System?" now comes when the disk is loaded for the first time (open CARD), or right away with HOLD held at power-on.
+- **A card is pulled while it is open:** DISK IS OUT. Pads, song and loops stop, a take that is running is dropped, KEYS and the effects go on. The next card is loaded by itself, but not while KEYS plays or you record.
+  A CF card on a plain adapter is noticed in a fraction of a second. A ZuluIDE looks at its card only every 5 seconds, so it can take that long; sounds that read from the card stop earlier.
+- **Want to keep the changes?** Save first, or use SWAP CARD: it asks.
 
 1. **Card:** write an SP-808 disk image raw onto the CF card (Win32 Disk Imager / HDD Raw Copy, not a Windows
    format), or format it in the unit once the patch is in.
@@ -263,7 +278,7 @@ python -I tools/build_v10.py sp808_v1050_raw.bin build_v10             # -> buil
 python -I tools/fat_add.py disk.img build_v10/SP808.PRG --replace      # put it on your Zip / ZuluIDE image
 ```
 
-On the SP-808: power on with the disk in, answer **YES** to "Update System?", then power-cycle when it asks for
+On the SP-808: power on with the disk in (coming from v2.45 or newer: then open CARD), answer **YES** to "Update System?", then power-cycle when it asks for
 the Zip. Hold **HOLD** at power-on to force the prompt. **Back up your disk image first.**
 **With a ZuluIDE: update its own firmware first.** On our unit 2024.08.20 froze the drive for seconds now and then; with 2026.12.28 that has not come back so far.
 **If it restarts by itself after an update:** the disk can be missing at first (no sounds on the pads). Switch it off and on once more.
@@ -285,6 +300,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8sdis.py`, `tools/xref.py`, `tools/q.py` | H8S disassembler, xref builder (`xref.py image.bin tools/xref.pkl`), "who references this address" |
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
+| `tools/test_pull.py` | Start without the disk, keys during the start animation, a card pulled at any moment (ZuluIDE, Zip, plain card) |
 | `tools/test_auto.py` | The ASK / AUTO switch: own and remote keys, power-on, the question on the screen |
 | `tools/touch_os.py`, `tools/ui_map.py` | The OS side of a touch screen (protocol at the top of the file) with `tools/test_touch.py` and `tools/test_touch_pages.py`; every screen's settings, read from your own Roland OS file |
 | `tools/wu_pack.py` | OS updates over Wi-Fi or a MIDI cable, no card needed: format and packer. `tools/wu_os.py` = the receiver, in the OS from v2.17, works with a disk in from v2.18 and both ways from v2.19 (works on hardware over Wi-Fi, without a disk so far; the sender is part of Neo, still in the works) |

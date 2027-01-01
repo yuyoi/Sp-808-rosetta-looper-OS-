@@ -47,7 +47,7 @@ def pack(scr):
     return b''.join(gfxlib.pack6(scr[r], X0) for r in range(ROWS))
 
 
-def build(base, prologue=None):
+def build(base, prologue=None, poll=None, data=None):
     """-> (blob, labels) for the player + frame data, assembled at base.
     prologue(asm): optional code run once at boot before the animation (e.g. init our RAM)."""
     steps = frames()
@@ -69,12 +69,16 @@ def build(base, prologue=None):
     a.mov_l_ind(6, 0); a.mov_l_st(0, 5); a.adds4(6); a.adds4(5); a.dec_w1(2); a.bne('an_copy')
     a.mov_w_disp(4, 4, 6)                    # r6 = ticks
     a.label('an_wait')
-    a.mov_l_imm(TICK, 0); a.jsr(DELAY)
-    a.dec_w1(6); a.bne('an_wait')
+    if poll:                                 # v2.45: look at the keys five times a tick; poll(asm, where to go when one is pressed)
+        a.mov_b_imm(5, 'r5l')
+        a.label('an_five'); a.mov_l_imm(TICK // 5, 0); a.jsr(DELAY); poll(a, 'an_done'); a.dec_b('r5l'); a.bne16('an_five')
+    else: a.mov_l_imm(TICK, 0); a.jsr(DELAY)
+    a.dec_w1(6); a.bne16('an_wait')
     a.add_l_imm(8, 4)
     a.bra16('an_next')
     a.label('an_done')
     a.jmp(EPILOGUE)
+    if data: data(a)
     a.align2()
     a.label('anim_table')
     for f, ticks in table:
@@ -87,9 +91,9 @@ def build(base, prologue=None):
     return blob, a.labels
 
 
-def patch(img, base, prologue=None):
+def patch(img, base, prologue=None, poll=None, data=None):
     """write the player + frames at base (must be empty flash) and hook the stock routine"""
-    blob, labels = build(base, prologue)
+    blob, labels = build(base, prologue, poll, data)
     off = base - 0x100000
     assert not any(img[off:off + len(blob)]), 'boot anim target flash not empty'
     img[off:off + len(blob)] = blob

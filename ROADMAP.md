@@ -14,6 +14,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [x] A new loop after a clear has no old sound in it (v2.37)
 - [x] Endless: with 4 loops the next tap mixes them and the input into loop 1 (v2.38)
 - [x] No click where a loop or a mix starts again (v2.42)
+- [e] Starts without the disk, and a card can simply be pulled (v2.45)
 - [e] The other loops don't stutter when a recording ends (v2.44; heard on a real unit up to v2.42)
 - [ ] **Open:** a loop recorded with TOP was silent for its first 1.5 s, once (real unit, v2.39)
 - [x] PLAY: all loops sound from the start (v2.41)

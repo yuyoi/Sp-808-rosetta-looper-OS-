@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1244, '2.44'              # 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1245, '2.45'              # 2.45 = starts without the disk, a pulled card is noticed (boot_disk, cp_main); 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -780,6 +780,19 @@ IDE_MODE = 0x200010                                                        # gat
 DRIVE_ATAPI = 0x401014                                                     # 1 = the boot ROM found an ATAPI drive
 DWLOG, DWLOG_N = RAM_BASE + 0x880, 8                                       # v2.21 what the first looks saw, 8 bytes each, to read over MIDI / Wi-Fi: looks left, status, error, count, sector, cylinder low, high, IDE_MODE's high byte
 SWSUM, SWNEW, SWLOST, SWLT, VOL0 = RAM_BASE + 0x8C0, RAM_BASE + 0x8C8, RAM_BASE + 0x8D0, RAM_BASE + 0x8D4, 0x40F426           # v2.22 checksums of the card, 2 longs each: at the question, last taken; 2 = saying SONG NOT SAVED, 1 = said; since when (long). The open volume: +6 boot sector, +14 / +18 FATs, +22 root directory, +28 data
+# v2.45: the start does not wait for the disk (DLATE bit 0 = not loaded yet, bit 1 = looked for once and not found: only the CARD tile looks again); and a card that is
+# pulled while it is open is noticed (cp_main, called in place of Roland's drive check in the main loop)
+DLATE, LWP, CPOUT, CPARM, CPN, CPBAD, BOOTHELD, BKN = (RAM_BASE + 0x8DA + i for i in range(8))      # LWP = the page the disk was asked for on; CPOUT = look for a card on every page; CPARM = watching;
+CPT, BKPREV, BKCUR = RAM_BASE + 0x8E4, RAM_BASE + 0x8E8, RAM_BASE + 0x8F2                       # CPN = looks in a row without a card; CPBAD = no more reads / writes; BK* = keys at power-on, 10 bytes each
+LATE_LOOKS, CP_MS, CP_LOOKS = 8, 50, 4
+KEY_TABLE, KEY_HELD_LOOKS = 0x16414C, 30                                # Roland's key codes by switch number (80 words, 0 = no switch); looks (10 ms) that count as "held at power-on"
+CPERR, CPSEEN, CPP = (RAM_BASE + 0x8FD + i for i in range(3))           # reads / writes the drive refused (not: no medium), as handled, pace of the questions then
+VEC_IDE, ROM_IDE, CP_ERRS, CP_HOLD = 0x400048, 0xB44, 3, 7000            # IRQ2 (vector 18) in the boot ROM's jump table; so many errors = ask until the drive knows (a ZuluIDE looks at its card every 5 s)
+CPMK = RAM_BASE + 0x8FC                                                 # a plain card's registers keep what is written to them
+SENSE, CACHED48 = 0x5C0000, 0x403320 + 2 * 48                           # the boot ROM leaves the drive's REQUEST SENSE answer there, on top of a block of sample memory
+VEC_INIT, VEC_EJECT, VEC_READ, VEC_WRITE = 0x400380, 0x400398, 0x4003A8, 0x4003AC
+ROM_INIT, ROM_EJECT, ROM_READ, ROM_WRITE = 0xF30, 0x1228, 0x16E8, 0x1940
+BOOT_SITE, MAIN_SITE, POLL_SITE, MEDIA_STATUS, DRIVE_CHECK = 0x11F0E6, 0x11F154, 0x10611C, 0x4003B4, 0x1060C6
 DW_LOOKS, DW_MS = 30, 2000                                              # one minute, and only while the home menu stays open
 ATA_ALT, ATA_REG, DRIVE_PRESENT, DISK_STATE = 0x60001C, 0x600000, 0x401001, 0x40F937
 DISK_CMD = 0x401000                                                     # the disk command that is running, 0 = none
@@ -787,6 +800,7 @@ import wu_os                                                               # v2.
 INIT_LEAD += wu_os.INIT
 UPD_EJECT = 0x1486BE                                                       # jsr eject, before the flash write of an update
 DISK_CHECK, DISK_GO = 0x10570C, 0x14807E                                # stock: detect + mount; go on by the result (load screen)
+INIT_LEAD += [(v_, 0) for v_ in (DLATE, LWP, CPOUT, CPARM, CPN, CPBAD, BOOTHELD, CPMK, CPERR, CPSEEN, CPP)] + [(CPT + i_, 0) for i_ in range(4)]
 INIT_LEAD += [(DWN, 0), (DISKLESS, 0), (CDWANT, 2), (CDGO, 0), (CDSW, 0), (CDSW + 1, 0), (CDOLD, 0xFF), (SWLOST, 0), (SWGO, 0), (SWST, 0), (SWPH, 0), (SWCNT, 0)]
 STRS_LEAD += [('s_ksynth', 'SYNTH ONLY'), ('s_vtag', 'V' + VER_TXT)]   # v1.99: menu status
 KSTAB = RAM_BASE + 0x45C
@@ -865,7 +879,7 @@ SMODE_NAMES = ['NEXT FREE', 'CLASSIC', 'TAP', 'HOLD']
 POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED'),
           ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK'),
           ('s_swout', 'TAKE THE CARD OUT'), ('s_swin', 'PUT THE NEW ONE IN'), ('s_swnow', 'SWAP THE CARD NOW'), ('s_swbusy', 'STOP PLAYING FIRST'),
-          ('s_swlost', 'SONG NOT SAVED')]   # MSG 1-3; 4-10 on every page (d_flush)
+          ('s_swlost', 'SONG NOT SAVED'), ('s_dload', 'LOADING DISK'), ('s_dnone', 'PUT A DISK IN'), ('s_dpull', 'DISK IS OUT')]   # MSG 1-3; 4-14 on every page (d_flush)
 GRID_X, GRID_Y = 99, 1                      # 4x4 pad map, 6 px pads, 1 px gaps
 
 
@@ -978,7 +992,7 @@ def build():
     a.label('leave')                              # to a stock screen: KEYS must not keep the master routed
     a.btst_abs(0, LOOPTAKE); a.bne('lv_rd'); a.bsr16('lp_drop')                  # (redo is for the LOOP page only; a take keeps it)
     a.label('lv_rd')
-    set_byte(SWST, SW_OFF)                        # and no card is opened behind it
+    set_byte(SWST, SW_OFF); set_byte(CPOUT, 0)    # and no card is opened behind it
     a.jsr(tuner.OFF); a.bsr16('bt_off'); a.bsr16('keys_guard_off'); a.bra16('done')
     a.label('idle')
     a.jsr(tuner.IDLE)                             # v2.25: the tuner runs, or gives the DSP back when its page is gone
@@ -994,11 +1008,17 @@ def build():
     a.bsr16('mfx_ctrl')                           # MFX: knobs / D-Beam / footswitch -> slot levels
     a.bsr16('mfx_padleds')                        # MFX: pads 1-3 lit = slots on
     a.label('id_tuner')
-    a.mov_b_from_abs(BOOTSND, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('id_dial')   # boot sound: pad 16, once
+    a.mov_b_from_abs(BOOTSND, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('id_bs2')   # boot sound: pad 16, once
     set_byte(BOOTSND, 1)
-    a.mov_w_imm(BOOT_PAD, 0); a.mov_b_imm(127, 'r1l'); a.jsr(PAD_NOTE_ON)
+    a.mov_b_from_abs(DLATE, 'r0l'); a.beq('id_bsp'); set_byte(BOOTSND, 2); a.bra('id_bsl')                     # v2.45: no sounds loaded yet: when they are
+    a.label('id_bsp'); a.bsr('id_bsn')
+    a.label('id_bsl')
     a.bsr16('pads_take'); set_byte(BLSTEP, 1)                                  # v1.94: a light sweep over the pads
-    a.jsr('now_ms0'); a.mov_l_to_abs(0, BLT)
+    a.jsr('now_ms0'); a.mov_l_to_abs(0, BLT); a.bra('id_dial')
+    a.label('id_bsn'); a.mov_w_imm(BOOT_PAD, 0); a.mov_b_imm(127, 'r1l'); a.jmp(PAD_NOTE_ON)
+    a.label('id_bs2'); a.cmp_b_imm(2, 'r0l'); a.bne('id_dial'); a.mov_b_from_abs(DISK_STATE, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('id_dial'); set_byte(BOOTSND, 1)
+    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.beq('id_bs3'); a.cmp_b_imm(P_LAB, 'r0l'); a.bne('id_dial')      # not over a page to play or record on
+    a.label('id_bs3'); a.bsr('id_bsn')
     a.label('id_dial')                            # VALUE dial: turn it into arrow keys
     a.mov_w_from_abs(ENC_DELTA, 0); a.beq16('done')
     a.mov_b_from_abs(PAGE, 'r1l')
@@ -1098,9 +1118,13 @@ def build():
     a.cmp_w_imm(K_ENTER, 5); a.bne16('done')
     a.mov_b_from_abs(CUR, 'r0l'); a.cmp_b_imm([t for t, _ in TILES].index('sys'), 'r0l'); a.beq16('goto_sys')
     a.cmp_b_imm([t for t, _ in TILES].index('card'), 'r0l'); a.bne('kh_page')
-    set_byte(LTAB, [t for t, _ in LAB_TABS].index('CARD')); set_byte(LCURX, 0); set_byte(KDMENU, 0); set_byte(PAGE, P_LAB); a.bra16('redraw')
+    set_byte(LTAB, [t for t, _ in LAB_TABS].index('CARD')); set_byte(LCURX, 0); set_byte(KDMENU, 0); set_byte(PAGE, P_LAB)
+    a.bclr_abs(1, DLATE); a.jsr('late_open'); a.bra16('redraw')                                             # v2.45: the disk is loaded now
     a.label('kh_page')
     a.add_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', PAGE)
+    a.cmp_b_imm(P_MPC, 'r0l'); a.beq('kh_disk'); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne('kh_nd')
+    a.label('kh_disk'); a.jsr('late_open'); a.bra16('redraw')
+    a.label('kh_nd')
     a.cmp_b_imm(P_KEYS, 'r0l'); a.beq('kh_keys'); a.cmp_b_imm(P_KSET, 'r0l'); a.beq('kh_keys')
     a.cmp_b_imm(P_DDS, 'r0l'); a.bne16('redraw')
     a.label('kh_keys'); a.bsr16('keys_enter'); a.bra16('redraw')
@@ -2446,7 +2470,9 @@ def build():
     a.mov_b_from_abs(DWN, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('dwa_x')
     a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.bne16('dwa_off')
     a.mov_b_from_abs(DISK_STATE, 'r0l'); a.bne16('dwa_off')
-    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('dwa_off')     # left home: maybe sampling without a disk,
+    a.mov_b_from_abs(PAGE, 'r0l'); a.mov_b_from_abs(DLATE, 'r0h'); a.beq('dwa_h'); a.mov_b_from_abs(LWP, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.bne16('dwa_off'); a.bra('dwa_pg')    # v2.45: asked for on this page
+    a.label('dwa_h'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('dwa_off')                  # left home: maybe sampling without a disk,
+    a.label('dwa_pg')
     a.jsr('now_ms0'); a.mov_l_from_abs(DWT, 1); a.sub_l(1, 0); a.cmp_l_imm(DW_MS, 0); a.bcs16('dwa_x')
     a.cmp_l_imm(3 * DW_MS, 0); a.bcc16('dwa_off')                                                  # (or was on a stock screen): never load over that
     a.jsr('now_ms0'); a.mov_l_to_abs(0, DWT)
@@ -2456,6 +2482,10 @@ def build():
     a.mov_b_from_abs(DWN, 'r0l'); a.mov_b_st('r0l', 2); a.adds1(2)
     for r_ in (ATA_ALT, ATA_REG + 2, ATA_REG + 4, ATA_REG + 6, ATA_REG + 8, ATA_REG + 10, IDE_MODE): a.mov_b_from_abs(r_, 'r0l'); a.mov_b_st('r0l', 2); a.adds1(2)
     a.label('dwa_nl'); a.pop_l(2); a.pop_l(1)
+    a.mov_b_from_abs(DLATE, 'r0l'); a.beq('dwa_sig')
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.cmp_b_imm(0x7F, 'r0l'); a.beq16('dwa_none'); a.cmp_b_imm(0xFF, 'r0l'); a.beq16('dwa_none')      # nothing on the cable
+    a.mov_b_rr('r1l', 'r1l'); a.beq16('dwa_go')                                                    # the last look: let Roland try, whatever it shows
+    a.label('dwa_sig')
     a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('dwa_rst')                       # busy
     a.mov_b_from_abs(ATA_REG + 4, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')                 # after a reset: 1, 1 and
     a.mov_b_from_abs(ATA_REG + 6, 'r0h'); a.cmp_b_imm(1, 'r0h'); a.bne('dwa_rst')
@@ -2502,9 +2532,41 @@ def build():
     a.label('ds_y'); a.rts()
     a.label('dwa_go')
     a.jsr(DISK_CHECK)
-    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq16('dwa_x')                                            # not yet: next look
-    set_byte(DWN, 0); set_byte(DISKLESS, 0); a.jmp(DISK_GO)
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq('dwa_ny')
+    set_byte(DWN, 0); set_byte(DISKLESS, 0); a.mov_b_from_abs(DLATE, 'r0l'); a.beq('dwa_ld'); set_byte(MSG, 0)
+    a.label('dwa_ld'); a.jmp(DISK_GO)
+    a.label('dwa_ny'); a.mov_b_from_abs(DLATE, 'r0l'); a.beq16('dwa_x')                              # not yet: next look
+    a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.bne('dwa_em'); a.mov_b_from_abs(DWN, 'r0l'); a.bne16('dwa_x')
+    a.label('dwa_none'); set_byte(DWN, 0); a.bset_abs(1, DLATE); set_byte(MSG, 4); a.jmp('draw')     # NO DISK
+    a.label('dwa_em'); set_byte(DWN, 0); a.bsr16('late_in'); a.jmp('draw')                           # a drive, nothing in it
     a.label('dwa_off'); set_byte(DWN, 0); a.rts()
+
+    # ---- v2.45: the start does not wait for the disk
+    a.label('boot_disk')                       # in place of the disk check at power-on (0x11F0E6)
+    a.mov_b_from_abs(BOOTHELD, 'r0l'); a.beq('bd_late'); a.jmp(DISK_CHECK)                            # a key was held at power-on (HOLD = update from the disk, PAD SAMPLING = format): as Roland does it
+    a.label('bd_late'); set_byte(DLATE, 1)
+    a.mov_b_imm(0, 'r0l'); a.jsr(0x106340)                                                             # what the disk check leaves when there is no drive
+    a.mov_b_imm(0, 'r0l')
+    for v in (DISK_STATE, 0x40F944, 0x40F936, DISK_CMD, DRIVE_PRESENT, DRIVE_ATAPI): a.mov_b_to_abs('r0l', v)
+    a.mov_w_imm(0, 0); a.mov_w_to_abs(0, 0x40101E); a.mov_l_imm(0xFFFFFFFF, 0); a.mov_l_to_abs(0, 0x40F940); a.mov_b_to_abs('r0l', 0x40F938)
+    a.mov_w_imm(0, 0); a.rts()
+    a.label('late_open')                       # a page that needs the disk was opened: look for it, unless it was not found before. The caller draws
+    a.mov_b_from_abs(DLATE, 'r0l'); a.and_b_imm(3, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne16('lo_x')
+    a.mov_b_from_abs(DWN, 'r0l'); a.bne16('lo_x'); a.mov_b_from_abs(SWST, 'r0l'); a.bne16('lo_x')      # it is looking already
+    a.mov_b_from_abs(PAGE, 'r0l'); a.mov_b_to_abs('r0l', LWP); set_byte(MSG, 12)
+    a.mov_b_from_abs(DRIVE_PRESENT, 'r0l'); a.beq('lo_look'); a.mov_b_from_abs(DRIVE_ATAPI, 'r0l'); a.beq('lo_pl')
+    a.bsr16('late_in'); set_byte(MSG, 12); a.rts()
+    a.label('lo_pl'); set_byte(DRIVE_PRESENT, 0)
+    a.label('lo_look'); set_byte(DWN, LATE_LOOKS); a.jsr('now_ms0'); a.sub_l_imm(DW_MS, 0); a.mov_l_to_abs(0, DWT)      # the first look at the next pass
+    a.label('lo_x'); a.rts()
+    a.label('late_in')                         # the drive is there: ask it for a card, a step at a time (sw_watch), on any page
+    set_byte(SWCNT, 0); set_byte(SWPH, 0); set_byte(SWLOST, 0); set_byte(CPOUT, 1); set_byte(SWST, SW_IN); set_byte(MSG, 13); a.rts()
+    a.label('late_key')                        # a pad, PAD SAMPLING or PLAY on HOME / MPC / LOOP: Z clear = it loads the disk instead
+    a.mov_b_from_abs(DLATE, 'r0l'); a.and_b_imm(3, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('lk2_no')
+    a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne('lk2_no'); a.mov_b_from_abs(KEY_EVENT, 'r0l'); a.btst_imm(6, 'r0l'); a.bne('lk2_no')
+    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.beq('lk2_go'); a.cmp_b_imm(P_MPC, 'r0l'); a.beq('lk2_go'); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne('lk2_no')
+    a.label('lk2_go'); a.bsr16('late_open'); a.jsr('draw'); a.mov_b_imm(1, 'r0l'); a.rts()
+    a.label('lk2_no'); a.cmp_b_rr('r0l', 'r0l'); a.rts()
 
     a.label('keys_idle')                       # every main-loop pass while on screen 5
     a.bsr16('disk_watch'); a.bsr16('sw_watch')
@@ -2925,6 +2987,7 @@ def build():
     a.bsr16('sw_said')
     a.mov_b_from_abs(SWPH, 'r0l'); a.bne16('sw_run')
     a.mov_b_from_abs(SWST, 'r0l'); a.beq16('sww_x')
+    a.mov_b_from_abs(CPOUT, 'r0h'); a.bne('sww_1')                        # v2.45
     a.mov_b_from_abs(PAGE, 'r0h'); a.cmp_b_imm(P_HOME, 'r0h'); a.beq('sww_1'); set_byte(SWST, SW_OFF); a.rts()      # left home: he goes on without a disk
     a.label('sww_1')
     a.jsr('now_ms1'); a.mov_l_from_abs(SWT, 2); a.sub_l(2, 1); a.cmp_l_imm(SW_MS, 1); a.bcs16('sww_x')
@@ -2934,10 +2997,10 @@ def build():
     a.cmp_b_imm(SW_SHUT, 'r0l'); a.bne16('sw_tx'); a.mov_b_from_abs(SWCNT, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.bne16('sw_tx')
     a.mov_b_imm(0x1E, 'r1h'); a.bra16('sw_tx')                           # ALLOW MEDIUM REMOVAL
     a.label('sww_pl'); a.mov_b_from_abs(SWLOST, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bcc16('sww_x')           # still saying SONG NOT SAVED
-    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.bne('sww_not')
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.and_b_imm(0xFC, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.bne('sww_not')
     for r, v in ((4, 1), (6, 1), (8, 0), (10, 0)): a.mov_b_from_abs(ATA_REG + r, 'r0h'); a.cmp_b_imm(v, 'r0h'); a.bne('sww_not')
-    a.mov_b_from_abs(SWCNT, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SWCNT); a.cmp_b_imm(3, 'r0l'); a.bcs('sww_x')     # still so after a second
-    a.bra16('sw_open')
+    a.mov_b_from_abs(SWCNT, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SWCNT); a.cmp_b_imm(3, 'r0l'); a.bcs16('sww_x')     # still so after a second
+    a.bsr16('sw_free'); a.bne16('sww_x'); a.bra16('sw_open')
     a.label('sww_not'); set_byte(SWCNT, 0)
     a.label('sww_x'); a.rts()
 
@@ -2945,15 +3008,15 @@ def build():
     a.mov_w_imm(0xB100, 0); a.mov_w_to_abs(0, CF_PSEL)                   # its first partition
     a.jsr(DISK_CHECK)
     a.mov_b_from_abs(DISK_STATE, 'r0l'); a.beq('swo_no')
-    set_byte(SWST, SW_OFF); set_byte(DWN, 0); set_byte(DISKLESS, 0); set_byte(MSG, 0); a.jmp(DISK_GO)
+    set_byte(SWST, SW_OFF); set_byte(CPOUT, 0); set_byte(DWN, 0); set_byte(DISKLESS, 0); set_byte(MSG, 0); a.jmp(DISK_GO)
     a.label('swo_no')
-    a.mov_b_from_abs(SWST, 'r0l'); a.beq('sww_x')                        # asked for once
+    a.mov_b_from_abs(SWST, 'r0l'); a.beq16('sww_x')                        # asked for once
     a.cmp_b_imm(SW_PLAIN, 'r0l'); a.beq('swo_end')
-    a.mov_b_from_abs(SWCNT, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SWCNT); a.cmp_b_imm(5, 'r0l'); a.bcs('sww_x')
-    a.label('swo_end'); set_byte(SWST, SW_OFF); set_byte(MSG, 4); a.jmp('draw')
+    a.mov_b_from_abs(SWCNT, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SWCNT); a.cmp_b_imm(5, 'r0l'); a.bcs16('sww_x')
+    a.label('swo_end'); set_byte(SWST, SW_OFF); set_byte(CPOUT, 0); set_byte(MSG, 4); a.jmp('draw')
 
     a.label('sw_tx')                           # r1h = command: hand it to the drive the boot ROM's way (0x2BE0; its interrupt leaves the status in 40107A)
-    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne('sww_x')                             # busy (a ZuluIDE looking for its card): next time
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.btst_imm(7, 'r0l'); a.bne16('sww_x')                             # busy (a ZuluIDE looking for its card): next time
     a.mov_w_imm(0, 0)
     for i in range(6): a.mov_w_to_abs(0, 0x401082 + 2 * i)
     a.mov_b_to_abs('r1h', 0x401082)
@@ -3003,8 +3066,119 @@ def build():
     set_byte(MSG, 8)
     a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('sww_x'); a.jmp('draw')
     a.label('swe_in'); a.mov_b_from_abs(SWLOST, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bcc16('sww_x')           # still saying SONG NOT SAVED
-    a.mov_b_rr('r1l', 'r1l'); a.bne16('sww_x')
-    a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('sww_x'); a.bra16('sw_open')
+    a.mov_b_rr('r1l', 'r1l'); a.beq('swe_is')
+    a.cmp_b_imm(2, 'r1l'); a.bne16('sww_x'); a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(12, 'r0l'); a.bne16('sww_x'); set_byte(MSG, 13); a.jmp('draw')            # LOADING DISK, but there is none
+    a.label('swe_is'); a.bsr16('sw_free'); a.bne16('sww_x')
+    a.mov_b_from_abs(CPOUT, 'r0l'); a.bne16('sw_open'); a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_HOME, 'r0l'); a.bne16('sww_x'); a.bra16('sw_open')
+    a.label('sw_free')                         # Z set = nothing is played or recorded that loading would cut off
+    a.mov_b_from_abs(KACTIVE, 'r0l'); a.bne('swf_x'); a.mov_b_from_abs(MSTATE, 'r0l'); a.bne('swf_x'); a.mov_b_from_abs(LRUN, 'r0l'); a.label('swf_x'); a.rts()
+    # ---- v2.45: a card pulled while it is open, without SWAP CARD. Nothing is written any more, the sounds from it stop, the page stays, the next card is loaded.
+    a.label('cp_main')                         # every main loop pass, on every screen, in place of Roland's drive check (which it calls)
+    a.mov_b_from_abs(DISK_STATE, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.beq('cpm_open'); set_byte(CPARM, 0); a.jmp(DRIVE_CHECK)
+    a.label('cpm_open'); set_byte(DLATE, 0)
+    a.mov_b_from_abs(CPARM, 'r0l'); a.bne16('cpm_on')
+    a.mov_b_from_abs(DISK_CMD, 'r0l'); a.bne16('cpm_rol'); a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(1, 0); a.beq16('cpm_rol')       # (still loading)
+    
+    a.mov_b_imm(0, 'r0l')
+    for v in (CPBAD, CPN, CPMK, CPERR, CPSEEN): a.mov_b_to_abs('r0l', v)
+    a.mov_b_from_abs(DRIVE_ATAPI, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('cpm_arm')
+    for v, l in ((VEC_INIT, 'cp_init'), (VEC_EJECT, 'cp_ejec'), (VEC_READ, 'cp_read'), (VEC_WRITE, 'cp_write'), (VEC_IDE, 'cp_isr')):
+        a.mov_l_imm(l, 0); a.add_l_imm(0x5A000000, 0); a.mov_l_to_abs(0, v)
+    a.label('cpm_arm'); set_byte(CPARM, 1); a.bra16('cpm_rol')
+    a.label('cpm_on')
+    a.mov_b_from_abs(DRIVE_ATAPI, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne16('cpm_ata')
+    a.mov_b_from_abs(CPBAD, 'r0l'); a.bne16('cp_gone'); a.mov_b_from_abs(CPERR, 'r0l'); a.beq16('cpm_rol')
+    a.mov_b_from_abs(CPSEEN, 'r0h'); a.cmp_b_rr('r0h', 'r0l'); a.beq('cpm_old')                         # a new one
+    a.mov_b_to_abs('r0l', CPSEEN); a.cmp_b_imm(CP_ERRS, 'r0l'); a.bcs('cpm_few'); a.jsr(ALL_PADS_OFF)    # no more of the same piece of sound over and over
+    a.label('cpm_few'); a.jsr('now_ms0'); a.mov_l_to_abs(0, CPT); a.bra16('cpm_rol')
+    a.label('cpm_old'); a.jsr('now_ms0'); a.mov_l_rr(0, 2); a.mov_l_from_abs(CPT, 1); a.sub_l(1, 0); a.cmp_l_imm(CP_HOLD, 0); a.bcs('cpm_ask')
+    set_byte(CPERR, 0); set_byte(CPSEEN, 0); a.bra16('cpm_rol')                                          # the card is still the one: it was only a bad spot
+    a.label('cpm_ask'); a.mov_b_from_abs(CPP, 'r0l'); a.cmp_b_rr('r2h', 'r0l'); a.beq16('cpm_rol'); a.mov_b_to_abs('r2h', CPP)          # every 256 ms
+    a.mov_b_from_abs(DISK_CMD, 'r0l'); a.bne16('cpm_rol'); a.bsr16('cp_ask'); a.mov_b_from_abs(CPBAD, 'r0l'); a.bne16('cp_gone'); a.bra16('cpm_rol')
+    a.label('cpm_ata'); a.bsr16('cp_ata'); a.bne16('cp_gone')
+    a.label('cpm_rol'); a.jsr(DRIVE_CHECK); a.mov_b_from_abs(CPBAD, 'r0h'); a.bne16('cp_gone'); a.rts()
+
+    a.label('cp_poll')                         # Roland's question to the drive, when it is idle. A ZuluIDE without a card answers it as if all was fine: READ CAPACITY too
+    a.mov_b_from_abs(DRIVE_ATAPI, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.beq('cpp_ask'); a.bsr16('cp_bus'); a.beq16('cpp_x'); a.bsr16('cp_mark')      # an empty adapter: the ROM would wait 5 s for an answer
+    a.label('cpp_st'); a.jmp(MEDIA_STATUS)
+    a.label('cpp_ask'); a.mov_b_from_abs(CPARM, 'r0l'); a.beq('cpp_st')
+    # "Changed" (6 / 28h) is said once, to whoever asks first, and the boot ROM throws it away: but the answer to its REQUEST SENSE is still in RAM then
+    a.mov_l_from_abs(SENSE, 0); a.push_l(0); a.mov_l_imm(0, 0); a.mov_l_to_abs(0, SENSE); a.jsr(MEDIA_STATUS); a.pop_l(1)
+    a.mov_b_from_abs(SENSE, 'r0l'); a.bne('cpp_s'); a.mov_l_to_abs(1, SENSE); a.bra('cp_ask')            # not asked: that piece of sample memory as it was
+    a.label('cpp_s'); a.mov_w_imm(0xFFFF, 1); a.mov_w_to_abs(1, CACHED48)
+    a.mov_b_from_abs(CDSW, 'r0l'); a.bne16('cpp_x')                                                         # SWAP CARD has its own checks, and the same card may come back
+    a.mov_b_from_abs(SENSE + 2, 'r0l'); a.and_b_imm(0x0F, 'r0l'); a.cmp_b_imm(6, 'r0l'); a.beq('cpp_bad'); a.cmp_b_imm(2, 'r0l'); a.beq('cpp_bad')
+    a.label('cp_ask')                          # is the card in? CPBAD = 1 if it is not, or is another one
+    a.mov_b_from_abs(SWST, 'r0l'); a.bne16('cpp_x'); a.mov_b_from_abs(CDSW, 'r0l'); a.bne16('cpp_x')
+    a.push_l(2); a.bsr16('sw_medium'); a.pop_l(2)
+    a.cmp_b_imm(2, 'r0l'); a.beq('cpp_bad'); a.cmp_b_imm(6, 'r0l'); a.bne16('cpp_x')
+    a.label('cpp_bad'); set_byte(CPBAD, 1)
+    a.label('cpp_x'); a.rts()
+
+    # A read or write that fails: the boot ROM asks for the reason inside its interrupt, where no other interrupt can come in, waits a second or two for it and leaves DISK_CMD set for good
+    # (Roland's next disk access then waits 15 s). The reason is in the error register too. So failed stream commands end here; all else goes on to the ROM.
+    a.label('cp_isr')
+    a.push_l(0)
+    a.mov_b_from_abs(CPARM, 'r0l'); a.beq('cpi_rom'); a.mov_b_from_abs(DISK_CMD, 'r0l'); a.cmp_b_imm(0xA0, 'r0l'); a.bne('cpi_rom')
+    a.mov_b_from_abs(0x401015, 'r0l'); a.and_b_imm(0xFD, 'r0l'); a.cmp_b_imm(0xA8, 'r0l'); a.bne('cpi_rom'); a.mov_b_from_abs(0x401081, 'r0l'); a.btst_imm(0, 'r0l'); a.bne('cpi_rom')
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.and_b_imm(0x89, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.beq('cpi_err')
+    a.label('cpi_rom'); a.pop_l(0); a.jmp(ROM_IDE)
+    a.label('cpi_err'); a.mov_b_from_abs(ATA_REG + 2, 'r0h'); a.mov_b_from_abs(ATA_REG + 14, 'r0l'); a.bclr_abs(2, 0xFFFF2F)
+    for _ in range(4): a.shlr_b('r0h')
+    a.mov_b_imm(0, 'r0l')
+    for v in (0x401081, 0x401015, DISK_CMD): a.mov_b_to_abs('r0l', v)
+    a.cmp_b_imm(2, 'r0h'); a.beq('cpi_bad'); a.cmp_b_imm(6, 'r0h'); a.beq('cpi_bad')
+    a.mov_b_from_abs(CPERR, 'r0l'); a.inc_b('r0l'); a.beq('cpi_full'); a.mov_b_to_abs('r0l', CPERR); a.label('cpi_full'); a.mov_w_imm(0x800C, 0); a.bra('cpi_x')
+    a.label('cpi_bad'); set_byte(CPBAD, 1); a.mov_w_imm(2, 0)
+    a.label('cpi_x'); a.mov_w_to_abs(0, 0x40101E); a.pop_l(0); a.raw(bytes.fromhex('5670'))               # rte
+    a.label('cp_init'); a.push_w(0); set_byte(CPARM, 0); set_byte(CPBAD, 0); set_byte(CPERR, 0); a.pop_w(0); a.jmp(ROM_INIT)                   # Roland starts the drive again (disk copy, another disk): he knows
+    a.label('cp_ejec'); a.push_w(0); set_byte(CPARM, 0); a.pop_w(0); a.jmp(ROM_EJECT)
+    for l, rom in (('cp_read', ROM_READ), ('cp_write', ROM_WRITE)):                                      # a card that is out, or one that is not ours: nothing goes to it
+        a.label(l); a.push_w(0); a.mov_b_from_abs(CPBAD, 'r0l'); a.bne(l + 'n'); a.mov_b_from_abs(CPERR, 'r0l'); a.cmp_b_imm(CP_ERRS, 'r0l'); a.bcs(l + 'o')
+        a.label(l + 'n'); a.pop_w(0); a.mov_w_imm(2, 0); a.mov_w_to_abs(0, 0x40101E); a.mov_w_imm(0, 0); a.rts()          # error 2, as the ROM has it for "no medium"
+        a.label(l + 'o'); a.pop_w(0); a.jmp(rom)
+
+    a.label('cp_ata')                          # a plain card: nothing on the cable, or its power-on registers (a new one, or back). Z clear = pulled
+    a.jsr('now_ms0'); a.mov_l_from_abs(CPT, 1); a.sub_l(1, 0); a.cmp_l_imm(CP_MS, 0); a.bcs16('cpa_no'); a.jsr('now_ms0'); a.mov_l_to_abs(0, CPT)
+    a.bsr16('cp_bus'); a.beq16('cpa_hit')
+    a.mov_b_from_abs(DISK_CMD, 'r0h'); a.bne16('cpa_in'); a.and_b_imm(0xFC, 'r0l'); a.cmp_b_imm(0x50, 'r0l'); a.bne16('cpa_in')      # (51h: Roland's poll is a command it does not know)
+    a.bsr16('cp_mark'); a.bne('cpa_in'); a.mov_b_from_abs(CPMK, 'r0h'); a.beq('cpa_in')               # marks that were never seen to stay say nothing about this adapter
+    a.mov_b_from_abs(0x401002, 'r0h'); a.beq('cpa_in')                                                  # (a card without LBA: its reads leave no sign)
+    for r, v in ((4, 1), (6, 1), (8, 0), (10, 0)): a.mov_b_from_abs(ATA_REG + r, 'r0h'); a.cmp_b_imm(v, 'r0h'); a.bne('cpa_in')
+    a.label('cpa_hit'); a.mov_b_from_abs(CPN, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', CPN); a.cmp_b_imm(CP_LOOKS, 'r0l'); a.bcs16('cpa_no'); set_byte(CPBAD, 1); a.mov_b_rr('r0l', 'r0l'); a.rts()
+    a.label('cpa_in'); set_byte(CPN, 0)
+    a.label('cpa_no'); a.cmp_b_rr('r0l', 'r0l'); a.rts()
+    # A read or write leaves bit 6 in the drive register (LBA), a card that has just got power has it clear. Marks go over the registers of the first kind, so 1 1 0 0 means the second.
+    a.label('cp_mark')                         # Z set = not a command of ours that left the registers, and no marks
+    a.mov_b_from_abs(ATA_REG + 4, 'r0h'); a.cmp_b_imm(0x55, 'r0h'); a.bne('cpk_n'); set_byte(CPMK, 1); a.rts()                       # (set_byte: Z clear)
+    a.label('cpk_n'); a.mov_b_from_abs(ATA_REG + 12, 'r0h'); a.and_b_imm(0x40, 'r0h'); a.beq('cpk_x'); a.mov_w_imm(0x5500, 0)
+    for r in (4, 6, 8, 10): a.mov_w_to_abs(0, ATA_REG + r)
+    a.label('cpk_x'); a.rts()
+    a.label('cp_bus')                          # r0l = the card's status; Z set = nothing answers on the cable
+    a.mov_b_from_abs(ATA_ALT, 'r0l'); a.beq('cpb_x'); a.cmp_b_imm(0x7F, 'r0l'); a.beq('cpb_x'); a.cmp_b_imm(0xFF, 'r0l'); a.label('cpb_x'); a.rts()
+
+    a.label('cp_gone')                         # the card is out (or another one is in already)
+    a.push_l(2); set_byte(CPARM, 0); set_byte(CPBAD, 1); set_byte(CPN, 0); set_byte(CPERR, 0)
+    a.mov_b_from_abs(DRIVE_ATAPI, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.beq('cpg_rec')
+    a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', DISK_CMD); a.mov_b_to_abs('r0l', 0x426BE1); a.mov_b_to_abs('r0l', DRIVE_PRESENT)      # a plain card that is gone never answers: do not wait for it
+    a.label('cpg_rec')                         # a take is running: it is over
+    a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCR_RECORD, 0); a.bne('cpg_nr'); a.btst_abs(0, LOOPTAKE); a.beq('cpg_mpc'); a.bsr16('lp_cancel'); a.bra('cpg_nr')
+    a.label('cpg_mpc'); a.jsr(SMPL_UNLOCK)
+    a.label('cpg_nr'); a.btst_abs(0, LOOPTAKE); a.beq('cpg_nl'); a.bsr16('lp_end_take')
+    a.label('cpg_nl'); set_byte(MSTATE, MS_IDLE)
+    for v in (LRUN, LPEND, NLAYER, LRED, LSNAP, LHEAD, LJLAY, LMUTE): a.mov_b_to_abs('r0l', v)         # its loops are files on that card (r0l = 0 = MS_IDLE)
+    set_byte(LSTATE, LS_EMPTY); a.bsr16('lp_unq')
+    a.jsr(ALL_PADS_OFF)
+    a.mov_b_from_abs(PAGE, 'r0l'); a.push_w(0); a.bsr16('sw_shut'); a.pop_w(0); a.mov_b_to_abs('r0l', PAGE)
+    a.mov_b_from_abs(SWST, 'r0l'); a.cmp_b_imm(SW_PLAIN, 'r0l'); a.bne('cpg_z')
+    a.mov_w_imm(0x0100, 0)                     # a plain card that is in by now: its power-on registers back, so that the watch opens it (as sw_lost)
+    for r in (4, 6): a.mov_w_to_abs(0, ATA_REG + r)
+    a.mov_w_imm(0, 0)
+    for r in (8, 10): a.mov_w_to_abs(0, ATA_REG + r)
+    a.label('cpg_z'); set_byte(CPBAD, 0); set_byte(DLATE, 1); set_byte(MSG, 14)
+    a.mov_b_from_abs(SWST, 'r2l'); a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.beq('cpg_dr'); a.mov_w_imm(SCREEN, 0); a.jsr(FORCE_SCREEN)
+    a.label('cpg_dr'); a.mov_b_to_abs('r2l', SWST); set_byte(SWLOST, 1); set_byte(CPOUT, 1); a.pop_l(2); a.jmp('draw')
+
     a.label('cd_rest')                         # the user's setting back
     a.mov_b_from_abs(CDOLD, 'r0l'); a.cmp_b_imm(0xFF, 'r0l'); a.beq('cdr_x'); a.mov_b_to_abs('r0l', SONGCONF); set_byte(CDOLD, 0xFF)
     a.label('cdr_x'); a.rts()
@@ -3046,10 +3220,13 @@ def build():
     a.label('smsg_st'); a.jmp(MSG_HANDLER)
     a.label('smsg_k')
     a.mov_w_from_abs(KEY_EVENT, 0); a.cmp_w_imm(K_EXIT, 0); a.bne('smsg_x')
-    a.label('smsg_go'); set_byte(DISKLESS, 1); set_byte(DWN, DW_LOOKS)
+    a.label('smsg_go'); set_byte(DISKLESS, 1); set_byte(DWN, DW_LOOKS); a.mov_b_from_abs(DLATE, 'r0l'); a.beq('smsg_l'); set_byte(DWN, 0); a.label('smsg_l')      # v2.45: only when asked for
     a.mov_b_from_abs(SWST, 'r0l'); a.beq('smsg_nw'); set_byte(DWN, 0)      # a card swap is under way: it does the looking
     a.label('smsg_nw')
     a.jsr('now_ms0'); a.mov_l_to_abs(0, DWT)
+    a.mov_b_from_abs(DLATE, 'r0l'); a.beq('smsg_f'); a.mov_b_from_abs(BOOTHELD, 'r0l'); a.beq('smsg_1'); a.bsr16('late_open'); a.bra('smsg_f')      # v2.45: a stock page wanted a disk: load it.
+    a.label('smsg_1'); set_byte(BOOTHELD, 1)                                                          # The first one is the start itself (BOOTHELD has done its work by then)
+    a.label('smsg_f')
     a.mov_w_imm(SCREEN, 0); a.jsr(FORCE_SCREEN)            # EXIT = diskless: our home menu
     a.label('smsg_x'); a.mov_w_imm(0, 0); a.rts()
     a.label('rk_on'); a.push_l(1)                                                   # r0l = 14 / 15 (MIDI ch 15 / 16)
@@ -3283,6 +3460,7 @@ def build():
 
     # ================= key group 1: pads =================
     a.label('g1')
+    a.jsr('late_key'); a.bne16('ret1')
     a.btst_abs(0, LOOPTAKE); a.beq('g1_ours'); a.jmp(STOCK_G1)    # looper take: pads play as usual
     a.label('g1_ours')
     a.push_l(5)
@@ -3575,6 +3753,7 @@ def build():
         a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne(no)
         a.label(ok)
     a.label('g3')
+    a.jsr('late_key'); a.bne16('ret1')
     a.mov_w_from_abs(KEY_EVENT, 0); a.and_w_imm(0xBFFF, 0)        # press or release
     a.cmp_w_imm(K_PLAY, 0); a.beq('g3_our'); a.cmp_w_imm(K_STOP, 0); a.beq('g3_our')
     a.label('g3_no'); a.jmp(STOCK_G3)
@@ -3604,6 +3783,7 @@ def build():
 
     # ================= key group 2: PAD SAMPLING =================
     a.label('g2')
+    a.jsr('late_key'); a.bne16('ret1')
     a.mov_w_from_abs(KEY_EVENT, 0); a.and_w_imm(0xFEFF, 0); a.cmp_w_imm(K_PADBANK, 0); a.bne('g2_npb')
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne('g2_npb')
     a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_KEYS, 'r0l'); a.beq('g2_pb'); a.cmp_b_imm(P_KSET, 'r0l'); a.beq('g2_pb')
@@ -6294,6 +6474,9 @@ def main(raw, outdir):
     for s, old, lbl in MIX_HOOKS:               # v2.38: a mix take records without a voice
         o = s - 0x100000; assert bytes(img[o:o + 4]) == bytes.fromhex(old), 'mix hook %X' % s
         img[o:o + 4] = b'\x5a' + labels[lbl].to_bytes(3, 'big')
+    for s, tgt, lbl in ((BOOT_SITE, DISK_CHECK, 'boot_disk'), (MAIN_SITE, DRIVE_CHECK, 'cp_main'), (POLL_SITE, MEDIA_STATUS, 'cp_poll')):      # v2.45
+        o = s - 0x100000; assert bytes(img[o:o + 4]) == b'\x5e' + tgt.to_bytes(3, 'big'), 'site %X' % s
+        img[o:o + 4] = b'\x5e' + labels[lbl].to_bytes(3, 'big')
     o = BLKWR_SITE - 0x100000                   # mov.w r6,r0; extu.l er0; dec.l #2,er0 -> jsr blk_new; nop
     assert bytes(img[o:o + 6]) == bytes.fromhex('0d6017701bf0'), 'block writer site'
     img[o:o + 6] = b'\x5e' + labels['blk_new'].to_bytes(3, 'big') + bytes(2)
@@ -6322,7 +6505,7 @@ def main(raw, outdir):
     img[o:o + 4] = bytes([0x5E]) + labels['rk_getkey'].to_bytes(3, 'big')
     assert CODE_BASE + len(blob) < wu_os.BASE and wu_os.BASE + wu_os.ROOM <= ANIM_BASE
     wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE), cmd=DISK_CMD,
-                          force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO, sig=labels['drive_sig']))
+                          force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO, sig=labels['drive_sig'], late=DLATE))
     TOUCH = touch_os.apply(img, dict(now=labels['now_ms0'], screen=SCREEN, reg=RM_REG, pages=labels['tm_pages'], page=PAGE, menu=KDMENU, menusel=KDMSEL, draw=labels['draw'], remkey=wu_os.REMKEY, msg=MSG, rkr=RKR, rkw=RKW, rkq=RKQ, busy=(MSTATE, DISK_CMD)))
     def ram_init(a):                        # once per power-on, before the animation
         a.mov_l_imm(MAGIC, 0); a.mov_l_to_abs(0, CANARY)
@@ -6359,7 +6542,26 @@ def main(raw, outdir):
         a.mov_b_imm(0, 'r0l')
         for v_ in (wu_os.REMKEY, wu_os.SECS): a.mov_b_to_abs('r0l', v_)
         a.mov_b_from_abs(wu_os.AUTO_DEF, 'r0l'); a.jsr(labels['up_set'])            # v2.23
-    ablob, alabels = bootanim.patch(img, ANIM_BASE, ram_init)
+    # v2.45: a key pressed during the animation ends it. What is down in the first third of a second was held at power-on: it does not skip, it makes the start go Roland's way
+    kt = [struct.unpack('>H', img[KEY_TABLE - 0x100000 + 2 * i:][:2])[0] for i in range(80)]
+    kmask = bytes(sum(1 << b for b in range(8) if kt[8 * n + b]) for n in range(10))
+    def key_base(a):
+        ram_init(a); a.mov_b_imm(0, 'r0l')
+        for i in range(10): a.mov_b_to_abs('r0l', BKPREV + i)
+        a.mov_b_imm(KEY_HELD_LOOKS, 'r0l'); a.mov_b_to_abs('r0l', BKN)
+    def key_poll(a, skip):                  # every 10 ms; uses r0-r3
+        a.mov_l_from_abs(0xE00040, 0); a.mov_l_to_abs(0, BKCUR); a.mov_l_from_abs(0xE00044, 0); a.mov_l_to_abs(0, BKCUR + 4)      # as the boot ROM reads them (0x9B82)
+        a.mov_b_from_abs(0xFFFF54, 'r0h'); a.mov_b_from_abs(0xFFFF5F, 'r0l'); a.not_b('r0h'); a.not_b('r0l'); a.mov_w_to_abs(0, BKCUR + 8)
+        a.mov_l_imm(BKCUR, 1); a.mov_l_imm(BKPREV, 2); a.mov_l_imm('an_mask', 3);
+        a.push_l(4); a.push_l(5); a.mov_b_imm(10, 'r4h'); a.mov_b_imm(0, 'r4l')
+        a.label('ak_l'); a.mov_b_ldinc(1, 'r0l'); a.mov_b_ldinc(3, 'r0h'); a.and_b_rr('r0h', 'r0l'); a.mov_b_ld(2, 'r5l'); a.mov_b_st('r0l', 2); a.adds1(2)
+        a.not_b('r5l'); a.and_b_rr('r5l', 'r0l'); a.or_b_rr('r0l', 'r4l'); a.dec_b('r4h'); a.bne('ak_l')
+        a.mov_b_rr('r4l', 'r0l'); a.pop_l(5); a.pop_l(4)
+        a.mov_b_from_abs(BKN, 'r0h'); a.beq('ak_late'); a.dec_b('r0h'); a.mov_b_to_abs('r0h', BKN)
+        a.mov_b_from_abs(BOOTHELD, 'r0h'); a.or_b_rr('r0l', 'r0h'); a.mov_b_to_abs('r0h', BOOTHELD); a.bra('ak_x')
+        a.label('ak_late'); a.mov_b_rr('r0l', 'r0l'); a.bne16(skip)
+        a.label('ak_x')
+    ablob, alabels = bootanim.patch(img, ANIM_BASE, key_base, key_poll, lambda a: (a.label('an_mask'), a.raw(kmask)))
     assert ANIM_BASE + len(ablob) < DSP_BASE
     p = SPLASH2_AT - 0x100000
     assert bytes(img[p:p + len(SPLASH2_WAS)]) == SPLASH2_WAS, 'splash 2 code changed?'

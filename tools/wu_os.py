@@ -69,8 +69,10 @@ def code(x):
         a.label('r_n%d' % col); a.mov_w_imm(0x0200 | col, 0); a.jsr(NUM)
     a.mov_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', HOT)                     # 1 = our screen has to come back
     # AUTO: only if YES would lose nothing, which means a disk is open and its song is not protected. Else it asks as ever
-    a.mov_b_from_abs(AUTO, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('q_ask'); a.mov_b_from_abs(x['state'], 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('q_ask')
-    a.mov_b_from_abs(SONG, 'r0l'); a.btst_imm(2, 'r0l'); a.bne('q_ask'); a.mov_b_imm(WAIT_S, 'r0l'); a.bra('q_set')
+    a.mov_b_from_abs(AUTO, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('q_ask')
+    a.mov_b_from_abs(x['late'], 'r0l'); a.cmp_b_imm(1, 'r0l'); a.beq('q_auto')                             # v2.45: the disk was not loaded yet: nothing to lose
+    a.mov_b_from_abs(x['state'], 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('q_ask')
+    a.mov_b_from_abs(SONG, 'r0l'); a.btst_imm(2, 'r0l'); a.bne('q_ask'); a.label('q_auto'); a.mov_b_imm(WAIT_S, 'r0l'); a.bra('q_set')
     a.label('q_ask'); a.mov_b_imm(0, 'r0l')
     a.label('q_set'); a.mov_b_to_abs('r0l', SECS); sb(0, SELF); sb(wp.ASK, STATE); a.bsr16('q_tell')
     a.label('q_up'); a.mov_b_from_abs(KEYS, 'r0l'); a.and_b_imm(0x0A, 'r0l'); a.bne('q_up'); a.jsr(x['now']); a.mov_l_to_abs(0, T0)
