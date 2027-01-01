@@ -5,9 +5,11 @@ GLASS -> OS, as MIDI on channel 16 (over the slot, or the MIDI plug): controller
   5  set a setting: 20-23 = the value, 28 bits with sign, highest first; 24 = the setting's number; 25 = PG from the table; 26 = the order's number, another one each time, comes back with the answer
   6  choose a setting (move the cursor there): 24, 25, 26 as above
   7  answer the open window: value 1 = YES, 0 = NO; 25, 26 as above
-  8  open screen number (value), from any page: 24 and 25 don't count. Only the ones that Roland opens by a key or a menu row without asking anything first (OPEN), others 83h: choose them in their menu.
+  8  open screen number (value), from any page: 24 and 25 don't count. Only the ones that Roland opens by a key or a menu row without asking anything first (OPEN), and the page before / after the open one (+10, +11), others 83h: choose them in their menu.
      82h = not now: a take is running or waits, the disk works, or a page is open that has to be finished first (STAY)
 27 = the check of an order: s1 = s2 = 0, for controllers 20-26 and then the command: s1 += b, s2 += s1; (s2 + 15h) and 7Fh. A wrong one: no order, no answer, send it again. The same number twice is done once.
+Every order needs all eight controllers 20-27 anew: afterwards they are empty (80h), so a lost one is always noticed.
+A name (bit 10h): 5 sets the letter under the cursor, the keys LEFT / RIGHT go to the next one, and the value is then that letter.
 Done in the main loop, where the dial is done, by Roland's own functions: 0x128A92 chooses, 0x12907C sets (limits, the handler, the picture, all as with the dial).
 
 OS -> GLASS: the table at TB, always whole, always up to date while the glass is there:
@@ -26,7 +28,7 @@ For the patch that sends the table over the slot, 136 bytes at a time: two block
   0-31 head: 1, counter, +2..+11 and +14..+31 of the table, check.   32-83, 84-135: a setting each: PG (0 none), its number, the 48 bytes, check.   Check: s1 = 5Ah, s2 = 0, every byte: s1 += b, s2 += s1; s1, s2.
   What changed goes first and three times, then all in turn."""
 from h8asm import Asm
-BASE, ROOM = 0x19D000, 0x1800
+BASE, ROOM = 0x19D000, 0x2000
 TB, MAXN, HEAD, ENT = 0x43F100, 24, 32, 48
 V = TB + 0x500
 TMON, HERE, SETP, SETD, TXK, RK, CNT, TACT, TN, PGN, SEQ, KPOP, KSCR, KIND, KMENU = (V + i for i in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15))
@@ -36,7 +38,9 @@ DIRTY, LASTK, LTAG, SNAP, KMSG, COUNTER = 0x43F7C4, 0x43F7DC, 0x43F7DD, 0x43F7DE
 BLOCKS, READY, TAKEN, BLK = 0x43F6B0, 0x43F7C0, 0x43F7C1, 136
 OPEN = (5, 6, 7, 8, 9, 0x0A, 0x0B, 0x0C, 0x0D, 0x28, 0x29, 0x2A, 0x2B, 0x2F, 0x41, 0x42, 0x43, 0x52, 0x57, 0x58, 0x5A)
 STAY = (0, 1, 2, 3, 4, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24)     # disk messages, eject, song and pad recording
+ARMED = 0x22                                                              # pad sampling waits for the signal: its page shows a neighbour, but Roland's cursor doesn't go there
 GO = 0x13FC0E
+NAME, PADOFF = 0x14C874, 0x128FA0                                         # the handler of a name (one letter is the value); er0 = setting -> + the pad's / track's offset
 KMAN, URG, PK = 0x43F7E8, 0x43F7EC, 0x43F7ED
 WINDOW, WINMAN, MSGHAND, MSGLIST, SURE = 0x166C60, 0x42791E, 0x14D284, 0x43B5C0, 0x16A206     # Roland's windows: the record they all share; where the open one is: flags(word), picture list, settings, handler; of messages: handler, list; "ARE YOU SURE?"
 KPAGE, PREC, ROWS, ROWAT, KOURS, WBUF = V + 0x6C, V + 0x70, V + 0x74, V + 0x78, V + 0x7C, V + 0x80
@@ -59,12 +63,14 @@ def code(x):
     # ---- controller 30 with a value from 4 on (r1h), in the MIDI handler. Keeps er1-er6
     a.label('cc'); a.cmp_b_imm(4, 'r1h'); a.bne('cc_cmd'); sb(1, HERE); a.rts()
     a.label('cc_cmd'); a.cmp_b_imm(9, 'r1h'); a.bcc16('cc_x')
+    for i in range(8): a.mov_b_from_abs(x['reg'] + i, 'r0l'); a.bpl('cc_%d' % i); a.bra16('cc_lost'); a.label('cc_%d' % i)     # one of them didn't come: no order
     a.push_l(1); a.mov_w_imm(0, 1)                                        # the check: r1l = s1, r1h = s2
     for i in range(7): a.mov_b_from_abs(x['reg'] + i, 'r0l'); a.add_b_rr('r0l', 'r1l'); a.add_b_rr('r1l', 'r1h')
     a.mov_w_disp(2, 7, 0); a.add_b_rr('r0h', 'r1l'); a.add_b_rr('r1l', 'r1h'); a.add_b_imm(0x15, 'r1h'); a.and_b_imm(0x7F, 'r1h'); a.mov_b_from_abs(x['reg'] + 7, 'r0l'); a.mov_b_rr('r1h', 'r0h'); a.pop_l(1)
-    a.cmp_b_rr('r0h', 'r0l'); a.bne16('cc_x')
+    a.cmp_b_rr('r0h', 'r0l'); a.bne('cc_lost')
     for i in range(7): a.mov_b_from_abs(x['reg'] + i, 'r0l'); a.mov_b_to_abs('r0l', SETQ + i)
     a.mov_b_to_abs('r1h', SETQ + 7); a.mov_b_from_abs(SETP, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SETP)
+    a.label('cc_lost'); a.mov_l_imm(0x80808080, 0); a.mov_l_to_abs(0, x['reg']); a.mov_l_to_abs(0, x['reg'] + 4)
     a.label('cc_x'); a.rts()
 
     a.label('begin'); a.mov_b_from_abs(SEQ, 'r0l'); a.inc_b('r0l'); a.mov_b_to_abs('r0l', SEQ); a.mov_b_to_abs('r0l', TB + 2); a.rts()
@@ -252,21 +258,24 @@ def code(x):
     a.mov_b_imm(0x81, 'r5l'); a.mov_l_from_abs(TABLE, 0); a.mov_l_from_abs(KTAB, 1); a.cmp_l_rr(1, 0); a.bne('d_say')             # choosing it led somewhere else
     a.bsr16('number')
     a.mov_l_rr(2, 0); a.jsr(SETVAL); a.mov_b_imm(0x80, 'r5l')
-    a.label('d_say'); a.bsr16('begin'); a.mov_b_from_abs(SETC + 6, 'r0l'); a.mov_b_to_abs('r0l', TB + 14); a.mov_b_to_abs('r5l', TB + 15); a.bsr16('end'); a.rts()
+    a.label('d_say'); a.mov_b_from_abs(SETC + 4, 'r0l'); a.dec_b('r0l'); a.mov_b_to_abs('r0l', RK); a.bsr16('begin'); a.mov_b_from_abs(SETC + 6, 'r0l'); a.mov_b_to_abs('r0l', TB + 14); a.mov_b_to_abs('r5l', TB + 15); a.bsr16('end'); a.rts()
 
     a.label('d_scr')                                                     # open a screen
-    a.mov_b_imm(0x84, 'r5l'); a.mov_b_from_abs(KPOP, 'r0l'); a.bne16('d_say'); a.bsr16('number'); a.mov_b_imm(0x83, 'r5l'); a.mov_l_rr(2, 0); a.bsr16('d_open'); a.beq16('d_say')
+    a.mov_b_imm(0x84, 'r5l'); a.mov_b_from_abs(KPOP, 'r0l'); a.bne16('d_say'); a.bsr16('number'); a.mov_b_imm(0x83, 'r5l'); a.mov_b_imm(0, 'r3l'); a.cmp_l_imm(0x6C, 2); a.bcc16('d_say')
+    a.mov_b_rr('r2l', 'r2l'); a.beq16('d_say'); a.mov_b_from_abs(TB + 10, 'r0l'); a.cmp_b_rr('r2l', 'r0l'); a.beq('d_next'); a.mov_b_from_abs(TB + 11, 'r0l'); a.cmp_b_rr('r2l', 'r0l'); a.beq('d_next')
+    a.mov_l_rr(2, 0); a.bsr16('d_open'); a.beq16('d_say'); a.bra('d_busy')
+    a.label('d_next'); a.mov_b_imm(1, 'r3l')                              # next door: where Roland's own cursor goes, too
+    a.label('d_busy')
     a.mov_b_imm(0x82, 'r5l')
     for v in x['busy']: a.mov_b_from_abs(v, 'r0l'); a.bne16('d_say')
     a.mov_w_from_abs(PENDING, 0); a.mov_w_from_abs(SCR, 1); a.cmp_w_rr(1, 0); a.bne16('d_say')
-    a.bsr('d_stay'); a.bne16('d_say')
+    a.cmp_b_imm(ARMED, 'r0l'); a.beq16('d_say'); a.mov_b_rr('r3l', 'r3l'); a.bne('d_to'); a.bsr16('d_stay'); a.bne16('d_say'); a.label('d_to')
     a.mov_w_rr(2, 0); a.push_l(2); a.push_l(5); a.jsr(GO); a.pop_l(5); a.pop_l(2); a.mov_w_from_abs(PENDING, 0); a.and_b_imm(0x7F, 'r0h'); a.cmp_w_rr(2, 0); a.bne16('d_say')          # Roland said no (pads are being sampled)
     a.mov_b_imm(0x80, 'r5l'); a.bra16('d_say')
     a.label('d_stay')                                                    # r0l = one of STAY? Z = no
     for n in STAY: a.cmp_b_imm(n, 'r0l'); a.beq16('d_yes')
     a.bra16('d_no')
     a.label('d_open')                                                    # er0 = one of OPEN? Z = no
-    a.cmp_l_imm(0x6C, 0); a.bcc16('d_no')
     for n in OPEN: a.cmp_b_imm(n, 'r0l'); a.beq16('d_yes')
     a.label('d_no')
     a.mov_b_imm(0, 'r0h'); a.rts()
@@ -390,6 +399,7 @@ def code(x):
     a.label('i_on'); regs(a.push_l, (1, 2, 3, 4, 5, 6)); a.push_l(6); a.bsr16('sync'); a.pop_l(6); a.mov_b_from_abs(KMENU, 'r0l'); a.mov_b_from_abs(KOURS, 'r0h'); a.or_b_rr('r0h', 'r0l'); a.bne16('i_no')
     a.mov_l_from_abs(KTAB, 1); a.mov_l_rr(6, 0); a.cmp_l_rr(1, 0); a.bcs16('i_no'); a.sub_l(1, 0); a.cmp_l_imm(22 * MAXN, 0); a.bcc16('i_no')
     a.mov_b_imm(22, 'r1l'); a.divxu_b('r1l', 0); a.mov_b_from_abs(CNT, 'r1l'); a.cmp_b_rr('r1l', 'r0l'); a.bcc16('i_no'); a.cmp_b_imm(0, 'r0h'); a.bne16('i_no')
+    a.mov_l_ld_disp(14, 6, 1); a.cmp_l_imm(NAME, 1); a.bne('i_nn'); a.mov_b_rr('r0l', 'r1l'); a.dec_b('r1l'); a.mov_b_to_abs('r1l', RK); a.label('i_nn')       # maybe another letter: this one is looked at next
     a.bsr16('entry'); a.add_l_imm(32, 0); a.mov_l_to_abs(0, TDST)
     a.mov_b_ld_disp(3, 6, 'r0l'); a.mov_b_rr('r0l', 'r0h'); a.and_b_imm(0x60, 'r0h'); a.mov_b_to_abs('r0h', TPIX); a.cmp_b_imm(0x60, 'r0h'); a.bne('i_row'); a.and_b_imm(0x9F, 'r0l')
     a.label('i_row'); a.mov_b_to_abs('r0l', TROW); a.mov_b_ld_disp(2, 6, 'r0l'); a.mov_b_to_abs('r0l', TX0); sb(0, TN); a.mov_b_to_abs('r0l', TANY)
@@ -419,7 +429,12 @@ def code(x):
     a.mov_b_from_abs(TACT, 'r0l'); a.beq16('o_x'); regs(a.push_l, (1, 2, 3)); sb(0, TACT)
     for v, keep in ((CUR1, OC1), (CUR2, OC2)): a.mov_l_from_abs(keep, 0); a.mov_l_to_abs(0, v)
     a.mov_l_from_abs(CHARFN, 0); a.raw(b'\x7A\x01'); a.dc_l('tee'); a.cmp_l_rr(1, 0); a.bne('o_own'); a.mov_l_from_abs(ORIG, 0); a.mov_l_to_abs(0, CHARFN); a.label('o_own')
-    a.mov_b_from_abs(TANY, 'r0l'); a.beq16('o_y'); a.mov_l_imm(TBUF + 15, 0); a.mov_b_imm(15, 'r3l')                          # the spaces at both ends off
+    a.mov_b_from_abs(TANY, 'r0l'); a.beq16('o_y')
+    a.mov_l_ld_disp(14, 6, 0); a.cmp_l_imm(NAME, 0); a.bne('o_nn'); a.mov_l_imm(0x20202020, 0)                               # a name: from the memory. Roland draws the letter under the cursor once more, in boxes at another place
+    for i in range(0, 16, 4): a.mov_l_to_abs(0, TBUF + i)
+    a.mov_l_rr(6, 0); a.jsr(PADOFF); a.mov_l_ld_disp(6, 6, 1); a.add_l_rr(1, 0); a.mov_l_imm(TBUF, 1); a.mov_b_ld_disp(4, 6, 'r3l'); a.cmp_b_imm(16, 'r3l'); a.bcs('o_n1'); a.mov_b_imm(15, 'r3l')
+    a.label('o_n1'); a.mov_b_ldinc(0, 'r2l'); a.bne('o_n2'); a.mov_b_imm(0x20, 'r2l'); a.label('o_n2'); a.mov_b_st('r2l', 1); a.adds1(1); a.dec_b('r3l'); a.bne('o_n1')
+    a.label('o_nn'); a.mov_l_imm(TBUF + 15, 0); a.mov_b_imm(15, 'r3l')                          # the spaces at both ends off
     a.label('o_t'); a.mov_b_imm(0, 'r1l'); a.mov_b_st('r1l', 0); a.subs1(0); a.dec_b('r3l'); a.bmi('o_lead'); a.mov_b_ld(0, 'r1l'); a.cmp_b_imm(0x20, 'r1l'); a.beq('o_t')
     a.label('o_lead'); a.mov_l_imm(TBUF, 0); a.label('o_l'); a.mov_b_ld(0, 'r1l'); a.cmp_b_imm(0x20, 'r1l'); a.bne('o_cmp'); a.adds1(0); a.bra('o_l')
     a.label('o_cmp'); a.mov_l_rr(0, 3); a.mov_l_from_abs(TDST, 1)

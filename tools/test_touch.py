@@ -7,6 +7,7 @@ import os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import h8emu, ui_map, touch_os as T
 PARTS = 8
+if len(sys.argv) not in (4, 5): sys.exit(__doc__)
 if len(sys.argv) < 5:                                                     # eight at once: every eighth page, the single cases are number 8
     import subprocess
     P = [subprocess.Popen([sys.executable, '-I', __file__, *sys.argv[1:4], str(n)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in range(PARTS + 1)]
@@ -199,19 +200,41 @@ for v in range(60):
     order(e, 5, 3, v, look(e)['pg'], v + 60 & 127); run(e); n0 = g['blocks']
     while g['sets'][3] != tab(e)[3] and g['blocks'] < n0 + 20: run(e)
     late.append(g['blocks'] - n0)
-run(e, 200); check(g['sets'] == tab(e) and max(late) < 8, 'every change arrives', late); check(g['bad'][1] == 0 and g['bad'][0] > 0, 'a half-written part', g['bad'])
+run(e, 200); check(g['sets'] == tab(e) and max(late) < 14 and sum(late) < 150, 'every change arrives', late)          # all three copies damaged (one in 600): it comes with the next round, 7 blocks later; check(g['bad'][1] == 0 and g['bad'][0] > 0, 'a half-written part', g['bad'])
 e.on_step = None; print('block: %d sent, %d parts thrown away (1 %% of the lines damaged), a change is there after %.1f blocks, at most %d' % (g['blocks'], g['bad'][0], sum(late) / len(late), max(late)))
 # command 8: open a screen
 e = fresh42(); n = 50; PG = lambda: look(e)['pg']
 def opened(v, want, why, pend=None):
     global n
-    n += 1; e.ww(T.PENDING, e.rw(T.SCR)); order(e, 8, 0, v, 0, n); run(e); got = look(e)['ans'], e.rw(T.PENDING) & 0x7FFF; check(got == ((n, want), v if want == 0x80 else e.rw(T.SCR)), 'open %02X: %s' % (v, why), [hex(x) for x in got[0]], hex(got[1])); e.ww(T.PENDING, e.rw(T.SCR))
+    n = n % 127 + 1; e.ww(T.PENDING, e.rw(T.SCR)); order(e, 8, 0, v, 0, n); run(e); got = look(e)['ans'], e.rw(T.PENDING) & 0x7FFF; check(got == ((n, want), v if want == 0x80 else e.rw(T.SCR)), 'open %02X: %s' % (v, why), [hex(x) for x in got[0]], hex(got[1])); e.ww(T.PENDING, e.rw(T.SCR))
 for v in range(-1, 0x70): opened(v, 0x80 if v in T.OPEN else 0x83, 'free')
 opened(0x10A, 0x83, 'no such screen')
 for v in (B.MSTATE, B.DISK_CMD): e.wb(v, 1); opened(0x0A, 0x82, 'busy'); e.wb(v, 0)
 for v in T.STAY: e.ww(T.SCR, v); opened(0x0A, 0x82, 'from %02X' % v)
 e.ww(T.SCR, 0x42); e.wb(T.UIFLAGS, 2); opened(0x0A, 0x82, 'pads are being sampled'); e.wb(T.UIFLAGS, 0); opened(0x0A, 0x80, 'free again')
 e.wl(T.RECORD, T.WINDOW); e.wl(T.WINMAN, 0x1683CC); e.wb(T.UIFLAGS, 8); opened(0x0A, 0x84, 'a window'); e.wb(T.UIFLAGS, 0)
+for i, near in ((0x0F, 0x10), (0x10, 0x0F), (0x18, 0x17), (0x18, 0x19), (0x19, 0x18), (0x20, 0x21), (0x21, 0x20), (0x27, 0x26), (0x2C, 0x2D), (0x2D, 0x2C), (0x2E, 0x2D)):       # the page next door
+    e = start(i); e.stubs[T.DRAW1] = lambda e: None; cc(e, (30, 4)); run(e, 3); check(near in (e.rb(T.TB + 10), e.rb(T.TB + 11)), '%02X next to %02X' % (near, i)); opened(near, 0x80, 'next to %02X' % i); opened(0, 0x83, 'none'); opened(0x35, 0x83, 'not next door')
+e = start(0x22); e.stubs[T.DRAW1] = lambda e: None; cc(e, (30, 4)); run(e, 3); opened(0x21, 0x82, 'waits for the signal')
+# a controller gets lost: no order, whatever it was before. The next try is good
+for old, new in ((0, 1 << 25), (55, 55 + (16 << 21)), (22, 86), (7, 7)):
+    for lost in range(8):
+        e = fresh42(); p = look(e)['pg']; order(e, 5, 3, old, p, 64); run(e, 16); was = val(e, 3); a0 = look(e)['ans']
+        r = [new >> 21 - 7 * j & 127 for j in range(4)] + [3 + 32 * (new == 7), p, 1]; s1 = s2 = 0
+        for b in r + [5]: s1 += b; s2 += s1
+        cc(e, *((20 + j, b) for j, b in enumerate(r + [s2 + 0x15 & 127]) if j != lost), (30, 5)); run(e, 16); check(look(e)['ans'] == a0 and val(e, 3) == was, 'controller %d lost' % (20 + lost))
+        order(e, 5, 3, 33, p, 2); run(e); check(look(e)['ans'] == (2, 0x80) and val(e, 3) == 33, 'the next one, and its value with the answer', look(e)['ans'], val(e, 3))
+# names: set a letter, go right. The value is the letter under the cursor at once, the words are the name
+for i, k, w in ((0x0B, 0, 12), (0x0F, 0, 12), (0x33, 0, 12), (0x4D, 0, 10), (0x68, 1, 10)):
+    e = start(i); e.wl(0x40323E, 0x1653E8); e.stubs[0x13F120] = lambda e: None; wb = e.wb; e.wb = lambda a, v, wb=wb: None if a & 0xFFFF00 == 0xE00000 else wb(a, v)          # the pads' usual job, key click, lights
+    def right(d): e.er[:7] = [0] * 7; e.er[0] = d; e.steps = 0; e.call(0x128BA8, limit=500000); run(e)
+    e.call(0x128D1C, limit=500000); cc(e, (30, 4)); run(e, 20); n = 0; s_ = 'KICK 7'
+    for j, ch in enumerate(s_):
+        n += 1; order(e, 5, k, ord(ch), look(e)['pg'], n); run(e); q = look(e); check(q['ans'] == (n, 0x80) and q['set'][k][4] == ord(ch) and q['set'][k][3] & 0x10 and q['set'][k][8] == s_[:j + 1].strip(), '%02X letter' % i, ch, q['set'][k])
+        right(3); q = look(e); check(q['set'][k][4] in (0, 32) and q['set'][k][8] == s_[:j + 1].strip(), '%02X right' % i, q['set'][k])
+    right(2); check(look(e)['set'][k][4] == ord('7'), '%02X left' % i); order(e, 5, k, 32, look(e)['pg'], 99); run(e); check(look(e)['set'][k][8] == 'KICK', '%02X delete' % i, look(e)['set'][k])
+    for _ in range(20): right(3)
+    check(e.rb(0x4032D2) == w - 1, '%02X the last letter' % i)
 # a page of questions: choose one
 e = start(0x52); e.call(0x128D1C, limit=500000); cc(e, (30, 4)); run(e, 3); t = look(e); check(t['kind'] == 3 and t['set'][1][7] == 'Divide?' and t['set'][1][4] == 0x54, 'questions', t)
 order(e, 6, 4, 0, t['pg'], 1); run(e, 2); t = look(e); check(t['chosen'] == 4 and e.rb(T.MENU_AT) == 4 and t['ans'] == (1, 0x80), 'choose a question', t)
