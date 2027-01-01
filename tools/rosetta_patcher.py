@@ -7,7 +7,7 @@ window:        python tools/rosetta_patcher.py
 command line:  python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img] [--cf] [--stock]
 The disk image gets a .bak first, and the PRG is read back and compared after writing.
 """
-import argparse, hashlib, io, os, queue, shutil, sys, tempfile, threading, zipfile
+import argparse, hashlib, io, os, queue, sys, tempfile, threading, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
