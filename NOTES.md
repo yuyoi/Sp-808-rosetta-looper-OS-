@@ -1786,6 +1786,22 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Still open:** loop 3 was silent for its first 1.5 s in the tester's first v2.39 test, not in the second.
 - To check on a unit: is the click gone, does the blend make other loops stutter while a take is saved, and how much later a new loop comes in.
 
+## v2.43: the OS knows that a touch screen is there (2027-01-01, emulator only)
+- Up to now a touch screen could only press keys and look at the picture. Now it says "I am here", and the OS keeps a table of the open page for it: every setting with name, value, limits, words, locked or not. It sets or chooses any of them directly.
+- **The whole protocol is at the top of `tools/touch_os.py`.** Short: MIDI channel 16 (over the slot or the MIDI plug), controller 30 = 4 "I am here" (once a second, gone after 3 s), 5 set, 6 choose, 7 answer a window (YES / NO); controllers 20-27 = value, setting, page number, order number, check.
+  The table is at RAM 0x43F100. PG in it changes with every new page, and an order with an old PG is refused, so a late touch can't change the wrong thing. A window ("ARE YOU SURE?") has its own PG, and its words are in the table.
+- **For the slot:** the table also goes out in blocks of 136 bytes, changed settings first. Two blocks with `READY` / `TAKEN`, so the patch never sends a half-written one, and a check for each part, because about 1 % of the lines arrive damaged.
+  In the emulator, with that damage and a line at any moment, a change was complete on the other side after 2.7 blocks on average, 4 at most.
+- Roland's windows all share the record 0x166C60. The open one is at 0x42791E: flags (word; 2 or 4 = the engine adds "ARE YOU SURE?"), picture list, settings, handler. Messages (`0x14D210`): handler 0x14D284, picture list at 0x43B5C0.
+- **Roland's pages:** the settings come from Roland's own lists (`tools/ui_map.py` prints them for your OS file: 67 lists, 338 settings). Choosing and setting go through Roland's own functions, 0x128A92 and 0x12907C, the same way as the dial. The words are caught letter by letter while Roland draws the value.
+- **Rosetta's pages:** from the same tables that draw them (`tm_pages` in build_v10). Home and the tab lists are lists to choose from (kind 3: choose, then ENTER). LOOP, MPC, KEYS and TUNER have no rows, only a title (N = 0).
+  SWITCH, SWAP CARD and OVER WI-FI can be seen and chosen, but not set from afar. CARD LOG has more rows than the table (24 of 28, `+9` says so).
+- Cost: 6 instructions a pass without a touch screen; with one about 170 on LOOP, about 400 on a page with rows, 1500-2000 more for each block; once 3000-8000 when a page opens.
+- **Reserved:** flash 0x19D000-0x19E7FF, RAM 0x43F100-0x43F7FF.
+- Tests: `tools/test_touch_pages.py` (Rosetta's pages: every row that can be set, against the same step with the unit's own key; memory, picture and what the DSP gets are the same) and
+  `tools/test_touch.py` (Roland's pages against Roland's dial code, 628 values; needs your own boot ROM). Not reachable in the emulator: Roland's pages 0D, 12-16, 18, 4A, 59 and some settings that wait for hardware.
+- To check on a unit: does a page with many settings slow anything down while four loops play.
+
 ## External SCSI drives, SP808-OP1 (1.05, read in the code 2026-12-31, never tried)
 - Drive table: entry 0 = internal, 1 + ID for SCSI (0x40F426, 36 bytes each). `0x124140` starts the SCSI chip (0x800000), `0x106438` goes through the IDs, the SP itself is ID 7 (0x43B3F0).
 - `0x124294` mounts an ID only if INQUIRY says device type 0 **and** vendor "IOMEGA  " / "iomega  " **and** the model starts with "ZIP" (kind 1 in 0x426C66). Other IOMEGA models get kind 2 / 3 (their own commands) but are not mounted. `0x106438` wants 512-byte sectors (0x426C46). The removable bit (0x426C1E bit 7) only matters for the eject command (0x124588).

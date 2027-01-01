@@ -7,7 +7,10 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.42** (December 2026, emulator only so far): **no more click where a loop starts again.** A loop used to be cut hard at its end, and on a real SP you could hear that every round.
+**Newest: v2.43** (January 2027, emulator only so far): **the OS knows a touch screen is there**, and hands it every setting of the open page ([Neo](https://github.com/yuyoi/sp-808-rosetta-neo)).
+Without a screen nothing changes.
+
+**v2.42** (emulator only so far): **no more click where a loop starts again.** A loop used to be cut hard at its end, and on a real SP you could hear that every round.
 Now its last 12 milliseconds are blended into the sound from just before its start, so it runs on through the jump. This happens by itself for every loop and every mix.
 
 **v2.41** (emulator only so far): **PLAY starts all loops together.** With TOP on, v2.39 brought back only one more loop per round after STOP and PLAY (found on a real SP).
@@ -280,6 +283,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/h8asm.py` | small H8S assembler with labels (only the instructions the patches use) |
 | `tools/make_prg.py` | SP808.PRG format + header checks (first trial mod) |
 | `tools/test_auto.py` | The ASK / AUTO switch: own and remote keys, power-on, the question on the screen |
+| `tools/touch_os.py`, `tools/ui_map.py` | The OS side of a touch screen (protocol at the top of the file) with `tools/test_touch.py` and `tools/test_touch_pages.py`; every screen's settings, read from your own Roland OS file |
 | `tools/wu_pack.py` | OS updates over Wi-Fi or a MIDI cable, no card needed: format and packer. `tools/wu_os.py` = the receiver, in the OS from v2.17, works with a disk in from v2.18 and both ways from v2.19 (works on hardware over Wi-Fi, without a disk so far; the sender is part of Neo, still in the works) |
 | `tools/build_v02.py` .. `tools/build_v10.py` | each firmware version as a patch script (`build_v10.py` = current, builds v2.23; v0.7b-e are LCD diagnostics) |
 | `tools/esp.py`, `tools/dspdump.py`, `tools/fxcapture.py` | ESP2 DSP decoder / disassembler / cycle simulator; DSP programs out of the image; live FX programs captured by running the stock loader in the emulator |

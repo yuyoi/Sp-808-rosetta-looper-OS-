@@ -18,7 +18,7 @@ import build_v10 as B
 REG, fails = B.RM_REG, []; LCD, LCDN = 0x4018AA, 24 * 72
 clock = [1000]
 # what may differ between the glass and the dial: our registers and table, the last entry drawn, the boot ROM's place on the LCD, the emulator's stack
-OWN = ((REG, 16), (T.TB, 0x600), (B.MIDI_NOTE, 2), (0x426D40, 4), (0x401EC0, 0x80), (0x43E800, 0x900))
+OWN = ((REG, 16), (T.TB, 0x700), (B.MIDI_NOTE, 2), (0x426D40, 4), (0x401EC0, 0x80), (0x43E800, 0x900))
 
 
 def check(ok, *what):
@@ -64,11 +64,14 @@ def cc(e, *pairs):                                                       # contr
     for c, v in pairs: e.wb(B.MIDI_NOTE, c); e.wb(B.MIDI_VEL, v); e.er[:7] = [7] * 7; e.er[0] = 15; e.call(CCAT); assert e.er[1:7] == [7] * 6
 
 
-def order(e, cmd, k, v, pg, tag): cc(e, *((20 + j, v >> 21 - 7 * j & 127) for j in range(4)), (24, k), (25, pg), (26, tag), (30, cmd))
+def order(e, cmd, k, v, pg, tag, bad=0):
+    r = [v >> 21 - 7 * j & 127 for j in range(4)] + [k, pg, tag]; s1 = s2 = 0
+    for b in r + [cmd]: s1 += b; s2 += s1
+    cc(e, *((20 + j, b) for j, b in enumerate(r)), (27, s2 + 0x15 + bad & 127), (30, cmd))
 
 
 CCAT = int.from_bytes(img[B.MIDI_CC_SLOT - 0x100000:][:4], 'big')
-lab = T.code(dict(now=0x123456, screen=5, reg=REG)); lab.assemble(); o = lab.labels['p_go'] - 0x100000 + 4 * 6; assert img[o] == 0x5E; NOWAT = int.from_bytes(img[o + 1:o + 4], 'big')
+lab = T.code(dict(now=0x123456, screen=5, reg=REG, pages=0x123456, page=0x43C004, menu=0x43C004, menusel=0x43C004, draw=0x123456, rkr=0x43C801, rkw=0x43C802, rkq=0x43C810, remkey=0x43C004, msg=0x43C004)); lab.assemble(); o = lab.labels['p_go'] - 0x100000 + 4 * 6; assert img[o] == 0x5E; NOWAT = int.from_bytes(img[o + 1:o + 4], 'big')
 t0 = time.time(); pages = nset = words = names = cmds = 0; fake = {}
 for i, _, _, p, _, _ in ui_map.screens(img):
     if p in (None, ui_map.DEFAULT) or i == 5 or i % PARTS != PART: continue
@@ -129,10 +132,25 @@ def locks(i, L, on, bit):
     on(e, 0); run(e, 16); check(not any(s_[3] & 8 for s_ in look(e)['set']), 'free again')
 locks(0x53, ui_map.settings(img, 0x1657FE), lambda e, v: e.ww(T.LOCK1, v), 0x100); locks(0x53, ui_map.settings(img, 0x1657FE), lambda e, v: e.ww(T.LOCK2, v), 0x200)
 locks(0x1A, ui_map.settings(img, 0x167FFA), lambda e, v: e.wl(0x427966, 0x141D14 + 2 * v), 0x400)
-# a window asks something: another PG, nothing can be set or chosen, whatever the glass sends
-e.wb(T.UIFLAGS, 4); run(e, 16); q = look(e); check(q['kind'] & 0x80 and q['pg'] != t['pg'], 'window', q); ram = bytes(e.ram[:0x3C000])
-for cmd in (5, 6): order(e, cmd, 3, 77, q['pg'], 18); run(e, 16); check(look(e)['ans'] == (18, 0x84), 'window %d' % cmd)
-check(val(e, 3) == 22, 'window: set'); e.wb(T.UIFLAGS, 0); run(e, 16); check(look(e)['kind'] == 1, 'window gone')
+# an order with a wrong check is none; the same number twice is done once
+order(e, 5, 3, 77, t['pg'], 20, bad=1); run(e, 16); check(val(e, 3) == 22 and look(e)['ans'][0] != 20, 'wrong check'); order(e, 5, 3, 22, t['pg'], 21); run(e, 16);
+e.wb(T.LTAG, 21); order(e, 5, 3, 44, t['pg'], 21); run(e, 16); check(val(e, 3) == 22 and look(e)['ans'] == (21, 0x80), 'the same number again'); order(e, 7, 0, 1, t['pg'], 22); run(e, 2); check(look(e)['ans'] == (22, 0x83) and e.rb(B.RKW) == e.rb(B.RKR), 'YES without a window')
+# a window asks something: another PG, its words, nothing can be set or chosen, whatever the glass sends. YES and NO only while that one is open
+at = e.rl(T.RECORD)
+def window(lst, man=0x16A2E2, bits=8): e.wl(T.RECORD, T.WINDOW); e.wl(T.WINMAN, man); e.wl(T.MSGLIST, lst); e.wb(T.UIFLAGS, bits); e.wb(B.RKR, 0); e.wb(B.RKW, 0); run(e, 16); return look(e)
+words_ = lambda q: [text(e, T.TB + 48 + 48 * k, 32) for k in range(len(q['set']))]
+q = window(0x1694A8); check(q['kind'] == 0xC4 and q['pg'] != t['pg'] and sorted(words_(q)) == ['ARE YOU SURE?', 'You CANNOT Undo.'] and q['chosen'] == 255, 'window', q); n = 30
+for cmd in (5, 6): n += 1; order(e, cmd, 0, 1, q['pg'], n); run(e, 16); check(look(e)['ans'] == (n, 0x84), 'window %d' % cmd)
+order(e, 7, 0, 1, t['pg'], 40); run(e); check(look(e)['ans'] == (40, 0x81) and e.rb(B.RKW) == 0, 'YES for something that is gone')
+q2 = window(0x16A602); check(q2['pg'] != q['pg'] and q2['kind'] == 0xC4 and words_(q2) == ['PADs are Full.', 'Use Next Bank?'], 'the next window', q2); order(e, 7, 0, 1, q['pg'], 41); run(e); check(look(e)['ans'] == (41, 0x81) and e.rb(B.RKW) == 0, 'YES for the window before')
+for v, code in ((1, B.K_ENTER), (0, B.K_EXIT)):
+    e.wb(B.RKR, 0); e.wb(B.RKW, 0); order(e, 7, 0, v, q2['pg'], 42 + v); run(e); check(look(e)['ans'] == (42 + v, 0x80) and e.rb(B.RKW) == 2 and [e.rw(B.RKQ), e.rw(B.RKQ + 2)] == [code, code | 0x4000], 'answer %d' % v)
+    order(e, 7, 0, v, q2['pg'], 42 + v); run(e); check(e.rb(B.RKW) == 2, 'once is enough')
+order(e, 7, 0, 1, q2['pg'], 45); run(e); check(look(e)['ans'] == (45, 0x83) and e.rb(B.RKW) == 2, 'keys are waiting')
+q = window(0x167F00); check(q['kind'] == 0x84 and words_(q) == ['Hit Pad', 'to REC start.'], 'tells, does not ask', q); order(e, 7, 0, 0, q['pg'], 47); run(e); check(e.rb(B.RKW) == 2, 'but NO')
+q = window(0, 0x1683CC); check(q['kind'] == 0xC4 and words_(q) == ['Format     k:[     ]', 'ARE YOU SURE?'], 'a window with a picture of its own', q)
+q = window(0, 0x1611AE); check(q['kind'] == 0x84 and words_(q) == ['Auto Setup Sens?'], 'no YES asked by its light', q)
+e.wl(T.RECORD, at); e.wb(T.UIFLAGS, 0); e.wb(B.RKR, 0); e.wb(B.RKW, 0); run(e, 16); check(val(e, 3) == 22, 'window: set'); run(e, 16); check(look(e)['kind'] == 1, 'window gone')
 # gone: 2.9 s of nothing is fine, 3 s is not. Then nothing of the glass's works, and the boot ROM's jumps are as they were
 cc(e, (30, 4)); run(e); run(e, 1, 2900); check(look(e)['kind'] == 1, '2.9 s'); run(e, 1, 200); q = look(e); check(q['kind'] == 0 and not q['set'], '3 s', q)
 order(e, 5, 3, 88, t['pg'], 19); run(e, 16); e.er[0] = 3; e.call(0x128FDE); check(e.g32(0) == 22, 'gone: set')
@@ -152,6 +170,37 @@ for v in range(60): order(e, 5, 3, v, look(e)['pg'], v); run(e)
 e.on_step = None; by = {}
 for q, c in seen: by.setdefault(q, set()).add(c)
 check(all(len(v) == 1 for v in by.values()) and good > 100 and bad > 10, 'mixed copies', good, bad, {k: len(v) for k, v in by.items() if len(v) > 1})
+# the block for the patch of the glass: its LCD interrupt takes a line of 4 bytes at any moment, one line in a hundred arrives damaged
+def glass(e, sets=None, noise=.01):                                      # -> what the glass knows after each block
+    s = dict(line=0, wait=1, buf=b'', head=None, sets={} if sets is None else sets, blocks=0, bad=[0, 0])
+    def fits(b): s1, s2 = 0x5A, 0; [(s1 := s1 + c & 255, s2 := s2 + s1 & 255) for c in b[:-2]]; return bytes((s1, s2)) == b[-2:]
+    def step(e):
+        s['wait'] -= 1
+        if s['wait']: return
+        s['wait'] = rnd.randrange(20, 300)
+        if s['line'] == 0: e.wb(T.TAKEN, e.rb(T.READY)); s['buf'] = b''; s['hit'] = False
+        a = T.BLOCKS + T.BLK * e.rb(T.TAKEN) + 4 * s['line']; b = bytes(e.rb(a + i) for i in range(4))
+        if rnd.random() < noise: b = bytes((b[0] ^ 1 << rnd.randrange(8),)) + b[1:]; s['hit'] = True
+        s['buf'] += b; s['line'] = (s['line'] + 1) % 34
+        if s['line']: return
+        h, parts = s['buf'][:32], (s['buf'][32:84], s['buf'][84:]); s['blocks'] += 1
+        for p in (h, *parts):
+            if not fits(p) and p[0]: s['bad'][not s['hit']] += 1
+        if fits(h) and h[0] == 1:
+            if s['head'] and s['head'][3] != h[3]: s['sets'].clear()
+            s['head'] = h
+        for p in parts:
+            if fits(p) and s['head'] and p[0] == s['head'][3]: s['sets'][p[1]] = p[2:50]
+    e.on_step = step; return s
+e = fresh42(); g = glass(e); run(e, 300); tab = lambda e: {k: bytes(e.ram[T.TB - 0x400000 + 32 + 48 * k:][:48]) for k in range(e.rb(T.TB + 7))}
+check(g['sets'] == tab(e) and len(g['sets']) == 13 and g['head'][7] == 13 and g['head'][14:30] == bytes(e.ram[T.TB - 0x400000 + 16:][:16]), 'the glass has the page', g)
+late = []
+for v in range(60):
+    order(e, 5, 3, v, look(e)['pg'], v + 60 & 127); run(e); n0 = g['blocks']
+    while g['sets'][3] != tab(e)[3] and g['blocks'] < n0 + 20: run(e)
+    late.append(g['blocks'] - n0)
+run(e, 200); check(g['sets'] == tab(e) and max(late) < 8, 'every change arrives', late); check(g['bad'][1] == 0 and g['bad'][0] > 0, 'a half-written part', g['bad'])
+e.on_step = None; print('block: %d sent, %d parts thrown away (1 %% of the lines damaged), a change is there after %.1f blocks, at most %d' % (g['blocks'], g['bad'][0], sum(late) / len(late), max(late)))
 # a page of questions: choose one
 e = start(0x52); e.call(0x128D1C, limit=500000); cc(e, (30, 4)); run(e, 3); t = look(e); check(t['kind'] == 3 and t['set'][1][7] == 'Divide?' and t['set'][1][4] == 0x54, 'questions', t)
 order(e, 6, 4, 0, t['pg'], 1); run(e, 2); t = look(e); check(t['chosen'] == 4 and e.rb(T.MENU_AT) == 4 and t['ans'] == (1, 0x80), 'choose a question', t)

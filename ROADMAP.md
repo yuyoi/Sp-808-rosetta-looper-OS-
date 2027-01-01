@@ -53,6 +53,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 
 ## 5. Neo pages
 - [x] Live picture, pads over Wi-Fi, tracks A and B over Wi-Fi
+- [e] The OS knows that the screen is there: every setting of the open page with name, value and limits, set by touch (OS side v2.43; the screen side is being built)
 - [ ] Live values from the OS to the screen: tempo, loops, meters, mutes
 - [ ] Looper page: four big loops with position, mute and level
 - [ ] Effects page: XY pad

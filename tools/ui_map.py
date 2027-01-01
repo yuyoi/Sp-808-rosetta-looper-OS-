@@ -5,7 +5,7 @@ python -I tools/ui_map.py sp808_v1050_raw.bin [screen, hex] [--check]      (a Ro
 Screen table 0x166D74, 0x6C records of 22 bytes: flags (long), handler (long: r0 = event), settings (long, 0 = the default list, -1 = none), display list (long),
 strip (long), screen EXIT goes to (word). The open screen's number is at 0x4278FC, its record is copied to 0x4278E0, the list in use is at 0x426D7C.
 A setting, 22 bytes, the list ends with FFFF:
-  +0  word flags: 0001 one pixel column on, 0002 clears its field first, 0004 signed, 0018 size (00 byte, 08 word, 10 long), 0010 or 0800 limits by pointers, 0020 bit field,
+  +0  word flags: 0001 shown one higher, 0002 a plain number (the engine prints it itself), 0004 signed, 0018 size (00 byte, 08 word, 10 long), 0010 or 0800 limits by pointers, 0020 bit field,
       0040 / 0080 + the pad's (0x426D44) / the track's (0x426D48) offset, 0100 / 0200 / 0400 can be locked (0x426D4C, 0x426D4E, while the song plays), 4000 the list may change
       when it changes (Roland counts it again), 8000 the handler gives the address (event 8)
   +2  column, +3 row (80: in the part that scrolls, 60: a box with a frame), +4 width in letters, +5 a number for the handler

@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1242, '2.42'              # 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1243, '2.43'              # 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -1537,6 +1537,8 @@ def build():
         a.cmp_b_imm(3, 'r1l'); a.bcc16(skip)
         a.mov_b_rr('r1l', 'r0l'); a.shll_b('r0l'); a.shll_b('r0l'); a.shll_b('r0l')   # rows 8 px apart from y 9
         a.add_b_imm(9, 'r0l'); a.mov_b_to_abs('r0l', KDY)
+    WORDS = {}                                              # v2.43: a value in words = a routine of its own (writes at er1), the touch screen asks for it, too
+    def words_of(var, disp): return WORDS.setdefault(repr((var, disp)), ('w_%d' % len(WORDS), var, disp))[0]
     for P_ in MAC_PAGES:
         pid, tabs, TAB, CURV = P_['pid'], P_['tabs'], P_['tab'], P_['cur']
         a.label('d_' + pid)
@@ -1576,7 +1578,7 @@ def build():
                     a.label(le_)
                 else:
                     a.mov_b_imm(2, 'r1l'); a.mov_b_from_abs(KDY, 'r1h'); D.text_at_r1('s_%si%d_%d' % (pid, ti, i), 'font_tiny')
-                a.mov_l_imm(KROW, 1); dshow(var, disp); a.mov_b_imm(0, 'r0l'); a.mov_b_st('r0l', 1)
+                a.mov_l_imm(KROW, 1); a.bsr16(words_of(var, disp)); a.mov_b_imm(0, 'r0l'); a.mov_b_st('r0l', 1)
                 a.bsr16('dd_rval')
                 a.mov_b_from_abs(CURV, 'r0l'); a.cmp_b_imm(i, 'r0l'); a.bne16(sk)
                 a.bsr16('dd_rinv')
@@ -1585,6 +1587,7 @@ def build():
             a.jmp('d_flush')
             a.label(nt)
         a.jmp('d_flush')
+    for lbl_, var_, disp_ in list(WORDS.values()): a.label(lbl_); dshow(var_, disp_); a.rts()
     a.label('dd_rval')                                      # KROW right-aligned (ends at x 121) on row KDY
     a.mov_l_imm(KROW, 3); a.mov_b_imm(0, 'r2l')
     a.label('ddr_n'); a.mov_b_ldinc(3, 'r0l'); a.beq('ddr_e'); a.inc_b('r2l'); a.bra('ddr_n')
@@ -5991,6 +5994,36 @@ def build():
     for lb, tb in (('la_ms', LA_MS), ('laf_ms', LAF_MS), ('dec_ms', DEC_MS)): a.label(lb); a.raw(struct.pack('>16H', *tb))
     a.label('dec_per'); a.raw(DEC_PER); a.label('fdec_per'); a.raw(FDEC_PER); a.align2()
     def sb_table(lbl, n): a.label(lbl); a.raw(bytes(9 + round((22 - sb_thumb(n)) * top / (n - 3)) for top in range(n - 2)))
+    # ---- v2.43 for the touch screen (touch_os.py): Rosetta's pages. 20 bytes a page: number, tabs, 1 = has a list of its tabs / 2 = is a list, 0, the tab's variable, the row's, its tabs, its name.
+    # 12 bytes a tab: name, rows (0 = a page of its own kind), how many. 20 bytes a row: variable, name, what to do after a change, the value in words, lowest, highest,
+    # bits (1 = the name depends on a variable: that one, then the names; 8 = not from the glass; 40h = only to read), 0
+    PNO = dict(lo=P_LSET, ks=P_KSET, dd=P_DDS, rt=P_ROUTE, lb=P_LAB, mf=P_MFX)
+    def dl0(v): a.dc_l(v) if v else a.raw(bytes(4))
+    a.align2(); a.label('tm_pages')
+    for P_ in MAC_PAGES: a.raw(bytes([PNO[P_['pid']], len(P_['tabs']), int(P_.get('menu', True)), 0])); a.dc_l(P_['tab']); a.dc_l(P_['cur']); a.dc_l('tm_t_' + P_['pid']); a.dc_l('s_%snm' % P_['pid'])
+    a.raw(bytes([P_HOME, len(TILES), 2, 0])); a.dc_l(CUR); a.dc_l(CUR); a.dc_l('tm_t_home'); a.dc_l('tm_home')
+    for no_, ic_ in ((P_MPC, 'mpc'), (P_LOOP, 'loop'), (P_KEYS, 'keys'), (P_TUNE, 'tuner')): a.raw(bytes([no_, 0, 0, 0])); a.dc_l(CUR); a.dc_l(CUR); a.raw(bytes(4)); a.dc_l('t_' + ic_)
+    a.raw(b'\xFF\xFF')
+    a.label('tm_t_home')
+    for ic_, _ in TILES: a.dc_l('t_' + ic_); a.raw(bytes(8))
+    for P_ in MAC_PAGES:
+        pid = P_['pid']; a.label('tm_t_' + pid)
+        for ti, (_, items) in enumerate(P_['tabs']):
+            a.dc_l('s_%sd%d' % (pid, ti))
+            if isinstance(items, str): a.raw(bytes(8))
+            else: a.dc_l('tm_r_%s%d' % (pid, ti)); a.raw(bytes([0, len(items), 0, 0]))
+        for ti, (_, items) in enumerate(P_['tabs']):
+            if isinstance(items, str): continue
+            a.label('tm_r_%s%d' % (pid, ti))
+            for i, (lbl, var, lo, hi, ap, disp) in enumerate(items):
+                dyn = isinstance(lbl, tuple); a.dc_l(var); a.dc_l(('tm_y_%s%d_%d' if dyn else 's_%si%d_%d') % (pid, ti, i)); dl0(ap if ap != 'ro' else None); a.dc_l(words_of(var, disp))
+                a.raw(bytes([lo, hi, dyn | (8 if ap in ('cd_go', 'sw_go', 'up_row') else 0x40 if ap == 'ro' else 0), 0]))
+        for ti, (_, items) in enumerate(P_['tabs']):
+            for i, it in enumerate(items if not isinstance(items, str) else []):
+                if isinstance(it[0], tuple):
+                    a.label('tm_y_%s%d_%d' % (pid, ti, i)); a.dc_l(it[0][1]); a.raw(bytes([0, len(it[0][2])]))
+                    for t_ in range(len(it[0][2])): a.dc_l('s_%si%d_%d_%d' % (pid, ti, i, t_))
+    a.label('tm_home'); a.string('ROSETTA'); a.align2()
     for P_ in MAC_PAGES:                                       # scroll thumb y per first row shown
         if len(P_['tabs']) > 3: sb_table('%s_sbm' % P_['pid'], len(P_['tabs']))
         for ti, (_, items) in enumerate(P_['tabs']):
@@ -6252,7 +6285,7 @@ def main(raw, outdir):
     assert CODE_BASE + len(blob) < wu_os.BASE and wu_os.BASE + wu_os.ROOM <= ANIM_BASE
     wu_os.apply(img, dict(now=labels['now_ms0'], page=PAGE, home=P_HOME, cur=CUR_SCREEN, screen=SCREEN, busy=(MSTATE, LRUN, KACTIVE), cmd=DISK_CMD,
                           force=FORCE_SCREEN, state=DISK_STATE, check=DISK_CHECK, go=DISK_GO, sig=labels['drive_sig']))
-    TOUCH = touch_os.apply(img, dict(now=labels['now_ms0'], screen=SCREEN, reg=RM_REG))
+    TOUCH = touch_os.apply(img, dict(now=labels['now_ms0'], screen=SCREEN, reg=RM_REG, pages=labels['tm_pages'], page=PAGE, menu=KDMENU, menusel=KDMSEL, draw=labels['draw'], remkey=wu_os.REMKEY, msg=MSG, rkr=RKR, rkw=RKW, rkq=RKQ))
     def ram_init(a):                        # once per power-on, before the animation
         a.mov_l_imm(MAGIC, 0); a.mov_l_to_abs(0, CANARY)
         a.mov_b_imm(0, 'r0l')
