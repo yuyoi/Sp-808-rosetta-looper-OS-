@@ -1499,7 +1499,7 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - Other waits: 0x10985A (busy up to 0x40000 polls, plus the stream service), 0x1089C6, 0x108A5C, 0x108B64 (no limit). 0x1089C6 can write DSP1
   (r0 bit 12) and is NOT in our GATES list.
 - Tools for the next one: Neo's patch sends the interrupted PC, `tools/pcwhere.py` names it (SYSCR = 0x31: EXR, spare byte, CCR, PC).
-- **Reserved for Neo's patch:** flash 0x1BF800-0x1BFFD9 (0x1BFFDA on = Roland's end mark; used up to 0x1BFD3B on 2026-12-29: 1340 bytes, "COLOUR 6"), RAM 0x43DFF0-0x43DFFF.
+- **Reserved for Neo's patch:** flash 0x1BF400-0x1BF697 and DSP0's IRAM cells F2 and F5 while its insert is on (since 2027-01-02: no DSP0 word reads, writes or passes them on; the insert rewrites DSP0 words 0x1FB-0x204 and the even ones of 0x26C-0x276), flash 0x1BF800-0x1BFFD9 (0x1BFFDA on = Roland's end mark; used up to 0x1BFD3B on 2026-12-29: 1340 bytes, "COLOUR 6"), RAM 0x43DFF0-0x43DFFF.
 
 ## v2.20: another card with the power on (2026-12-29; v2.23 works on hardware with the same card)
 - LAB > CARD > SWAP CARD. `sw_go` opens Roland's eject screen (song question), `cd_eject` ends in `sw_eject`: save, disk closed, song list forgotten, **no START STOP eject**

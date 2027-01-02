@@ -685,6 +685,7 @@ SLD_SONG, SLD_SWAP = 0x426D98, 0x1364D2
 LEDALL, LEDSV, SLDV, SLDSEL, SLDT = _bl + 0x3D, _bl + 0x50, _bl + 0x70, _bl + 0x71, _bl + 0x74      # LED SHOW: 1 = all on, 16 words: as they were; slider: last value (FF = none yet), 1 = PADS, when it moved
 MSG_SLD, SLD_STEP, SLD_MS = 15, 3, 1500
 assert SLDSEL == RSLD
+assert (CNTST, CNK) == (0x43CA3B, 0x43CA48)                                      # the Neo screen reads these two: keep them here
 INIT_LOOP += [(LEDALL, 0), (SLDV, 0xFF), (SLDSEL, 0)]
 V_SERVICE, HAND_MS = 0x14F16C, 12                                                # Roland's voice task (runs the fades); one old loop goes this much earlier
 MIX_HOOKS = [(0x14E6A6, '6df60d06', 'mx_busy'), (0x14EF92, '01006df3', 'mx_mon'), (0x14F0C6, '01006df6', 'mx_rec'), (0x14F12A, '01006df6', 'mx_stop')]
@@ -6699,6 +6700,7 @@ def main(raw, outdir):
     v = struct.pack('>H', VERSION)
     for o in VER_HDR: img[o:o + 2] = v
     img[VER_CODE:VER_CODE + 2] = v
+    assert not any(img[0xBF400:0xBFFD9]), 'this flash is reserved for the Neo screen patch'
     check(img)
     os.makedirs(outdir, exist_ok=True)
     open(os.path.join(outdir, 'sp808_v10.bin'), 'wb').write(img)
