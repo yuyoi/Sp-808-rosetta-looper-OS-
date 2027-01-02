@@ -9,7 +9,7 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.48** (January 2027, emulator only so far): **a count-in and a click for the looper.**
+**Newest: v2.48** (January 2027, starts and runs on a real SP-808EX; the count-in has not been tried there yet): **a count-in and a click for the looper.**
 - ENTER on the LOOP page > **CLICK**: OFF, COUNT IN or COUNT+REC. COUNT IN gives you four clicks, and loop 1 starts exactly on the "1". COUNT+REC keeps clicking while loop 1 records. The tempo is the BPM row.
 - It is Roland's own metronome. It only goes to MASTER OUT and PHONES, never into the recording. Use headphones with a mic.
 - **The slider next to the track faders** moves MIC/LINE or the pads. Now the screen says which one when you move it, and ROUTING > MIC SLIDER MOVES switches it.
@@ -33,6 +33,8 @@ SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is 
 **v2.44** (January 2027, starts and runs on a real SP-808EX; the fix itself has not been heard there yet): **the loops keep playing cleanly while a take is saved.** On a real SP the other loops stuttered each time a recording ended.
 Now they get their sound from the card during the save, too, and the new loop comes in sooner.
 
+<details><summary><b>v2.38 to v2.43</b>: loops without a click, loop 1 by BPM and bars, start at the top, the mix after loop 4, ready for a touch screen</summary>
+
 **v2.43** (the page table is alive on a real SP-808EX; setting a value by touch is not tried there yet): **the OS knows a touch screen is there**, and hands it every setting of the open page ([Neo](https://github.com/yuyoi/sp-808-rosetta-neo)).
 Without a screen nothing changes.
 
@@ -50,6 +52,8 @@ back at its start, so you have time to get ready. Off by default. More: [Start a
 **v2.38** (tried on a real SP-808: the mix and its undo work): **the looper goes on after loop 4.** Tap 1 to 4 records loops 1 to 4 as before. The next tap records one round of
 everything you hear plus what you play, and that becomes the new loop 1. The other three places are free again, as often as you like. Undo (LEFT) brings the four loops back. More: [The mix after loop 4](#the-mix-after-loop-4-v238).
 
+</details>
+
 - **v2.37 works on a real SP-808** (tester, CF / SD build): new loops after a clear have no old sound in them any more, and muted loops stay muted.
 - **Still have an older version?** Update before you record anything important on a CF / SD card: up to v2.33 a recording can have half a second of very loud noise in it, up to v2.36 a new loop can have old sound in it.
   With v2.17 to v2.22, save your song yourself before you start the update.
@@ -64,7 +68,8 @@ everything you hear plus what you play, and that becomes the new loop 1. The oth
 **Two versions:**
 - **Legacy (this page):** the OS for a stock SP-808 with its stock screen. No soldering.
 - **[Neo](https://github.com/yuyoi/sp-808-rosetta-neo):** the same OS plus a colour touch screen, Wi-Fi and separate track outputs, with two ESP32-S3 boards inside the unit.
-  Idea and hardware design by yuyoi. Early days: the live picture, pads and two tracks over Wi-Fi work on the first real unit.
+  Idea and hardware design by yuyoi. Early days, one unit exists: a real SP-808EX with both boards and the colour touch screen inside. The picture, touch, pads and three track outputs over Wi-Fi run there.
+  Effects that run on the second board are being tried out.
 
 > **Keep a copy of your songs.** If your unit suddenly asks to format a card that worked, don't: copy the card first. Formatting erases it.
 
@@ -161,11 +166,15 @@ and is not in this repo.
 
 <p align="center"><img src="assets/hexgirl_icon.png" width="96" alt="Rosetta Patcher icon"></p>
 
-**Easiest: Rosetta Patcher (Windows).** Download `RosettaPatcher.exe` from the
-[Releases](https://github.com/yuyoi/Sp-808-rosetta-looper-OS-/releases) page and run it: no Python needed. Or, with
-Python 3 (`pip install numpy pillow`), double-click
-`tools/Rosetta_Patcher.bat` (the way to get the newest version: the exe on the Releases page is older; or run `python tools/rosetta_patcher.py`). Pick your `SP808v1050.zip`, an output
-folder and, optionally, your Zip / ZuluIDE disk image. It builds `SP808.PRG` and can put it straight into the image
+**Get the newest version (Windows):**
+1. On this page: green **Code** button > **Download ZIP**. Unpack it.
+2. Install [Python 3](https://www.python.org/downloads/) (tick "Add python.exe to PATH"), then type `pip install numpy pillow` in a command window.
+3. Double-click `tools/Rosetta_Patcher.bat`. Pick your `SP808v1050.zip`, an output folder and, if you like, your Zip / ZuluIDE disk image.
+
+**Don't use the old `RosettaPatcher.exe` from the Releases page.** It makes v1.99 or v2.00 from October 2026. On a CF / SD card those can put loud noise into recordings, and their loop times are off.
+There is no newer exe yet.
+
+It builds `SP808.PRG` and can put it straight into the image
 (a `.bak` is made first, and the file is read back to check it). Command line:
 `python -I tools/rosetta_patcher.py --upd SP808v1050.zip --out outdir [--img disk.img]`.
 CF beta: add `--cf`, or `--stock --cf` with `SP808v1050.zip` or `SP808EXv1001.zip` for Roland's own OS + CF only
@@ -272,6 +281,7 @@ Tested in the emulator against models of a ZuluIDE, a real Zip drive and a plain
    testers so far: StarTech 35BAYCF2IDE works; a near-identical board marked **CF-101** (made in Taiwan) works; the SD adapter **SD35VC0** (also written SD35VCO)
    works from v2.09 on, with cards formatted in the SP-808 (older versions ask to format after every power cycle); a board
    marked CF-IDE40 V.E0 did not work.
+   **It must have the big 40-pin plug, and a power plug that fits the SP-808's white 4-pin one.** Small 44-pin laptop adapters (marked CF-IDE44, 2.0 mm pins) don't fit the SP-808's cable.
 
    <img src="assets/adapter_sd35vc0.jpg" height="280" alt="SD35VC0: SD card to IDE adapter, works from v2.09 on"> <img src="assets/adapter_cf101.jpg" height="280" alt="CF-101: CompactFlash to IDE adapter made in Taiwan, works">
 
