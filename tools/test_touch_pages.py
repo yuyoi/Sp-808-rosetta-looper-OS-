@@ -29,6 +29,9 @@ def part(image, PART):
     clock = [1000]; ticks = [0]                  # time stands still, but not for a key that waits
     def now(e): clock[0] += ticks[0]; e.s32(0, clock[0])
     e.stubs[L['now_ms0']] = now; e.stubs[B.FX_LOC_APPLY] = lambda e: sim.routing.append((0, 'location', e.rb(B.MIXER_LOC_IDX), e.rb(B.MIXER_LOC_FLAGS))); gone = {}; most = [0]
+    e.stubs[B.SLD_SWAP] = lambda e: (e.wb(B.SLD_SONG, e.rb(B.SLD_SONG) ^ 4), sim.routing.append((0, 'slider')))       # Roland's two routines behind MIC SLIDER MOVES and CLICK LEVEL
+    e.stubs[B.CLK_LEVEL] = lambda e: sim.routing.append((0, 'metro level', e.rb(B.CLK_VOL)))
+    for at in (B.CLK_HI, B.CLK_LO): e.stubs[at] = lambda e, at=at: sim.routing.append((0, 'click', at))
 
     def check(ok, *what):
         if not ok: fails.append(what); print('FAIL', *[str(w)[:300] for w in what], flush=True)
@@ -94,7 +97,7 @@ def part(image, PART):
                             m = bytearray(e.ram[:0x40000])
                             for at, c in OWN: m[at - 0x400000:at - 0x400000 + c] = bytes(c)
                             res.append((m, [x[1:] for x in sim.dsp_log], [x[1:] for x in sim.routing], list(sim.prog))); sim.prog[:] = prog
-                    except (RuntimeError, AssertionError) as x: gone[name] = repr(x)[:80]; break
+                    except (RuntimeError, AssertionError) as x: gone[name] = repr(x)[:80]; ticks[0] = 0; clock[0] = 1000; break
                     nset += 1; a, b = res; check(q['ans'] == (42, 0x80) and q['chosen'] == k, name, v, 'answer', q['ans'], q['chosen'])
                     if a[0] != b[0]: check(False, name, v, 'the glass left other bytes than the key', [hex(0x400000 + j) for j in range(0x40000) if a[0][j] != b[0][j]][:8])
                     check(a[1:] == b[1:], name, v, 'the DSP got something else'); check(q2['set'][k][2] == e.rb(var), name, v, 'the table does not follow', q2['set'][k], e.rb(var))

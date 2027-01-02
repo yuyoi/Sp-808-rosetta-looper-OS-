@@ -67,7 +67,7 @@ def main(image_path, out):
     e.wb(bm.LDEBUG, 0); seq = []
     def key(k): e.ww(bm.KEY_EVENT, k); sim.call('menu', 9)
     key(bm.K_ENTER); check(e.rb(bm.PAGE) == bm.P_LSET, 'ENTER opens LOOP SETUP')
-    for _ in range(5): key(bm.K_DOWN)
+    for _ in range(len(bm.LSET_TABS[0][1]) - 1): key(bm.K_DOWN)
     for _ in range(4): key(bm.K_RIGHT); seq.append(e.rb(bm.LDEBUG))
     key(bm.K_EXIT); check(seq == [1, 2, 3, 3] and e.rb(bm.PAGE) == bm.P_LOOP, 'its last row: trace values -> times -> voices %s, EXIT = back' % seq); e.wb(bm.LDEBUG, 0)
     print(ui_gfx.render(shots, out))

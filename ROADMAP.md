@@ -16,6 +16,7 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [x] No click where a loop or a mix starts again (v2.42)
 - [e] Starts without the disk, and a card can simply be pulled (v2.45)
 - [e] Pads panned hard left by an old song go to the middle (v2.46)
+- [e] The MIC/LINE slider says what it moves, ROUTING switches it (v2.48)
 - [e] ROUTING: FX RETURN moves the effect's real return, ESP RETURN for the Neo boards (v2.47)
 - [e] The other loops don't stutter when a recording ends (v2.44; heard on a real unit up to v2.42)
 - [ ] **Open:** a loop recorded with TOP was silent for its first 1.5 s, once (real unit, v2.39)
@@ -35,7 +36,8 @@ Marks: `[x]` works on a real SP-808, `[e]` built and tested in the emulator, `[ 
 - [ ] Four sounds per layer: pads 1 / 5 / 9 / 13 for loop 1, 2 / 6 / 10 / 14 for loop 2 and so on, swapped while the loop plays (a tester's idea)
 - [ ] Four sets of loops: after loop 4 the next recording starts a new set on pads 5-8, then 9-12 and 13-16, with nothing mixed in and the old set silent from the start; LEFT / RIGHT picks the set that plays (a tester's idea; a second looper mode next to the mix, undo / redo need another place then)
 - [e] Loop length in whole bars: BPM + 1 to 8 bars in LOOP SETUP (v2.40, lvk's idea)
-- [ ] Count-in / click, tempo from the loop, other time signatures
+- [e] Count-in and click for loop 1 (v2.48)
+- [ ] Tempo from the loop, other time signatures
 - [ ] Each control assignable, footswitch included
 
 ## 2. Effects as an instrument

@@ -1871,3 +1871,15 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Fixed:** MFX off and the tuner's exit loaded `0x42235E` whatever was on. `fx_stock` picks by `0x426FEC`. MFX off gives back only bit 7 of `0x426DD0`, so a FILTER / ISOLATOR switch made meanwhile stays.
 - **Open:** Roland writes 0 and then 100 to group 5 index 11 when a recording starts or ends; that only changes the byte `0x422101`, which FX RETURN shows. So the row can show 100 while the sound has the old value, until it is moved.
 - Test: `tools/test_fxback.py`.
+
+## v2.48: Roland's metronome as count-in and click (2027-01-02, emulator only)
+
+- **The sound:** DSP1's fixed 58 words (`0x1528C1`). Words 0 and 1 are two constants, each into a two-pole filter that rings when the constant jumps. `0x120404` = the higher click (about 2 kHz), `0x120430` = the lower one (1.4 kHz); both are down to a tenth after 15 ms. Each call flips its constant (`0x42212A` / `0x42212C`: which way) with one `0x1089C6` write.
+- **Levels:** mixer group 7 index 10 / 11 -> words 0x17 / 0x18. `0x142D38` sets both from `0x43B3DE` (System > Metro.Level, 0-100) x 0.7. `0x43B3DD` = Metro. on / off / internal / MIDI, `0x43B3E6-EA` = the notes for MIDI.
+- **Where it goes:** DSP1 `g[78]` -> DSP0 word 0x25D `g[79]` -> added at 0x260 / 0x262, after the master level, into the four master outputs only. Not on the REC bus, so a take never has it. KEYS, MFX, VOICE and the tuner keep those 58 words, so it works with them too.
+- **Count-in:** `cnt_go` -> `cnt_tick` every idle pass: four clicks (it waits for the exact ms in the last 12), then `lp_take` 150 ms before the "1". `cnt_lead` runs when Roland has armed the take: LLEAD = units from there to the "1", and REC_T0 = the "1", so the display, the bars and the taps count from it. `lp_layer_done` cuts LLEAD off the front; the blend uses what was there.
+- Roland sets "waiting for the signal" (`SIG_WAIT_LO` bit 2) for a moment on every take; `rec_idle` restarts the clock while it is set. A counted take clears it, as an overdub does.
+- COUNT+REC: `rec_click`; the page is drawn right after a click and never in the 60 ms before one.
+- **The fifth slider:** ADC 4 (`0x426CC2`) moves strip 4 (MIC/LINE) or 5 (pads), song byte `0x426D98` bit 2, `0x1364D2` = switch without a jump (SHIFT + SCRUB, key 0x1A1). `sld_tick`: a move of 3 or more = message 15 / 16 for 1.5 s.
+- RAM: `0x43CA3B-0x43CA77`. Test: `tools/test_click.py`.
+- **To check on a unit:** is the loop really on the "1" (the time between Roland's "armed" and the first recorded sample is not known; TOP uses the same point), Metro.Level at 0 = no click.

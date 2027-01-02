@@ -2,6 +2,7 @@
 
 Newest first. "Emulator only" = not tried on a real unit when it came out.
 
+- **v2.48** (emulator only so far): count-in and click for loop 1 (LOOP SETUP > CLICK), with Roland's own metronome, which is never in the recording. The loop starts exactly on the "1". The slider that moves MIC/LINE or the pads says which one when it is moved, and ROUTING > QUICK SETUP > MIC SLIDER MOVES switches it (the same as SHIFT + SCRUB). LAB > LED SHOW: UP again = every light on.
 - **v2.47** (emulator only so far): MFX off and leaving the tuner bring back what Roland had on, the effect patch or FILTER / ISOLATOR. Up to v2.46 it was always FILTER / ISOLATOR, so sound and display could disagree until the next switch. ROUTING's FX RETURN row moves the real return of the SEND/RETURN effect (it moved an input nothing used). New row ESP RETURN (ROUTING > LEVELS) for that input, where the Neo boards' effects come in.
 - **v2.46** (emulator only so far): a song whose pads are panned hard left because their pan was never set (pan 0 and effect send 0) plays them in the middle. Before, such pads were only on the left output, while the tracks were on both. Found on a real SP-808EX, in a song saved in 2024; Roland's own code does the same with such a song.
 - **v2.45** (emulator only so far): the start does not wait for the disk any more. It goes straight to the home menu, and the disk is loaded when you open CARD, MPC or LOOP or hit a pad. Any key skips the start animation; a key held at power-on starts Roland's way (HOLD = update, PAD SAMPLING = format).

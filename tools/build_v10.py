@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1247, '2.47'              # 2.47 = FX RETURN moves the effect's real return, MFX off / tuner exit bring back what was on; 2.46 = a song with the pads panned hard left by mistake plays them in the middle (pads_mid); 2.45 = starts without the disk, a pulled card is noticed (boot_disk, cp_main); 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1248, '2.48'              # 2.48 = count-in and click for loop 1, the 5th slider says what it moves (and ROUTING switches it), LED SHOW: all on; 2.47 = FX RETURN moves the effect's real return, MFX off / tuner exit bring back what was on; 2.46 = a song with the pads panned hard left by mistake plays them in the middle (pads_mid); 2.45 = starts without the disk, a pulled card is noticed (boot_disk, cp_main); 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -456,10 +456,11 @@ RT_PRESETS = [('CUSTOM', None), ('DRY', 15), ('INPUT FX', 5), ('LOOP FX', 0), ('
 # modulator), the 4 pad tracks' FX sends hard R (the carrier). Mixer index 17 = send-2 level, 18 = send-2 pan (0 L, 127 R).
 RT_TRK = ['TRACK A', 'TRACK B', 'TRACK C', 'TRACK D', 'INPUT']
 def mxi(label, g, i, disp=('n',)): return (label, mx(g, i), 0, 127, 'mx_%d_%d' % (g, i), disp)
+RSLD = 0x43CA71                                                                  # = SLDSEL (below)
 ROUTE_TABS = [
     ('QUICK SETUP', [('PRESET', RPRE, 0, len(RT_PRESETS) - 1, 'rt_preset', ('s', 'rt_pren', len(RT_PRESETS))),
                      ('FX AT', MIXER_LOC_IDX, 0, 15, 'rt_loc', ('s', 'rt_locn', 16)),
-                     mxi('FX RETURN', 6, 8), mxi('MASTER', 6, 0)]),
+                     mxi('FX RETURN', 6, 8), mxi('MASTER', 6, 0), ('MIC SLIDER MOVES', RSLD, 0, 1, 'rt_sld', ('s', 'rt_sldn', 2))]),
     ('LEVELS', [mxi(RT_TRK[g], g, 11) for g in range(5)] + [mxi('REC BUS', 6, 2), mxi('ESP RETURN', 5, 0)]),     # group 5: a spare input of Roland's mixer, the Neo board's effects come in there
     ('PAN', [mxi(RT_TRK[g], g, 12, ('pan',)) for g in range(5)]),
     ('FX SENDS', [mxi(RT_TRK[g], g, 17) for g in range(5)] + [mxi('FX SEND MASTER', 6, 6)]),
@@ -672,6 +673,19 @@ BLW, BLK, BLN, BLDIRTY, BLU, BLPG, BLBK, BLST, BLPOS, BLFR = _bl, _bl + 2, _bl +
 LXT, LXMS, BLDONE, BLNOT = _bl + 0x34, _bl + 0x36, _bl + 0x38, _bl + 0x39        # 1 = the closing tap came, a little more is recorded; word: how much (ms); counters
 BLENC, BLDEC = _bl + 0x80, _bl + 0x100                                           # 16 samples L R L R; 16 x (end L, before L, end R, before R) + 8 bytes between
 INIT_LOOP += [(LXT, 0), (LXMS, 0), (LXMS + 1, 0), (BLDONE, 0), (BLNOT, 0)]
+# v2.48 count-in and click for loop 1: Roland's metronome. Two ringing filters in the fixed part of the DSP1 program, one write makes one click; it joins the sound after
+# the master level, on the way to MASTER OUT and PHONES only (never the REC bus). Its level: Roland's System > Metro.Level, CLK_LEVEL brings it to the DSP.
+# The take starts TOP_LEAD_MS before the "1" and its first LLEAD units are cut off; REC_T0 is the time of the "1".
+CLK_HI, CLK_LO, CLK_LEVEL, CLK_VOL = 0x120404, 0x120430, 0x142D38, 0x43B3DE
+CNTST, LCLICK, CNT0, LLEAD, CNK, CNT1 = _bl + 0x3B, _bl + 0x3C, _bl + 0x40, _bl + 0x44, _bl + 0x48, _bl + 0x4C      # 1 = counting, 2 = its take is about to start; 0 off, 1 count-in, 2 + while loop 1 records;
+CNT_BEATS, CNT_SPIN, CNT_LATE, CNT_QUIET = 4, 12, 300, 60                                      # long: time of the first click; long: units before the "1"; word: next beat; long: time of the "1"
+INIT_LOOP += [(CNTST, 0), (LCLICK, 0), (CNK, 0), (CNK + 1, 0)] + [(LLEAD + i, 0) for i in range(4)]
+# v2.48 the 5th slider moves MIC/LINE or the PADS (song byte 0x426D98 bit 2, Roland's SHIFT + SCRUB): it says so, and ROUTING has a row for it
+SLD_SONG, SLD_SWAP = 0x426D98, 0x1364D2
+LEDALL, LEDSV, SLDV, SLDSEL, SLDT = _bl + 0x3D, _bl + 0x50, _bl + 0x70, _bl + 0x71, _bl + 0x74      # LED SHOW: 1 = all on, 16 words: as they were; slider: last value (FF = none yet), 1 = PADS, when it moved
+MSG_SLD, SLD_STEP, SLD_MS = 15, 3, 1500
+assert SLDSEL == RSLD
+INIT_LOOP += [(LEDALL, 0), (SLDV, 0xFF), (SLDSEL, 0)]
 V_SERVICE, HAND_MS = 0x14F16C, 12                                                # Roland's voice task (runs the fades); one old loop goes this much earlier
 MIX_HOOKS = [(0x14E6A6, '6df60d06', 'mx_busy'), (0x14EF92, '01006df3', 'mx_mon'), (0x14F0C6, '01006df6', 'mx_rec'), (0x14F12A, '01006df6', 'mx_stop')]
 # v2.44 (found by a tester: the other loops stutter when a recording ends). Storing a take = the pad, the free blocks counted anew, the whole FAT packed and written: 2 to 3 million
@@ -821,7 +835,8 @@ KSET_TABS = [('KEYS SOUND', [('RELEASE', KREL, 0, len(REL_MS) - 1, None, ('t', '
                              ('RESO  (KNOB B)', KNOB + 1, 0, 0, 'ro', ('n7',)),
                              ('ATTACK  (KNOB C)', KATT, 0, 0, 'ro', ('t', 'att_ms', 'MS'))])]
 LSET_TABS = [('LOOP SETUP', [('LOOP 1 LENGTH', LSYNC, 0, 1, 'lse_nop', ('s', 'lse_ln', 2)), ('BPM', LBPM, BPM_LO, BPM_HI, None, ('n',)),
-                             ('BARS  (4/4)', LBARS, 1, BARS_MAX, None, ('n',)), ('START AT THE TOP', LTOP, 0, 1, 'lse_top', ('s', 'mf_offon', 2)),
+                             ('BARS  (4/4)', LBARS, 1, BARS_MAX, None, ('n',)), ('CLICK', LCLICK, 0, 2, 'cnt_off', ('s', 'lse_ck', 3)), ('CLICK LEVEL', CLK_VOL, 0, 100, 'lse_cl', ('n',)),
+                             ('START AT THE TOP', LTOP, 0, 1, 'lse_top', ('s', 'mf_offon', 2)),
                              ('DECAY', LDEC, 0, LDEC_MAX, None, ('t', 'lse_dec', '%')), ('TRACE', LDEBUG, 0, 3, None, ('s', 'lse_tr', 4))])]
 # Mac pages: pid, window name, [(submode description, items)], tab / row variables
 MAC_PAGES = [dict(pid='lo', name='LOOP', tabs=LSET_TABS, tab=LSTAB, cur=LSCUR, menu=False),
@@ -843,7 +858,7 @@ for P_ in MAC_PAGES:
                  for t, nm in enumerate(it[0][2])]
 MAC_STRS += [('s_lbc%d' % i, n) for i, n in enumerate(LAB_CH_NAMES)] + [('s_cdn', 'NO'), ('s_cdy', 'YES'), ('s_upask', 'ASK'), ('s_upaut', 'AUTO')] + [('s_dty0', 'ATA (CF/HD)'), ('s_dty1', 'ATAPI (ZIP)')] + [('s_cfl%d' % i, n) for i, n in enumerate(CF_FAULTS)] + [('s_crb%d' % i, n) for i, n in enumerate(CF_READERS)]
 MAC_STRS += [('s_lfw%d' % i, n) for i, n in enumerate(LFO_WAVES)] + [('s_arm%d' % i, n) for i, n in enumerate(ARP_MODES)]
-MAC_STRS += [('s_lsl0', 'TAP'), ('s_lsl1', 'BARS')] + [('s_lsr%d' % i, n) for i, n in enumerate(('OFF', 'VALUES', 'TIMES', 'VOICES'))]
+MAC_STRS += [('s_lsl0', 'TAP'), ('s_lsl1', 'BARS'), ('s_lck0', 'OFF'), ('s_lck1', 'COUNT IN'), ('s_lck2', 'COUNT+REC'), ('s_sld0', 'MIC/LINE'), ('s_sld1', 'PADS')] + [('s_lsr%d' % i, n) for i, n in enumerate(('OFF', 'VALUES', 'TIMES', 'VOICES'))]
 MAC_STRS += [('s_vmn%d' % i, n) for i, n in enumerate(VM_NAMES)]
 MAC_STRS += [('s_lfr%d' % i, ('%g' % hz) + 'HZ') for i, hz in enumerate(LFO_HZ)]
 MAC_STRS += [('s_mfe%d' % i, n_) for i, n_ in enumerate(('OFF', 'MFX', 'VOICE'))]   # v2.0 ENGINE
@@ -888,7 +903,8 @@ SMODE_NAMES = ['NEXT FREE', 'CLASSIC', 'TAP', 'HOLD']
 POPUPS = [('s_bankfull', 'BANK FULL'), ('s_pickpad', 'HIT A PAD FIRST'), ('s_canceled', 'TAKE CANCELED'),
           ('s_nodisk', 'NO DISK'), ('s_bankfail', 'BANK NOT LOADED'), ('s_bankload', 'LOADING BANK'),
           ('s_swout', 'TAKE THE CARD OUT'), ('s_swin', 'PUT THE NEW ONE IN'), ('s_swnow', 'SWAP THE CARD NOW'), ('s_swbusy', 'STOP PLAYING FIRST'),
-          ('s_swlost', 'SONG NOT SAVED'), ('s_dload', 'LOADING DISK'), ('s_dnone', 'PUT A DISK IN'), ('s_dpull', 'DISK IS OUT')]   # MSG 1-3; 4-14 on every page (d_flush)
+          ('s_swlost', 'SONG NOT SAVED'), ('s_dload', 'LOADING DISK'), ('s_dnone', 'PUT A DISK IN'), ('s_dpull', 'DISK IS OUT'),
+          ('s_msld0', 'SLIDER = MIC/LINE'), ('s_msld1', 'SLIDER = PADS')]   # MSG 1-3; 4-16 on every page (d_flush)
 GRID_X, GRID_Y = 99, 1                      # 4x4 pad map, 6 px pads, 1 px gaps
 
 
@@ -998,10 +1014,22 @@ def build():
     a.cmp_b_imm(0x06, 'r6l'); a.beq16('idle')
     a.bra16('done')
 
+    a.label('sld_tick')                                         # SLDSEL follows the song byte; the slider moved: a message for SLD_MS
+    a.mov_b_from_abs(SLD_SONG, 'r0l'); a.shlr_b('r0l'); a.shlr_b('r0l'); a.and_b_imm(1, 'r0l'); a.mov_b_to_abs('r0l', SLDSEL)
+    a.mov_b_from_abs(ADC_TAB + 4, 'r0l'); a.shlr_b('r0l'); a.mov_b_from_abs(SLDV, 'r1l'); a.cmp_b_imm(0xFF, 'r1l'); a.bne('slt_cmp'); a.mov_b_to_abs('r0l', SLDV); a.rts()
+    a.label('slt_cmp'); a.mov_b_rr('r0l', 'r0h'); a.sub_b_rr('r1l', 'r0h'); a.add_b_imm(SLD_STEP - 1, 'r0h'); a.cmp_b_imm(2 * SLD_STEP - 1, 'r0h'); a.bcs('slt_still')
+    a.mov_b_to_abs('r0l', SLDV); a.mov_b_from_abs(SLDSEL, 'r1l'); a.add_b_imm(MSG_SLD, 'r1l')
+    a.mov_b_from_abs(MSG, 'r0l'); a.beq('slt_say'); a.cmp_b_imm(MSG_SLD, 'r0l'); a.bcs('slt_x')              # another message goes first
+    a.label('slt_say'); a.push_w(0); a.push_w(1); a.jsr('now_ms0'); a.mov_l_to_abs(0, SLDT); a.pop_w(1); a.pop_w(0)
+    a.cmp_b_rr('r1l', 'r0l'); a.beq('slt_x'); a.mov_b_to_abs('r1l', MSG); a.bra16('draw')
+    a.label('slt_still'); a.mov_b_from_abs(MSG, 'r0l'); a.cmp_b_imm(MSG_SLD, 'r0l'); a.bcs('slt_x')
+    a.jsr('now_ms0'); a.mov_l_from_abs(SLDT, 1); a.sub_l(1, 0); a.cmp_l_imm(SLD_MS, 0); a.bcs('slt_x'); set_byte(MSG, 0); a.bra16('draw')
+    a.label('slt_x'); a.rts()
     a.label('leave')                              # to a stock screen: KEYS must not keep the master routed
     a.btst_abs(0, LOOPTAKE); a.bne('lv_rd'); a.bsr16('lp_drop')                  # (redo is for the LOOP page only; a take keeps it)
     a.label('lv_rd')
     set_byte(SWST, SW_OFF); set_byte(CPOUT, 0)    # and no card is opened behind it
+    set_byte(SLDV, 0xFF)
     a.jsr(tuner.OFF); a.bsr16('bt_off'); a.bsr16('keys_guard_off'); a.bra16('done')
     a.label('idle')
     a.jsr(tuner.IDLE)                             # v2.25: the tuner runs, or gives the DSP back when its page is gone
@@ -1012,6 +1040,7 @@ def build():
     a.bsr16('boot_lights')                        # boot: the pad light sweep
     a.bsr16('bt_mask')                            # LAB BUTTONS: every key to our screen while it is shown
     a.bsr16('lab_idle')                           # LAB: live analog bars
+    a.bsr16('sld_tick')                           # v2.48: what the 5th slider moves
     a.mov_b_from_abs(tuner.TACT, 'r0l'); a.bne('id_tuner')                       # (the tuner owns the DSP: MFX waits)
     a.bsr16('mfx_guard')                          # MFX: (re)load our DSP1 program while it is on
     a.bsr16('mfx_ctrl')                           # MFX: knobs / D-Beam / footswitch -> slot levels
@@ -1114,6 +1143,7 @@ def build():
     a.cmp_w_imm(K_EXIT, 5); a.bne16('k_lo'); set_byte(PAGE, P_LOOP); a.bra16('redraw')
     a.label('lse_top'); a.btst_abs(0, LTOPW); a.beq('lse_nop'); set_byte(LTOPW, 0)       # off or on: a waiting tap is taken back
     a.label('lse_nop'); a.rts()
+    a.label('lse_cl'); a.jsr(CLK_LEVEL); a.jsr(CLK_LO); a.rts()      # v2.48 CLICK LEVEL: you hear it
 
     a.label('k_home')                                     # tiles: LEFT/RIGHT work like UP/DOWN, and go round at the ends (v2.24)
     a.mov_b_from_abs(CUR, 'r0l')
@@ -3605,12 +3635,12 @@ def build():
     a.cmp_w_imm(0x0006, 6); a.bne('w22_n6')
     a.bsr16('rec_idle'); a.bra16('w22_ret')                     # idle: stock logic without its drawing
     a.label('w22_n6')
-    a.cmp_w_imm(0x0000, 6); a.bne('w22_n0')
+    a.cmp_w_imm(0x0000, 6); a.bne16('w22_n0')
     a.mov_w_rr(6, 0); a.jsr(STOCK_SCR22)                        # enter: stock arms the take, then our state
     a.bsr16('rec_init')
     a.btst_abs(0, LOOPTAKE); a.beq16('w22_ret')
     a.bsr16('lp_clock'); a.mov_l_from_abs(LPHASE, 0); a.mov_l_to_abs(0, LTAKE_PH)   # overdub starts here
-    a.bsr16('mx_extra'); a.bsr16('lp_target')
+    a.bsr16('mx_extra'); a.bsr16('lp_target'); a.bsr16('cnt_lead')
     trace('K', lambda: (a.mov_b_from_abs(SIG_STAT, 'r0h'), a.mov_b_from_abs(LSTATE, 'r0l')))   # looper take armed (0x22 enter)
     set_byte(LV_IDLE1, 1)
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_DUB, 'r0l'); a.bne16('w22_ret')
@@ -3781,7 +3811,7 @@ def build():
     a.label('g3_stop')
     a.cmp_w_imm(K_STOP, 0); a.bne16('ret1')
     a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_BUSY, 'r0l'); a.beq16('ret1')     # the take is being saved
-    set_byte(LMSG, 0); set_byte(MSG, 0); a.bsr16('lp_stop_all'); a.bra16('ret1')
+    set_byte(LMSG, 0); set_byte(MSG, 0); set_byte(CNTST, 0); a.bsr16('lp_stop_all'); a.bra16('ret1')
     a.label('g3_away')                                            # another Rosetta page: STOP also stops the loops
     a.mov_w_from_abs(KEY_EVENT, 0); a.cmp_w_imm(K_STOP, 0); a.bne16('g3_no')
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne16('g3_no')
@@ -3880,7 +3910,7 @@ def build():
     a.label('ri_wait')
     a.jsr('now_ms0'); a.mov_l_to_abs(0, REC_T0)    # the timer starts with the signal
     a.label('ri_rec')
-    since(REC_T0); a.mov_l_to_abs(0, REC_MS)
+    a.bsr16('rec_since'); a.mov_l_to_abs(0, REC_MS)
     a.btst_abs(0, LOOPTAKE); a.beq16('ri_frame')
     a.btst_abs(0, LV_IDLE1); a.beq('lv_ri1')                    # first idle: I = waiting-signal byte, trigger mode
     set_byte(LV_IDLE1, 0)
@@ -3896,7 +3926,7 @@ def build():
     a.mov_l_imm(BL_X, 0); a.bsr16('u2ms'); a.add_l_imm(4, 0); a.push_l(0); since(LCLOSE); a.pop_l(1); a.cmp_l_rr(1, 0); a.bcs16('ri_frame')
     a.mov_w_to_abs(0, LXMS); a.jsr('now_ms0'); a.mov_l_to_abs(0, LCLOSE); set_byte(LXT, 0)
     a.mov_w_imm(EV_STOCK_FINISH, 0); a.jmp(STOCK_SCR22)
-    a.label('ri_nxt')
+    a.label('ri_nxt'); a.bsr16('rec_click')
     a.mov_l_from_abs(LTGT, 0); a.beq('ri_rec1t'); a.mov_l_from_abs(LTGMS, 0); a.add_l_imm(DUB_MARGIN_MS, 0)      # by bars: ends by itself
     a.mov_l_from_abs(REC_MS, 1); a.cmp_l_rr(0, 1); a.bcs16('ri_frame')
     a.jsr('now_ms0'); a.mov_l_to_abs(0, LCLOSE); set_byte(LCLOSED, 1)      # (ld_l1c counts back from here to the last bar's end)
@@ -4089,7 +4119,24 @@ def build():
     a.label('ledl_off'); a.mov_b_to_abs('r1l', LEDWAS)
     a.pop_w(0); a.jsr(LED_ON); set_byte(LEDON, 1)
     a.label('ledl_x'); a.rts()
+    a.label('leda_on')                                          # v2.48: every LED on, as they were is kept in LEDSV
+    a.mov_b_from_abs(LEDALL, 'r0l'); a.bne16('leda_x'); a.bsr16('led_restore'); set_byte(LEDALL, 1)
+    a.push_l(4); a.push_l(5); a.mov_l_imm(LED_ROWS, 4); a.mov_l_imm(LEDSV, 5)
+    for i in range(8): a.mov_l_ld_disp(4 * i, 4, 0); a.mov_l_st_disp(0, 4 * i, 5)
+    a.mov_l_imm('led_codes', 4); a.mov_w_imm(len(LED_CODES), 5)
+    a.label('leda_l'); a.mov_b_ld(4, 'r0l'); a.extu_w(0); a.jsr(LED_ON); a.adds1(4); a.dec_w1(5); a.bne('leda_l')
+    a.pop_l(5); a.pop_l(4)
+    a.label('leda_x'); a.rts()
+    a.label('leda_off')                                         # ... and back
+    set_byte(LEDALL, 0); a.push_l(4); a.push_l(5); a.mov_l_imm('led_codes', 4); a.mov_w_imm(len(LED_CODES), 5)
+    a.label('ledo_l'); a.mov_b_ld(4, 'r0l'); a.extu_w(0)
+    a.mov_w_rr(0, 1); a.and_w_imm(0x00F0, 1); a.shlr_w(1); a.shlr_w(1); a.shlr_w(1); a.extu_l(1); a.add_l_imm(LEDSV, 1); a.mov_w_ld(1, 2)
+    a.mov_w_rr(0, 1); a.and_w_imm(0x000F, 1); a.extu_l(1); a.add_l_rr(1, 1); a.add_l_imm(LED_MASKS, 1); a.mov_w_ld(1, 1)
+    a.and_w_rr(2, 1); a.beq('ledo_0'); a.jsr(LED_ON); a.bra('ledo_n')
+    a.label('ledo_0'); a.jsr(LED_OFF)
+    a.label('ledo_n'); a.adds1(4); a.dec_w1(5); a.bne('ledo_l'); a.pop_l(5); a.pop_l(4); a.rts()
     a.label('led_restore')                                      # the current LED back to what it was
+    a.mov_b_from_abs(LEDALL, 'r0l'); a.bne16('leda_off')
     a.mov_b_from_abs(LEDON, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('ledr_x')
     set_byte(LEDON, 0)
     a.bsr16('led_code')
@@ -4105,21 +4152,28 @@ def build():
     a.label('leds_ok'); a.mov_b_to_abs('r0l', LEDIX)
     a.bsr16('led_light'); a.rts()
     a.label('lab_ld_d')
-    a.bsr16('led_light')                                        # shown: the LED is lit
+    a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('ldd_one'); a.bsr16('leda_on'); a.bra('ldd_lit')
+    a.label('ldd_one'); a.bsr16('led_light')                    # shown: the LED is lit
+    a.label('ldd_lit')
     a.mov_l_imm(KROW, 1); row_put('LED ')
     a.mov_b_from_abs(LEDIX, 'r0l'); a.extu_w(0); a.adds1(0); a.bsr16('fmt_u'); row_put('/%d  ' % len(LED_CODES))
     a.bsr16('led_code'); a.push_w(0); a.bsr16('key_name'); row_put('  '); a.pop_w(0); a.bsr16('hex4w')
     a.mov_b_imm(0, 'r0l'); a.mov_b_st('r0l', 1)
     D.text(4, 12, KROW, 'font_tiny')
-    a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('ldd_m')
-    D.text(4, 19, 's_ledchase', 'font_tiny')
+    a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('ldd_m'); a.cmp_b_imm(2, 'r0l'); a.beq('ldd_all')
+    D.text(4, 19, 's_ledchase', 'font_tiny'); a.bra('ldd_m'); a.label('ldd_all'); D.text(4, 19, 's_ledall', 'font_tiny')
     a.label('ldd_m'); D.text(4, 25, 's_ledhelp', 'font_tiny')
     a.rts()
     a.label('lab_ld_k')
+    a.cmp_w_imm(K_RIGHT, 5); a.beq('ldk_st'); a.cmp_w_imm(K_LEFT, 5); a.bne('ldk_ns')
+    a.label('ldk_st'); a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('ldk_ns'); set_byte(LEDAUTO, 0)      # all on: a step goes back to one
+    a.label('ldk_ns')
     a.cmp_w_imm(K_RIGHT, 5); a.bne('ldk_l'); a.mov_b_imm(1, 'r1l'); a.bsr16('led_step'); a.jmp('redraw')
     a.label('ldk_l'); a.cmp_w_imm(K_LEFT, 5); a.bne('ldk_u'); a.mov_b_imm(0xFF, 'r1l'); a.bsr16('led_step'); a.jmp('redraw')
-    a.label('ldk_u'); a.cmp_w_imm(K_UP, 5); a.bne('ldk_d'); set_byte(LEDAUTO, 1); a.jmp('redraw')
-    a.label('ldk_d'); a.cmp_w_imm(K_DOWN, 5); a.bne('ldk_x'); set_byte(LEDAUTO, 0); a.jmp('redraw')
+    a.label('ldk_u'); a.cmp_w_imm(K_UP, 5); a.bne('ldk_d')                   # v2.48: UP = the running light, UP again = all on
+    a.bsr16('led_restore'); a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('ldk_u1'); set_byte(LEDAUTO, 2); a.jmp('redraw')
+    a.label('ldk_u1'); set_byte(LEDAUTO, 1); a.jmp('redraw')
+    a.label('ldk_d'); a.cmp_w_imm(K_DOWN, 5); a.bne('ldk_x'); a.bsr16('led_restore'); set_byte(LEDAUTO, 0); a.jmp('redraw')
     a.label('ldk_x'); a.jmp('done')
     a.label('hex4w')                                            # r0 -> 4 hex digits at er1
     a.push_l(3); a.mov_w_rr(0, 3)
@@ -4226,7 +4280,7 @@ def build():
     a.mov_b_from_abs(KDMENU, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('lbi_off')
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne('lbi_off')
     a.mov_b_from_abs(LTAB, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('lbi_nl')
-    a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('lbi_x')          # LED SHOW: the chase
+    a.mov_b_from_abs(LEDAUTO, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne16('lbi_x')          # LED SHOW: the chase
     a.jsr('now_ms0'); a.mov_l_from_abs(LEDT, 1); a.sub_l(1, 0); a.cmp_l_imm(90, 0); a.bcs16('lbi_x')
     a.jsr('now_ms0'); a.mov_l_to_abs(0, LEDT)
     a.mov_b_imm(1, 'r1l'); a.bsr16('led_step'); a.bra16('draw')
@@ -4877,6 +4931,9 @@ def build():
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne('mfc_x')
     a.bra16('draw')                                             # the MFX page shows the new level
     a.label('mfc_x'); a.rts()
+    a.label('rt_sld')                                           # v2.48 MIC SLIDER MOVES: Roland's own switch (SHIFT + SCRUB), the level does not jump
+    a.mov_b_from_abs(SLD_SONG, 'r0l'); a.shlr_b('r0l'); a.shlr_b('r0l'); a.and_b_imm(1, 'r0l'); a.mov_b_from_abs(SLDSEL, 'r1l'); a.cmp_b_rr('r1l', 'r0l'); a.beq('rts_x'); a.jsr(SLD_SWAP)
+    a.label('rts_x'); a.rts()
     a.label('rt_loc')                                           # FX LOCATION changed by hand: preset -> CUSTOM
     a.mov_b_imm(0, 'r0l'); a.mov_b_to_abs('r0l', RPRE)
     a.label('rt_loc2')                                          # the mixer's FX LOCATION on, apply it the stock way
@@ -5261,7 +5318,7 @@ def build():
     a.align2(); a.label('lj_leads'); a.raw(b''.join(v.to_bytes(2, 'big') for v in JOIN_LEADS))
 
     a.label('lp_idle')                                          # screen 5 idle
-    a.bsr16('lp_clock'); a.bsr16('lp_sched')
+    a.bsr16('lp_clock'); a.bsr16('lp_sched'); a.bsr16('cnt_tick')
     a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_LOOP, 'r0l'); a.beq('li_here'); a.cmp_b_imm(P_LSET, 'r0l'); a.beq('li_here'); set_byte(LMIXQ, 0); a.btst_abs(0, LTOPW); a.beq('li_ntw'); a.mov_b_to_abs('r0l', LTOPW)
     a.label('li_ntw'); a.bra16('lp_drop')
     a.label('li_here')
@@ -5276,6 +5333,50 @@ def build():
     since(LDRAW_T); a.cmp_l_imm(LP_FRAME_MS, 0); a.bcs('li_out')
     a.bra16('lp_draw')
     a.label('li_out'); a.rts()
+
+    a.label('cnt_ms')                                           # er0 = ms from beat 0 to beat CNK (60 s at most); uses er1
+    a.mov_w_from_abs(CNK, 0); a.mov_w_imm(60000, 1); a.mulxu_w(1, 0); a.mov_b_from_abs(LBPM, 'r1l'); a.extu_w(1); a.divxu_w(1, 0); a.extu_l(0); a.rts()
+    a.label('cnt_go')                                           # the button, loop 1, CLICK on: a bar of clicks first
+    a.jsr(CLK_LEVEL); a.mov_w_imm(CNT_BEATS, 0); a.mov_w_to_abs(0, CNK); a.bsr16('cnt_ms'); a.push_l(0)
+    a.jsr('now_ms0'); a.add_l_imm(50, 0); a.mov_l_to_abs(0, CNT0); a.pop_l(1); a.add_l_rr(1, 0); a.mov_l_to_abs(0, CNT1)
+    a.sub_l(0, 0); a.mov_w_to_abs(0, CNK); set_byte(CNTST, 1); set_byte(PAGE, P_LOOP); a.bra16('lp_redraw')
+    a.label('cnt_stop'); set_byte(CNTST, 0); a.bra16('lp_redraw')
+    a.label('cnt_off'); set_byte(CNTST, 0); a.rts()
+    a.label('cnt_tick')                                         # every idle pass on our screen
+    a.mov_b_from_abs(CNTST, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.beq('cnt_on'); a.rts()
+    a.label('cnt_on'); a.mov_b_from_abs(PAGE, 'r0l'); a.cmp_b_imm(P_LOOP, 'r0l'); a.bne16('cnt_off'); a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_EMPTY, 'r0l'); a.bne16('cnt_off')
+    a.mov_w_from_abs(CNK, 0); a.cmp_w_imm(CNT_BEATS, 0); a.bcc('cnt_take')
+    a.push_l(4); a.bsr16('cnt_ms'); a.mov_l_from_abs(CNT0, 4); a.add_l_rr(0, 4); a.bsr16('cnt_beat'); a.pop_l(4); a.mov_b_rr('r0l', 'r0l'); a.beq('cnt_x')
+    a.cmp_b_imm(2, 'r0l'); a.beq16('cnt_stop'); a.bra16('lp_redraw')
+    a.label('cnt_x'); a.rts()
+    a.label('cnt_take')                                         # after the 4th click: the take starts a little before the "1"
+    a.jsr('now_ms0'); a.mov_l_from_abs(CNT1, 1); a.sub_l(1, 0); a.add_l_imm(TOP_LEAD_MS, 0); a.bmi('cnt_x'); a.cmp_l_imm(TOP_LEAD_MS + CNT_LATE, 0); a.bcc16('cnt_stop')
+    set_byte(CNTST, 2); a.mov_b_imm(0, 'r0l'); a.bsr16('lp_take'); a.btst_abs(0, LOOPTAKE); a.beq16('cnt_off'); a.rts()
+    a.label('cnt_beat')                                         # er4 = when: r0l = 0 not yet, 1 clicked, CNK is the next one; 2 = long past (no click, CNK is the next one)
+    a.jsr('now_ms0'); a.sub_l(4, 0); a.add_l_imm(CNT_SPIN, 0); a.bpl('cnb_near'); a.mov_b_imm(0, 'r0l'); a.rts()
+    a.label('cnb_near'); a.mov_w_from_abs(CNK, 1); a.inc_w1(1); a.mov_w_to_abs(1, CNK); a.cmp_l_imm(CNT_SPIN + CNT_LATE, 0); a.bcs('cnb_spin'); a.mov_b_imm(2, 'r0l'); a.rts()
+    a.label('cnb_spin'); a.jsr('now_ms0'); a.sub_l(4, 0); a.bmi('cnb_spin')
+    a.mov_w_from_abs(CNK, 0); a.and_b_imm(3, 'r0l'); a.cmp_b_imm(1, 'r0l'); a.bne('cnb_lo'); a.jsr(CLK_HI); a.bra('cnb_1')
+    a.label('cnb_lo'); a.jsr(CLK_LO)
+    a.label('cnb_1'); a.mov_b_imm(1, 'r0l'); a.rts()
+    a.label('cnt_lead')                                         # the take runs (Roland armed it just now): how far is the "1"?
+    a.mov_b_from_abs(CNTST, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne16('cnl_x'); set_byte(CNTST, 0); a.bclr_abs(0, SIG_STAT); a.bclr_abs(2, SIG_WAIT_LO)      # (as an overdub: no waiting for a signal)
+    a.mov_l_from_abs(CNT1, 0); a.mov_l_from_abs(REC_T0, 1); a.sub_l(1, 0); a.bmi('cnl_x'); a.cmp_l_imm(TOP_MAX_MS, 0); a.bcc('cnl_x')      # too late: from here on, as without a count-in
+    a.push_l(2); a.push_w(0); a.bsr16('lp_rate'); a.pop_w(0); a.mulxu_w(2, 0); a.shr32(0, 13); a.pop_l(2); a.cmp_l_imm(BL_X, 0); a.bcs('cnl_x')
+    a.mov_l_to_abs(0, LLEAD); a.mov_l_from_abs(CNT1, 0); a.mov_l_to_abs(0, REC_T0)
+    a.label('cnl_x'); a.rts()
+    a.label('rec_since')                                        # er0 = ms since REC_T0, 0 before it (count-in: it is the "1")
+    since(REC_T0); a.bpl('rsn_x'); a.sub_l(0, 0)
+    a.label('rsn_x'); a.rts()
+    a.label('rec_click')                                        # COUNT+REC: the clicks go on while loop 1 records (by bars: to its last beat)
+    a.mov_b_from_abs(LCLICK, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('rck_x')
+    a.mov_w_from_abs(CNK, 0); a.mov_b_from_abs(LBPM, 'r1l'); a.extu_w(1); a.cmp_w_rr(1, 0); a.bcc('rck_x')      # 60 s
+    a.mov_l_from_abs(LTGT, 1); a.beq('rck_go'); a.mov_b_from_abs(LBARN, 'r1l'); a.extu_w(1); a.add_w_rr(1, 1); a.add_w_rr(1, 1); a.cmp_w_rr(1, 0); a.bcc('rck_x')
+    a.label('rck_go'); a.push_l(4); a.bsr16('cnt_ms'); a.mov_l_from_abs(REC_T0, 4); a.add_l_rr(0, 4); a.bsr16('cnt_beat'); a.mov_b_rr('r0l', 'r0l'); a.beq('rck_no')
+    a.jsr('now_ms0'); a.sub_l_imm(LP_FRAME_MS, 0); a.mov_l_to_abs(0, LAST_DRAW); a.bra('rck_p')             # draw right after a click,
+    a.label('rck_no'); a.jsr('now_ms0'); a.sub_l(4, 0); a.add_l_imm(CNT_QUIET, 0); a.bmi('rck_p'); a.jsr('now_ms0'); a.mov_l_to_abs(0, LAST_DRAW)      # never right before one: it would come late
+    a.label('rck_p'); a.pop_l(4)
+    a.label('rck_x'); a.rts()
 
     a.label('lp_target')                                        # the take starts: is it a loop 1 by bars, and how long?
     a.sub_l(0, 0); a.mov_l_to_abs(0, LTGT); a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_REC1, 'r0l'); a.bne('ltg_x')
@@ -5309,7 +5410,7 @@ def build():
 
     # r0l = 0: first layer, 1: overdub. Records into the first free pad.
     a.label('lp_take')
-    a.push_l(6); a.bclr_abs(0, LCLOSED); a.bclr_abs(0, LXT); a.push_l(0); a.sub_l(0, 0); a.mov_w_to_abs(0, LXMS); a.pop_l(0)
+    a.push_l(6); a.bclr_abs(0, LCLOSED); a.bclr_abs(0, LXT); a.push_l(0); a.sub_l(0, 0); a.mov_w_to_abs(0, LXMS); a.mov_l_to_abs(0, LLEAD); a.mov_w_to_abs(0, CNK); a.pop_l(0)
     a.mov_b_rr('r0l', 'r6l')
     a.jsr(FIRST_FREE_PAD); a.cmp_w_imm(0xFFFF, 0); a.bne('lt_pad')
     a.bsr16('lp_drop'); a.jsr(FIRST_FREE_PAD); a.cmp_w_imm(0xFFFF, 0); a.bne('lt_pad')       # the undone loops make room
@@ -5321,6 +5422,7 @@ def build():
     trace('A', lambda: (a.mov_b_rr('r6l', 'r0l'), a.extu_w(0)))
     for k, s in enumerate(SETS): a.mov_b_from_abs(s, 'r0l'); a.mov_b_to_abs('r0l', LSAVE + k)
     set_byte(PAD_PLAY_SET, 1); set_byte(LOOP_SET, 1); set_byte(AUTO_TRIM_SET, 0); set_byte(AUTO_DIV_SET, 0)
+    a.mov_b_from_abs(CNTST, 'r0l'); a.beq('lt_ncn'); set_byte(TRIG_MODE, 0); a.label('lt_ncn')      # counted in: no waiting for a signal
     a.mov_b_imm(LS_REC1, 'r0l'); a.mov_b_rr('r6l', 'r6l'); a.beq('lt_st')
     set_byte(TRIG_MODE, 0); a.mov_b_imm(LS_DUB, 'r0l')          # overdubs start at once
     a.label('lt_st'); a.mov_b_to_abs('r0l', LSTATE)
@@ -5351,11 +5453,12 @@ def build():
     a.bsr16('lp_cancel'); a.bra16('lp_redraw')
     a.label('lpp_single')
     a.mov_b_from_abs(LSTATE, 'r0l')
-    a.cmp_b_imm(LS_EMPTY, 'r0l'); a.bne('lpp_n0'); a.mov_b_imm(0, 'r0l'); a.bra16('lp_take')
+    a.cmp_b_imm(LS_EMPTY, 'r0l'); a.bne('lpp_n0'); a.mov_b_from_abs(CNTST, 'r0l'); a.bne16('cnt_stop')      # v2.48: a second tap takes the count-in back
+    a.mov_b_from_abs(LCLICK, 'r0l'); a.bne16('cnt_go'); a.mov_b_imm(0, 'r0l'); a.bra16('lp_take')
     a.label('lpp_n0')
     a.cmp_b_imm(LS_REC1, 'r0l'); a.bne16('lpp_n1')
     a.mov_l_from_abs(LTGT, 0); a.beq('lpp_r1'); a.btst_abs(2, SIG_WAIT_LO); a.bne('lpp_r1')
-    since(REC_T0); a.mov_b_from_abs(LBARN, 'r1l'); a.extu_w(1); a.mulxu_w(1, 0); a.mov_l_from_abs(LTGMS, 1); a.push_l(1); a.shlr_l(1); a.add_l_rr(1, 0); a.pop_l(1)
+    a.bsr16('rec_since'); a.mov_b_from_abs(LBARN, 'r1l'); a.extu_w(1); a.mulxu_w(1, 0); a.mov_l_from_abs(LTGMS, 1); a.push_l(1); a.shlr_l(1); a.add_l_rr(1, 0); a.pop_l(1)
     a.divxu_w(1, 0); a.mov_b_rr('r0l', 'r0l'); a.bne('lpp_r0'); a.mov_b_imm(1, 'r0l')      # by bars: the bar line next to the tap is the end
     a.label('lpp_r0'); a.mov_b_from_abs(LBARN, 'r1l'); a.cmp_b_rr('r1l', 'r0l'); a.bcc('lpp_rx'); a.mov_b_to_abs('r0l', LBARN); a.bsr16('ltg_go')
     a.label('lpp_rx'); a.bra16('lp_redraw')
@@ -5660,6 +5763,11 @@ def build():
     a.mov_l_rr(4, 4); a.beq16('ld_short')
     a.push_l(4)                                                 # the length as recorded
     a.mov_b_from_abs(NLAYER, 'r0l'); a.bne16('ld_dub')
+    a.mov_l_from_abs(LLEAD, 0); a.beq('ld_nld')                 # v2.48, counted in: the loop starts LLEAD later than its take
+    a.mov_l_ind(7, 1); a.sub_l(0, 1); a.bhi('ld_ldk'); a.pop_l(0); a.bra16('ld_short')
+    a.label('ld_ldk'); a.mov_l_st(1, 7); a.mov_l_rr(1, 4); a.add_l_rr(0, 5)
+    a.mov_l_rr(7, 0); a.adds4(0); a.push_l(0); a.mov_l_rr(5, 1); a.mov_w_disp(20, 7, 0); a.mov_w_rr(0, 8); a.mov_w_imm(0, 0); a.jsr(UNITS2POS); a.adds4(7)
+    a.label('ld_nld')
     a.bsr16('lp_rate'); a.mov_w_imm(MAX_MS2, 0); a.mulxu_w(2, 0)                   # 60 s at this sample rate
     for _ in range(6): a.shlr_l2(0)
     a.cmp_l_rr(0, 4); a.bcs('ld_l1'); a.mov_l_rr(0, 4)
@@ -5670,7 +5778,7 @@ def build():
     a.label('ld_lx')
     a.mov_l_from_abs(LTGT, 0); a.beq('ld_l1n'); a.cmp_l_rr(0, 4); a.bcc('ld_l1t'); a.pop_l(0); a.bra16('ld_short')      # by bars: exactly that long, or nothing
     a.label('ld_l1t'); a.mov_l_rr(0, 4)
-    a.label('ld_l1n')
+    a.label('ld_l1n'); a.mov_l_from_abs(LLEAD, 0); a.bne('ld_l1b')                          # (its lead has what the blend needs)
     a.mov_l_ind(7, 0); a.sub_l(4, 0); a.cmp_l_imm(BL_X, 0); a.bcs('ld_l1b')                  # the loop starts BL_X later in its take: something to blend with
     a.mov_l_ind(7, 0); a.sub_l_imm(BL_X, 0); a.mov_l_st(0, 7); a.add_l_imm(BL_X, 5)
     a.mov_l_rr(7, 0); a.adds4(0); a.push_l(0); a.mov_l_rr(5, 1); a.mov_w_disp(20, 7, 0); a.mov_w_rr(0, 8); a.mov_w_imm(0, 0); a.jsr(UNITS2POS); a.adds4(7)
@@ -6090,6 +6198,7 @@ def build():
         a.label(nb)
         if st == LS_DUB: ml, me = uniq('lwk'), uniq('lwj'); a.btst_abs(0, LMIXT); a.bne(ml); D.text(11, 1, lbl); a.bra(me); a.label(ml); D.text(11, 1, 's_ls6'); a.label(me)
         elif st == LS_PLAY: ml, me = uniq('lwk'), uniq('lwj'); a.btst_abs(0, LTOPW); a.bne(ml); D.text(11, 1, lbl); a.bra(me); a.label(ml); D.text(11, 1, 's_ls7'); a.label(me)
+        elif st == LS_EMPTY: ml, me = uniq('lwk'), uniq('lwj'); a.mov_b_from_abs(CNTST, 'r0l'); a.bne(ml); D.text(11, 1, lbl); a.bra(me); a.label(ml); D.text(11, 1, 's_ls8'); a.label(me)
         else: D.text(11, 1, lbl)
         if help_ in ('s_lh0', 's_lh3', 's_lh5'):
             rd, rx = uniq('lwh'), uniq('lwg')
@@ -6098,6 +6207,7 @@ def build():
                 tm, te = uniq('lwy'), uniq('lwz'); a.mov_b_from_abs(NLAYER, 'r0l'); a.cmp_b_imm(MAX_LAYERS, 'r0l'); a.bcc(tm); D.text(1, 27, one, 'font_tiny'); a.bra(te)
                 a.label(tm); D.text(1, 27, four, 'font_tiny'); a.label(te)
             if help_ == 's_lh3': nt = uniq('lwt'); a.btst_abs(0, LTOPW); a.beq(nt); D.text(1, 27, 's_lht', 'font_tiny'); a.bra16(rx); a.label(nt)
+            if help_ == 's_lh0': nt = uniq('lwt'); a.mov_b_from_abs(CNTST, 'r0l'); a.beq(nt); D.text(1, 27, 's_lhc', 'font_tiny'); a.bra16(rx); a.label(nt)
             a.mov_b_from_abs(LRED, 'r0l'); a.bne(rd); a.mov_b_from_abs(LSNAP, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.beq(rd)
             tap(help_, {'s_lh3': 's_lx3', 's_lh5': 's_lx5'}.get(help_, help_)); a.bra(rx)
             a.label(rd); tap(*(('s_lhr0', 's_lhr0') if help_ == 's_lh0' else ('s_lhr', 's_lxr'))); a.label(rx)
@@ -6114,7 +6224,10 @@ def build():
     a.label('lw_t2')
     a.sub_l(0, 0); a.mov_b_from_abs(NLAYER, 'r1l'); a.beq('lw_t'); a.mov_w_from_abs(LLEN_MS, 0)
     a.label('lw_t')
-    a.mov_l_imm(TXT, 1); a.bsr16('fmt_time'); D.text(72, 1, TXT, 'font_big')
+    a.mov_b_from_abs(CNTST, 'r1l'); a.beq('lw_tt'); a.mov_w_from_abs(CNK, 0); a.beq16('lw_td')      # counting: the beat
+    a.mov_l_imm(TXT, 1); a.add_b_imm(0x30, 'r0l'); a.mov_b_st('r0l', 1); a.adds1(1); putc('\0'); D.text(112, 1, TXT, 'font_big'); a.bra('lw_td')
+    a.label('lw_tt'); a.mov_l_imm(TXT, 1); a.bsr16('fmt_time'); D.text(72, 1, TXT, 'font_big')
+    a.label('lw_td')
     # "LEN 4.2S  2/4"
     a.mov_b_from_abs(NLAYER, 'r0l'); a.beq16('lw_noinfo')
     a.mov_l_imm(TXT, 1); puts_ram('LEN ')
@@ -6127,9 +6240,9 @@ def build():
     D.text(1, 10, TXT, 'font_tiny')
     a.bra16('lw_noinf2')
     a.label('lw_noinfo')                                        # no loop yet, by bars: "120BPM 4BARS", while it records "BAR 2.3/4"
-    a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_REC1, 'r0l'); a.beq('lw_ibar'); a.mov_b_from_abs(LSYNC, 'r0l'); a.beq16('lw_noinf2')
-    a.mov_l_imm(TXT, 1); a.mov_b_from_abs(LBPM, 'r0l'); a.extu_w(0); a.bsr16('fmt_u'); puts_ram('BPM '); a.mov_b_from_abs(LBARS, 'r0l'); a.add_b_imm(0x30, 'r0l'); a.mov_b_st('r0l', 1); a.adds1(1)
-    puts_ram('BARS\0'); a.bra16('lw_itxt')
+    a.mov_b_from_abs(LSTATE, 'r0l'); a.cmp_b_imm(LS_REC1, 'r0l'); a.beq('lw_ibar'); a.mov_b_from_abs(LSYNC, 'r0l'); a.mov_b_from_abs(LCLICK, 'r1l'); a.or_b_rr('r1l', 'r0l'); a.beq16('lw_noinf2')
+    a.mov_l_imm(TXT, 1); a.mov_b_from_abs(LBPM, 'r0l'); a.extu_w(0); a.bsr16('fmt_u'); puts_ram('BPM'); a.mov_b_from_abs(LSYNC, 'r0l'); a.beq16('lw_itz'); puts_ram(' '); a.mov_b_from_abs(LBARS, 'r0l'); a.add_b_imm(0x30, 'r0l'); a.mov_b_st('r0l', 1); a.adds1(1)
+    puts_ram('BARS'); a.label('lw_itz'); putc('\0'); a.bra16('lw_itxt')
     a.label('lw_ibar'); a.mov_l_from_abs(LTGT, 0); a.beq16('lw_noinf2')
     a.mov_l_from_abs(REC_MS, 0); a.mov_b_from_abs(LBARN, 'r1l'); a.extu_w(1); a.add_w_rr(1, 1); a.add_w_rr(1, 1); a.mov_w_rr(1, 2); a.mulxu_w(1, 0); a.mov_l_from_abs(LTGMS, 1); a.divxu_w(1, 0)      # beats so far
     a.cmp_w_rr(2, 0); a.bcs('lw_ib1'); a.mov_w_rr(2, 0); a.add_b_imm(0xFF, 'r0l')
@@ -6193,7 +6306,7 @@ def build():
     a.label('icon_stop'); a.raw(gfxlib.bitmap(STOP_ICON))
     a.label('lp_masks'); a.raw(bytes([0, 1, 3, 7, 15, 31]))
     for lbl, s in (LP_MSGS + [('s_ls0', 'READY'), ('s_ls1', 'REC'), ('s_ls2', 'SAVE'), ('s_ls3', 'PLAY'),
-                              ('s_ls4', 'DUB'), ('s_ls5', 'STOP'), ('s_ls6', 'MIX'), ('s_ls7', 'WAIT'), ('s_ltop', 'TOP'), ('s_lht', 'REC AT THE TOP  SMPL=CANCEL'), ('s_lx3', 'SMPL=MIX  A-D=MUTE  <=UNDO'), ('s_lx5', 'SMPL=MIX  <=UNDO  DN=CLEAR'), ('s_lxr', 'SMPL=MIX  <=UNDO  >=REDO'), ('s_lh0', 'SMPL=REC  DIAL=DECAY  ENTER=SET'),
+                              ('s_ls4', 'DUB'), ('s_ls5', 'STOP'), ('s_ls6', 'MIX'), ('s_ls7', 'WAIT'), ('s_ls8', 'COUNT'), ('s_lhc', 'SMPL=CANCEL'), ('s_ltop', 'TOP'), ('s_lht', 'REC AT THE TOP  SMPL=CANCEL'), ('s_lx3', 'SMPL=MIX  A-D=MUTE  <=UNDO'), ('s_lx5', 'SMPL=MIX  <=UNDO  DN=CLEAR'), ('s_lxr', 'SMPL=MIX  <=UNDO  >=REDO'), ('s_lh0', 'SMPL=REC  DIAL=DECAY  ENTER=SET'),
                               ('s_lhr', 'SMPL=DUB  <=UNDO  >=REDO'), ('s_lhr0', 'SMPL=REC  >=REDO  DIAL=DECAY'), ('s_lh2', 'SAVING LAYER...'), ('s_lh3', 'SMPL=DUB  A-D=MUTE  <=UNDO'),
                               ('s_lh5', 'SMPL=DUB  <=UNDO  DN=CLEAR'), ('s_lmute', 'MUTE'), ('s_dbghelp', 'TRACE  ENTER=SETUP')] +
                        [('s_L%d' % (i + 1), 'L%d' % (i + 1)) for i in range(MAX_LAYERS)]):
@@ -6259,6 +6372,8 @@ def build():
     a.label('rt_locn')
     for i in range(len(RT_LOC_NAMES)): a.dc_l('s_rtl%d' % i)
     a.label('lse_ln'); a.dc_l('s_lsl0'); a.dc_l('s_lsl1')
+    a.label('lse_ck'); [a.dc_l('s_lck%d' % i) for i in range(3)]
+    a.label('rt_sldn'); a.dc_l('s_sld0'); a.dc_l('s_sld1')
     a.label('lse_tr'); [a.dc_l('s_lsr%d' % i) for i in range(4)]
     a.label('lse_dec'); a.raw(struct.pack('>%dH' % (LDEC_MAX + 1), *[10 * i for i in range(LDEC_MAX + 1)]))
     a.label('mf_offon'); a.dc_l('s_mfo0'); a.dc_l('s_mfo1')
@@ -6418,7 +6533,7 @@ def build():
                    ('s_armed', 'HIT A PAD'), ('s_cancel', 'EXIT=CANCEL'),
                    ('s_looper', 'LOOPER'), ('s_keys', 'KEYBOARD'),
                    ('s_soon', 'COMING SOON'), ('s_exithelp', 'EXIT=HOME'),
-                   ('s_kbank', 'BANK'), ('s_kpad', 'PAD'), ('s_kset', 'KEYS SOUND'), ('s_more', '>'), ('s_khelp', 'DIAL=BANK  HIT A PAD'), ('s_kbsel', 'PAD=BANK PAD BANK=+16'), *MAC_STRS, ('s_lbhelp', 'PRESS ANY BUTTON  EXIT=HOME'), ('s_ledhelp', '</>=STEP  UP=CHASE  DOWN=STOP'), ('s_ledchase', 'CHASE...'), ('s_sghelp1', '</>=NEXT BIT  UP=ALL  DOWN=ONE'), ('s_sghelp2', 'WATCH THE 7-SEGMENT LINE'), ('s_vuhelp1', 'PADS 1-8 = LEFT  9-16 = RIGHT'), ('s_vuhelp2', 'THE INPUT METER ON THE PADS'), ('s_ksamp', 'SAMPLING...'),
+                   ('s_kbank', 'BANK'), ('s_kpad', 'PAD'), ('s_kset', 'KEYS SOUND'), ('s_more', '>'), ('s_khelp', 'DIAL=BANK  HIT A PAD'), ('s_kbsel', 'PAD=BANK PAD BANK=+16'), *MAC_STRS, ('s_lbhelp', 'PRESS ANY BUTTON  EXIT=HOME'), ('s_ledall', 'ALL ON'), ('s_ledhelp', '</>=STEP UP=RUN/ALL DN=STOP'), ('s_ledchase', 'CHASE...'), ('s_sghelp1', '</>=NEXT BIT  UP=ALL  DOWN=ONE'), ('s_sghelp2', 'WATCH THE 7-SEGMENT LINE'), ('s_vuhelp1', 'PADS 1-8 = LEFT  9-16 = RIGHT'), ('s_vuhelp2', 'THE INPUT METER ON THE PADS'), ('s_ksamp', 'SAMPLING...'),
                    ('s_kwait', 'EXIT=CANCEL'), ('s_kplay', 'PLAY SRC'), ('s_kphelp', 'SHIFT+EXIT=PICK  UP/DN'), ('s_krel', 'REL')):
         a.label(lbl); a.string(s)
     for lbl, s in STRS_LEAD + STRS_MFX + STRS_LOOP: a.label(lbl); a.string(s)        # the lanes' strings

@@ -7,7 +7,13 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.47** (January 2027, emulator only so far): **your effect is still there after MFX or the tuner.**
+**Newest: v2.48** (January 2027, emulator only so far): **a count-in and a click for the looper.**
+- ENTER on the LOOP page > **CLICK**: OFF, COUNT IN or COUNT+REC. COUNT IN gives you four clicks, and loop 1 starts exactly on the "1". COUNT+REC keeps clicking while loop 1 records. The tempo is the BPM row.
+- It is Roland's own metronome. It only goes to MASTER OUT and PHONES, never into the recording. Use headphones with a mic.
+- **The slider next to the track faders** moves MIC/LINE or the pads. Now the screen says which one when you move it, and ROUTING > MIC SLIDER MOVES switches it.
+- LAB > LED SHOW: UP = running light, UP again = every light on.
+
+**v2.47** (January 2027, emulator only so far): **your effect is still there after MFX or the tuner.**
 - After MFX off, or after the tuner, the OS always loaded Roland's filter back, also when one of Roland's effects was on. Now it loads back what was on.
 - **ROUTING > FX RETURN** did nothing for Roland's effects. Now it sets how loud the SEND/RETURN effect comes back.
 - New row **ROUTING > LEVELS > ESP RETURN**: only for an SP with the [Neo](https://github.com/yuyoi/sp-808-rosetta-neo) boards inside, the volume of the effects that run there.
@@ -223,8 +229,10 @@ Emulator only so far. lvk's idea: loops that fit a tempo, so they can run next t
 - Loops 2 to 4 and the mix always get the length of loop 1, as before.
 - Want fewer bars? Tap while it records: the bar line nearest to your tap becomes the end.
 - For a silent loop to play over, record loop 1 with nothing playing.
-- The SP doesn't play a click here, and it doesn't follow MIDI clock. The tempo only sets the length.
+- Want to hear the tempo? Turn CLICK on (v2.48, below). The SP doesn't follow MIDI clock here.
 - A new BPM counts for the next loop 1. Loops you already have don't change.
+
+**CLICK** (v2.48) works with BARS and with TAP. A second tap, STOP or EXIT during the count takes it back. CLICK LEVEL is Roland's own setting, the same as Metro.Level in the SYSTEM menu.
 
 LOOP SETUP also has START AT THE TOP, DECAY and TRACE (the numbers for a bug report; until v2.39 ENTER went through them). Everything is back to its default after power-on.
 

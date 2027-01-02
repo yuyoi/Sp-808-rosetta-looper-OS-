@@ -184,6 +184,7 @@ def screens(path):
             ('KEYS', bm.P_KEYS, 0), ('ROUTING', bm.P_ROUTE, 0), ('LAB', bm.P_LAB, 0), ('MFX', bm.P_MFX, 0), ('LOOP SETUP', bm.P_LSET, 0)]:
         clean(page, tr); e.wb(bm.MSG, 0); base = pic()
         for m in range(4, len(bm.POPUPS) + 1):
+            if m >= bm.MSG_SLD: sim.call('now_ms0'); e.wl(bm.SLDT, e.er[0])                # the slider's two go by themselves: it moved just now
             e.wb(bm.MSG, m); p = pic()
             d = [(x, y) for y, r in enumerate(p) for x, v in enumerate(r) if v != base[y][x]]; xs = [x for x, _ in d]
             if name == 'home': boxes[m] = (min(xs), max(xs), min(y for _, y in d), max(y for _, y in d)) if d else None
