@@ -9,7 +9,9 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.48** (January 2027, starts and runs on a real SP-808EX; the count-in has not been tried there yet): **a count-in and a click for the looper.**
+**Newest: v2.49** (January 2027, emulator only so far): the same as v2.48, and it can load [effect files](RFX.md) if you put some on the disk.
+
+**v2.48** (January 2027, starts and runs on a real SP-808EX; the count-in has not been tried there yet): **a count-in and a click for the looper.**
 - ENTER on the LOOP page > **CLICK**: OFF, COUNT IN or COUNT+REC. COUNT IN gives you four clicks, and loop 1 starts exactly on the "1". COUNT+REC keeps clicking while loop 1 records. The tempo is the BPM row.
 - It is Roland's own metronome. It only goes to MASTER OUT and PHONES, never into the recording. Use headphones with a mic.
 - **The slider next to the track faders** moves MIC/LINE or the pads. Now the screen says which one when you move it, and ROUTING > MIC SLIDER MOVES switches it.
@@ -69,7 +71,7 @@ everything you hear plus what you play, and that becomes the new loop 1. The oth
 - **Legacy (this page):** the OS for a stock SP-808 with its stock screen. No soldering.
 - **[Neo](https://github.com/yuyoi/sp-808-rosetta-neo):** the same OS plus a colour touch screen, Wi-Fi and separate track outputs, with two ESP32-S3 boards inside the unit.
   Idea and hardware design by yuyoi. Early days, one unit exists: a real SP-808EX with both boards and the colour touch screen inside. The picture, touch, pads and three track outputs over Wi-Fi run there,
-  and so do effects on the second board (reverb, delay, chorus, tape echo and more; so far only the reverb on the input was judged by ear). Its page is up to date with v2.48.
+  and so do effects on the second board (reverb, delay, chorus, tape echo and more; so far only the reverb on the input was judged by ear). Its page is made for v2.48.
 
 > **Keep a copy of your songs.** If your unit suddenly asks to format a card that worked, don't: copy the card first. Formatting erases it.
 
@@ -339,6 +341,7 @@ Note: the builds are based on the SP-808 (non-EX) OS v1.05. Installing one on an
 | `tools/keysdsp.py`, `tools/test_v10.py` | our DSP1 sampler program (+ model test) and the KEYS end-to-end test |
 | `tools/mixmap.py` | runs Roland's mixer API in the emulator and maps every parameter onto DSP0 words |
 | `tools/mfxdsp.py`, `tools/test_mfx.py`, `tools/test_fx.py`, `tools/test_route.py`, `tools/test_padled.py` | the MFX DSP1 program (3 insert slots, 4 effects, model + self test) and its tests (MFX engine, effects through the firmware, ROUTING / LAB, pad LEDs) |
+| `RFX.md`, `rfx/`, `tools/rfx.py`, `tools/fxfile.py`, `tools/test_rfx.py` | effect files: the guide, examples, the PC tool, the OS side, the test |
 | `tools/gfxlib.py`, `tools/ui_gfx.py` | graphics engine (framebuffer, fonts, icons, LCD packing) and the mockup renderer |
 | `tools/run_all.py`, `tools/test_synth.py` | the whole emulator suite at once with a diff against a baseline; the v1.98 synth-only test |
 | `tools/h8emu.py`, `tools/test_ui.py`, `tools/test_v08.py`, `tools/test_v09.py` | small H8S emulator that runs our code on the PC; screen and looper-session tests |

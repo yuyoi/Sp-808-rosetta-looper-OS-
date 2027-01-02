@@ -76,12 +76,14 @@ def part(image, PART):
             if isinstance(items, str): check(not t['set'], where, 'has rows'); continue
             n = min(len(items), T.MAXN); check(len(t['set']) == n and t['more'] == (len(items) > n) and t['chosen'] == 0, where, 'rows', t); got = drawn(P['cur'], len(items)) if mine else {}
             for k, ((lbl, var, lo, hi, ap, disp), s) in enumerate(zip(items, t['set'])):
+                if var == B.MON: hi = 2                                  # ENGINE: effect files are not for the glass (v2.49)
                 if not mine: break
                 nrow += 1; name = lbl if isinstance(lbl, str) else lbl[2][e.rb(lbl[1])]; ro = ap == 'ro' or ap in NOT_BY_GLASS
                 check(s == [0x80 + k, 0x40 if ap == 'ro' else 8 if ro else 0, e.rb(var), lo, hi, name[:15], got[k][:15]], where, name, s, got.get(k))
             e.ram[:] = ram0; page(PNO[P['pid']], P['tab'], ti, P['cur'], len(items) - 1); run(2); u = look(); check(u['pg'] == t['pg'] and u['chosen'] == len(items) - 1, where, 'the cursor is no new page')
             base = bytes(e.ram)
             for k, (lbl, var, lo, hi, ap, disp) in enumerate(items[:n]):
+                if var == B.MON: hi = 2                                  # ENGINE: effect files are not for the glass (v2.49)
                 if k not in rows: continue
                 name = '%s %d %s' % (where, k, lbl if isinstance(lbl, str) else lbl[2][0])
                 if ap == 'ro' or ap in NOT_BY_GLASS:

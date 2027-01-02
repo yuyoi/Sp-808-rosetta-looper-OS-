@@ -157,7 +157,7 @@ def code(G, main):
     a.mov_l_imm(DSP_AT, 0); a.push_l(0); a.mov_w_imm(0x300 - 0x3C, 1); a.mov_w_imm(0x3C, 8); a.mov_w_imm(1, 0); a.jsr('own_load'); a.adds4(7)
     a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, G.FX_CUR)                  # (the stock engine has to reload its algorithm)
     a.mov_b_imm(0, 'r0l')
-    for v in (G.MLOADED, G.KLOADED, G.VLOADED): a.mov_b_to_abs('r0l', v)
+    for v in (G.MLOADED, G.KLOADED, G.VLOADED, G.FLOADED): a.mov_b_to_abs('r0l', v)
     a.mov_b_to_abs('r0l', G.KSTATE)                                      # the KEYS sample is overwritten: pick a pad again
     a.mov_w_imm(0x1000 | 0x3C << 2, 5)                                   # all delay-RAM groups off, then ours
     a.label('tn_one'); a.mov_l_imm(0, 1); a.mov_w_rr(5, 0); a.jsr('own_eram'); a.add_w_imm(5 << 2, 5); a.cmp_w_imm(0x1000 | 0x2F0 << 2, 5); a.bcs('tn_one')

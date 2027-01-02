@@ -1883,3 +1883,14 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **The fifth slider:** ADC 4 (`0x426CC2`) moves strip 4 (MIC/LINE) or 5 (pads), song byte `0x426D98` bit 2, `0x1364D2` = switch without a jump (SHIFT + SCRUB, key 0x1A1). `sld_tick`: a move of 3 or more = message 15 / 16 for 1.5 s.
 - RAM: `0x43CA3B-0x43CA77`. Test: `tools/test_click.py`.
 - **To check on a unit:** is the loop really on the "1" (the time between Roland's "armed" and the first recorded sample is not known; TOP uses the same point), Metro.Level at 0 = no click.
+
+## v2.49: effect files, .RFX (2027-01-02, emulator only)
+
+- **Where:** `tools/rfx.py` = text -> file, its checker and a preview; `tools/fxfile.py` = the OS side, hooked into the ENGINE row (MON 3-18 = the n-th file). The user's rule: nothing may show without a file. The glass keeps OFF / MFX / VOICE (its table says 2 as the highest).
+- **Reading:** straight from the root directory of the open volume (`0x40F426` +22 / +28, as the card check of v2.22), not with Roland's open (`0x10BDA8` -> `0x10A670`, block read `0x104640`, close `0x10AAC2`; that is how `0x127544` reads SP808.PRG). A file is at most 2608 bytes, so one cluster (64 sectors) always holds it. Buffers: `0x5E0000` directory, `0x5E4000` file, `0x5E5000` the program.
+- **Only while nothing plays or records** (MSTATE, LRUN, KACTIVE, `0xFFF0D8`).
+- **The program:** 6 words in, the file's with its cells moved from 0x10 to 0x20, 6 words out; the first two of those are SLOT 1 LEVEL. Input i[12] / i[18], output i[13] / i[19] of Roland's 58 fixed words, which fade it in over about 256 samples. Words 0xF1-0xFF stay empty (the loader puts a jump to 0xF1 at 0x2F2).
+- KEYS and the tuner overwrite it. It is not read again by itself: ENGINE goes to OFF and Roland's effect comes back (`ff_off`).
+- **Trap in `mfxdsp.schedule`:** a multiply with an upper half of 0 and no name counts as an empty word, and its pair can be moved in front of the line it belongs to (0.001 in one of the examples gave an output wrong by 0.66). `rfx.py` gives each of them a name. MFX and VOICE have no such pair.
+- RAM: `0x43CE10-0x43CE30`. Test: `tools/test_rfx.py` (menu, sound, 440 broken files: the same verdict as the PC tool).
+- **To check on a unit:** the sound, a click when it is switched, and the time the directory takes on a Zip drive.

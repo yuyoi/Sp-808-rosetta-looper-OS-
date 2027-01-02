@@ -227,7 +227,7 @@ from make_prg import check, SIZE, VER_HDR, VER_CODE
 import bootanim
 import gfxlib
 
-VERSION, VER_TXT = 1248, '2.48'              # 2.48 = count-in and click for loop 1, the 5th slider says what it moves (and ROUTING switches it), LED SHOW: all on; 2.47 = FX RETURN moves the effect's real return, MFX off / tuner exit bring back what was on; 2.46 = a song with the pads panned hard left by mistake plays them in the middle (pads_mid); 2.45 = starts without the disk, a pulled card is noticed (boot_disk, cp_main); 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
+VERSION, VER_TXT = 1249, '2.49'              # 2.49 = effect files (.RFX) after VOICE in MFX > ENGINE, only if the disk has any; 2.48 = count-in and click for loop 1, the 5th slider says what it moves (and ROUTING switches it), LED SHOW: all on; 2.47 = FX RETURN moves the effect's real return, MFX off / tuner exit bring back what was on; 2.46 = a song with the pads panned hard left by mistake plays them in the middle (pads_mid); 2.45 = starts without the disk, a pulled card is noticed (boot_disk, cp_main); 2.44 = the loops get their sound while a take is saved (SV_HOOKS); 2.43 = the OS knows a touch screen (touch_os); 2.42 = no click where a loop starts again (blend); 2.41 = PLAY: every loop sounds from the start; 2.40 = LOOP SETUP, loop 1 by BPM and bars; 2.39 = looper: a tap with 4 loops mixes them and the new playing into loop 1; 2.37 = a recorded block makes every older copy of it in RAM invalid: a new loop on a cleared pad played half a second of the old one; 2.36 = looper: a mute is sent to the DSP again five times a second, ENTER > VOICES shows what the voice of every loop does; 2.35 = looper: a new layer records the input only, not the loops that play (Roland puts playing pads on the REC bus while sampling); 2.34 = card builds: every recorded block is compared with the card and written again if it did not land (a write could stop half way without a word); LAB > CARD CHECK; 2.33 = card builds: a read that never arrived is read again (it left half a second of an older take in a new loop); LAB > CARD READS; 2.32 = tuner: PLAY A STRING shows the input level and what the tuner hears; 2.31 = card builds: a card that is slow to take a write no longer leaves a hole in a take; LAB > CARD WRITES; 2.30 = tuner: the DSP's number comes in as a level meter; a joined loop's pad starts at its start on every screen; 2.29 = tuner: looks for the DSP's number in all 8 host bytes; 2.28 = LOOP page: a new loop comes in at once, in time; KEYS after MFX; 2.27 = LOOP page: RIGHT = redo; undo / clear never touch a pad that is not the loop's any more; 2.26 = LOOP page: overdub decay on the VALUE dial; 2.25 = guitar tuner page (tuner.py, tundsp.py); 2.24 = CARD tile on the home menu, LEFT / RIGHT go round; 2.23 = LAB > UPDATE: ASK / AUTO, an update saves the song; 2.22 = SWAP CARD saves only to the card that was in at the question; 2.21 = the disk after an update: commands to a Zip type drive need bit 3 of the gate array's mode register; 2.20 = card swap; 2.19 = updates over Wi-Fi / MIDI with and without a disk; 2.18 = with one; 2.17 = OS update over Wi-Fi or MIDI (wu_os.py); 2.16 = an update no longer ejects the disk, the disk watch also tries ATAPI DEVICE RESET; 2.15 = loop length right (pad positions are packed), real ms everywhere (the clock ran 31 % fast), song rate + VARI; 2.14 = a disk that comes up late is found from the home menu; 2.13 = KEYS never hangs on a bank that can't load; 2.12 = LOOP page: PLAY / STOP keys, STATUS A-D = mute, faders A-D = loop levels, EXIT = home; 2.11 = LAB > PARTITIONS: open partition 2-4 of a card; 2.10 = CF: SD adapters with an FC1307A chip wake after one bad read; 2.09 = CF: writing the partition table back at power-on wakes them; 2.08 = CF: FORMAT writes the whole cylinder number; 2.06 = CF: an adapter that gives the same wrong data for every sector: nine other kinds of read, WAY 1-9 in the CARD LOG; 2.03 = CF: a card with the PC's "not ejected" mark is not taken for unformatted; wrong data without an error: the CPU reads by itself, longer CARD LOG; 2.02 = CF: the card is reset and asked again when it is not ready, LAB > CARD LOG; 2.01 = MFX slots 2 / 3 audible + in series, DUB never waits for a signal, CF mount retry (cf_patch); 2.00 = VOICE (Narrator + vocoder), diskless boot, EXIT one level up, talk-back, VOCODER routing; 1.99 = Rosetta menu style (D-70 / HR-GP5), CHORUS / FLANGER / PHASER as MOD modes + rows P4-P6; 1.98 = KEYS synth only (SAMPLE 0 plays at once), MPC / MFX cursors split; 1.97 = MFX effects: FILTER / DRIVE+CRUSH / DELAY / MOD per slot; 1.96 BUTTONS
 LOCK_BYTE = 0x42790E                        # bit 1: sampling lock (go-to-screen refused while set)
 LP_FRAME_MS = 250                           # LOOP page refresh
 # looper
@@ -596,8 +596,11 @@ VUI = RAM_BASE + 0xDC0                          #  mfx_load rewrites it); VUI = 
 VLOADED, MPREV, VN, VKR, VKAR = (RAM_BASE + 0xDFA + i for i in range(5))
 VQ = RAM_BASE + 0xE00                           # (word) band q
 assert VVAL + VVSIZE <= MPX and MPPX + 3 <= MCHN and MRC + 2 <= VUI and VUI + len(vocdsp.UI_KEYS) <= VLOADED   # (also over MVAL:
+import fxfile                                    # v2.49 effect files: after VOICE in ENGINE, only if the disk has any
+FXF = {n_: RAM_BASE + 0xE10 + o_ for n_, o_ in dict(on=0, count=1, ready=2, lim=3, lev=4, clus=8, left=10, t=12, size=16, name=20).items()}      # name = 13 bytes, to 0xE30
+FLOADED = FXF['on']
 VB_, VF_ = RAM_BASE + 0xE02, RAM_BASE + 0xE03   # MFX scratch, rebuilt by every mfx_apply); band routine args
-INIT_MFX += [(VUI + i, r_[3]) for i, r_ in enumerate(vocdsp.UI_ROWS)] + [(VLOADED, 0), (MPREV, 0)]
+INIT_MFX += [(VUI + i, r_[3]) for i, r_ in enumerate(vocdsp.UI_ROWS)] + [(VLOADED, 0), (MPREV, 0), (FLOADED, 0), (FXF['count'], 0), (FXF['ready'], 0), (FXF['name'], 0)]
 def VX(k): return VUI + vocdsp.UI_KEYS.index(k)
 INIT_LOOP = []                                  # Looper v2 lane
 STRS_LEAD = []                                  # (label, text): lead lane
@@ -736,7 +739,7 @@ def mf_slot_tab(k):
             [(('dyn', ML4 + k, mfxdsp.PX_NAMES[n]), MPX + 3 * k + n, 0, 127, 'mfx_par%d' % k, ('n',))
              for n in range(mfxdsp.NPX)])                       # v1.99: P4-P6, labels by MOD mode
 MFX_TABS = [
-    ('FX CHAIN', [('ENGINE', MON, 0, 2, 'mfx_onoff', ('s', 'mf_eng', 3))] +
+    ('FX CHAIN', [('ENGINE', MON, 0, 2 + fxfile.MAXF, 'mfx_onoff', ('s', 'mf_eng', 3 + fxfile.MAXF))] +
                  [x for k in range(3) for x in (('SLOT %d AT' % (k + 1), MSLOT + k, 0, 14, 'mfx_route', ('s', 'mf_codes', 15)),
                                                 ('SLOT %d LEVEL' % (k + 1), MLVL + k, 0, 127, 'mfx_levels', ('n',)))]),
     mf_slot_tab(0), mf_slot_tab(1), mf_slot_tab(2),
@@ -1789,7 +1792,7 @@ def build():
     a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, FX_CUR)         # the stock FX engine must reload its algorithm later
     for w in FX_MUTE_WORDS: a.mov_w_imm(0x0100, 8); a.mov_w_imm(0x1000 | (w << 2), 0); a.jsr('own_coef')
     a.bsr16('keys_rev_apply')                                                       # direction, after a (re)load
-    set_byte(KLOADED, 1); set_byte(MLOADED, 0)                                      # (MFX's program is gone)
+    set_byte(KLOADED, 1); set_byte(MLOADED, 0); set_byte(FLOADED, 0)                # (MFX's program is gone)
     a.rts()
 
     a.label('keys_route_on')                   # FX insert point -> master (0x0C) through the OS mixer routine
@@ -4309,8 +4312,11 @@ def build():
         a.mov_b_from_abs(mx(g_, i_), 'r1l'); a.mov_b_imm(0, 'r1h'); a.mov_w_imm(i_, 8); a.mov_w_imm(g_, 0)
         a.jsr(MIXER_PARAM); a.rts()
     # ---- MFX ----
+    fxfile.code(a, globals(), set_byte, wait_ms, FXF)
     a.label('mfx_onoff')
     a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq16('mfx_off')
+    a.cmp_b_imm(3, 'r0l'); a.bcs('mfo_nf'); a.bsr16('ff_pick'); a.bne16('mfo_x'); a.mov_b_from_abs(MON, 'r0l')      # v2.49 an effect file (none: MON is back where it was)
+    a.label('mfo_nf')
     a.mov_b_from_abs(MPREV, 'r1l'); a.mov_b_to_abs('r0l', MPREV); a.cmp_b_imm(0, 'r1l'); a.bne('mfo_sv')   # v2.0:
     a.mov_b_from_abs(MIXER_LOC_IDX, 'r0l'); a.mov_b_to_abs('r0l', MSAVEIDX)      # remember the stock FX LOCATION
     a.mov_b_from_abs(MIXER_LOC_FLAGS, 'r0l'); a.mov_b_to_abs('r0l', MSAVEFLG)   #  (only when coming from OFF)
@@ -4320,7 +4326,7 @@ def build():
     a.bsr16('mx2_engine'); a.bsr16('mfx_route')
     a.label('mfo_x'); a.rts()
     a.label('mx2_engine')                                       # v2.0: ENGINE 1 = MFX, 2 = VOICE program
-    a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.beq16('mx2_load'); a.bra16('mfx_load')
+    a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.beq16('mx2_load'); a.bcs16('mfx_load'); a.bra16('ff_load')
     a.label('mfx_off')
     set_byte(MPREV, 0)
     a.bclr_abs(1, KGATE)
@@ -4328,6 +4334,8 @@ def build():
     a.mov_b_from_abs(MSAVEIDX, 'r0l'); a.mov_b_to_abs('r0l', MIXER_LOC_IDX)      # the stock FX LOCATION back
     a.bclr_abs(7, MIXER_LOC_FLAGS); a.btst_abs(7, MSAVEFLG); a.beq('mff_nb'); a.bset_abs(7, MIXER_LOC_FLAGS)     # only bit 7 is ours: FILTER / ISOLATOR (bit 6) may have been switched meanwhile
     a.label('mff_nb'); a.jsr(FX_LOC_APPLY)
+    a.mov_b_from_abs(FLOADED, 'r0l'); a.beq('mff_nf'); set_byte(FLOADED, 0); set_byte(VLOADED, 0); a.bra('mff_pt')      # v2.49: a file was
+    a.label('mff_nf')
     a.mov_b_from_abs(VLOADED, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('mff_nv')    # v2.0: VOICE was in
     set_byte(VLOADED, 0); a.bra('mff_pt')
     a.label('mff_nv')
@@ -4343,7 +4351,7 @@ def build():
     a.mov_l_imm(MFX_BASE, 0); a.push_l(0)
     a.mov_w_imm(0x300 - 0x3C, 1); a.mov_w_imm(0x3C, 8); a.mov_w_imm(1, 0); a.jsr('own_load'); a.adds4(7)
     a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, FX_CUR)                            # (the stock reloads its algorithm later)
-    set_byte(MLOADED, 1); set_byte(KLOADED, 0); set_byte(VLOADED, 0)            # KEYS' / VOICE's program is gone
+    set_byte(MLOADED, 1); set_byte(KLOADED, 0); set_byte(VLOADED, 0); set_byte(FLOADED, 0)            # KEYS' / VOICE's program is gone
     a.bsr16('mfx_eram_init')                                                     # every old group off, ours on
     a.mov_l_imm(MSHAD, 1); a.mov_w_imm(3 * MF_NENT, 2); a.mov_b_imm(0xFF, 'r0l')   # shadows invalid: write all
     a.label('mfl_sh'); a.mov_b_st('r0l', 1); a.adds1(1); a.mov_b_st('r0l', 1); a.adds1(1); a.dec_w1(2); a.bne('mfl_sh')
@@ -4355,6 +4363,8 @@ def build():
     a.mov_b_from_abs(MSLOT, 'r0l'); a.extu_w(0); a.extu_l(0); a.mov_l_imm('mf_c2i', 1); a.add_l_rr(0, 1)
     a.mov_b_ld(1, 'r0l'); a.mov_b_to_abs('r0l', MIXER_LOC_IDX)                    # slot 1: the stock way
     a.bset_abs(7, MIXER_LOC_FLAGS); a.jsr(FX_LOC_APPLY)
+    a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(3, 'r0l'); a.bcs('mfr_nf'); set_byte(MRC, 0); set_byte(MRC + 1, 0); a.bra16('mfr_nw')      # v2.49: a file is one effect: slots 2 / 3 out
+    a.label('mfr_nf')
     # v2.01 mfxdsp.chain(): slots at the same place run in series inside our program
     for i in range(3): set_byte(MCHN + i, 0)
     for k in (1, 2): a.mov_b_from_abs(MSLOT + k, 'r0l'); a.mov_b_to_abs('r0l', MRC + k - 1)
@@ -4385,6 +4395,7 @@ def build():
             a.label(z_); a.mov_w_imm(i, 8); a.mov_w_imm(7, 0); a.jsr(MIXER_PARAM)
     a.label('mfr_x'); a.rts()
     a.label('mfx_levels')                                       # every slot -> its program words
+    a.mov_b_from_abs(FLOADED, 'r0l'); a.bne16('ff_level')        # v2.49
     a.bsr16('mfx_msync')                                        # (v1.99: a knob may have changed a MOD MODE)
     for k in range(3): set_byte(MAPS, k); a.bsr16('mfx_apply')
     a.rts()
@@ -4713,7 +4724,7 @@ def build():
         a.mov_l_imm(VOX_BASE, 0); a.push_l(0)
         a.mov_w_imm(0x300 - 0x3C, 1); a.mov_w_imm(0x3C, 8); a.mov_w_imm(1, 0); a.jsr('own_load'); a.adds4(7)
         a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, FX_CUR)
-        set_byte(VLOADED, 1); set_byte(MLOADED, 0); set_byte(KLOADED, 0)         # (MFX's / KEYS' program is gone)
+        set_byte(VLOADED, 1); set_byte(MLOADED, 0); set_byte(KLOADED, 0); set_byte(FLOADED, 0)         # (MFX's / KEYS' program is gone)
         a.push_l(2)                                             # every ERAM group off (VOICE has none)
         a.mov_w_imm(0x1000 | (0x3C << 2), 2)
         a.label('mx2_elp'); a.mov_l_imm(0, 1); a.mov_w_rr(2, 0); a.push_l(2); a.jsr('own_eram'); a.pop_l(2)
@@ -4879,7 +4890,9 @@ def build():
     a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.beq('mfg_x')
     a.mov_b_from_abs(KACTIVE, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('mfg_x')
     a.mov_w_from_abs(CUR_SCREEN, 0); a.cmp_w_imm(SCREEN, 0); a.bne('mfg_x')
-    a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bne('mfg_m')         # v2.0 VOICE: reload after KEYS
+    a.mov_b_from_abs(MON, 'r0l'); a.cmp_b_imm(2, 'r0l'); a.bcs('mfg_m'); a.beq('mfg_vo')         # v2.0 VOICE: reload after KEYS
+    a.mov_b_from_abs(FLOADED, 'r0l'); a.bne16('mfg_x'); a.bra16('ff_off')      # v2.49: KEYS took the DSP: a file is not read again by itself
+    a.label('mfg_vo')
     a.mov_b_from_abs(KLOADED, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('mfg_v')
     a.mov_b_from_abs(VLOADED, 'r0l'); a.cmp_b_imm(0, 'r0l'); a.bne('mfg_x')
     a.label('mfg_v'); a.bsr16('mx2_load'); a.bra16('mfx_route')
@@ -6358,6 +6371,7 @@ def build():
             a.label('tm_r_%s%d' % (pid, ti))
             for i, (lbl, var, lo, hi, ap, disp) in enumerate(items):
                 dyn = isinstance(lbl, tuple); a.dc_l(var); a.dc_l(('tm_y_%s%d_%d' if dyn else 's_%si%d_%d') % (pid, ti, i)); dl0(ap if ap != 'ro' else None); a.dc_l(words_of(var, disp))
+                if var == MON: hi = 2                            # effect files are for the knob on the unit: the glass keeps OFF / MFX / VOICE
                 a.raw(bytes([lo, hi, dyn | (8 if ap in ('cd_go', 'sw_go', 'up_row') else 0x40 if ap == 'ro' else 0), 0]))
         for ti, (_, items) in enumerate(P_['tabs']):
             for i, it in enumerate(items if not isinstance(items, str) else []):
@@ -6430,6 +6444,7 @@ def build():
     a.align2()
     a.label('mf_eng')
     for i in range(3): a.dc_l('s_mfe%d' % i)
+    for i in range(fxfile.MAXF): a.dc_l(FXF['name'])             # whichever it is: its name is the one in RAM
     a.label('mx2_pre')
     for i in range(len(V_.PRESET_NAMES)): a.dc_l('s_mfv%d' % i)
     a.label('mx2_flt'); a.dc_l('s_mfk0'); a.dc_l('s_mfk1')
