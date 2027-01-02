@@ -3,7 +3,8 @@ inside the file. Without such a file the row ends at VOICE as before and nothing
 
 pick   ENGINE was moved past VOICE: look for the file in the root directory, read it (one cluster holds any of them), check each word, build the
        program in RAM. A file that can't be used lets the sound through and its row says why.
-load   the program into DSP1, as the MFX one; Roland's own words at 00-39 stay and fade it in.
+load   the program into DSP1, as the MFX one; Roland's own words at 00-39 stay and fade it in. Before it, for 10 ms, a program that only writes 0 into i[20]:
+       cells move on by one each sample, so that wipes them all. A level follower or a slow filter would start from what the last effect left there.
 A file is only ever in RAM: KEYS, the tuner, ENGINE or the power switch take it out again. It can't jump, can't reach the mixer, delay memory or host port:
 the rules are rfx.check's, one look at each word.
 """
@@ -12,7 +13,7 @@ E = esp.encode
 BASE = 0x20                                                     # the file's cells 10.. sit at i[20]..i[CF] (Roland's fixed words keep below)
 MAXF = 16
 IO_IN, IO_OUT = (0x12, 0x18), (0x13, 0x19)                      # the FX insert, in Roland's fixed words
-DIRB, FILB, TABB = 0x5E0000, 0x5E4000, 0x5E5000                 # the file code's buffer: 32 directory sectors, the file, the program as the loader wants it
+DIRB, FILB, TABB, CLRB = 0x5E0000, 0x5E4000, 0x5E5000, 0x5E6000 # the file code's buffer: 32 directory sectors, the file, the program as the loader wants it, one that only wipes
 DATA = 0x40F426
 NO_RFX, TOO_BIG, DAMAGED, NOT_OK, NO_READ = range(5)
 ERRS = ['NOT AN RFX', 'TOO BIG', 'DAMAGED', 'NOT ALLOWED', 'CANT READ']
@@ -24,6 +25,9 @@ def adapter():
     pre = [E(0x04, IO_IN[0], 6, 64), E(0x14, IO_IN[1], 6, 64), 0, 0, E(0x58, i, 7, 0), E(0x5C, i + 2, 7, 0)]
     post = lambda m: [E(0x04, m, 6, 64), E(0x14, m + 2, 6, 64), 0, 0, E(0x58, IO_OUT[0], 7, 0), E(0x5C, IO_OUT[1], 7, 0)]
     return pre, post(o), post(i)
+
+
+def wiper(): return ((0x3C, E(0x04, 1, 7, 0)), (0x3F, E(0x58, BASE, 7, 0)))      # A = 0; 3 words later A -> i[20]
 
 
 def model(ws):
@@ -134,8 +138,11 @@ def code(a, G, set_byte, wait_ms, fx):
     lb('done'); set_byte(fx['ready'], 1); a.mov_b_imm(0, 'r0l'); a.bra16('ff_x')
 
     lb('begin')                                                 # an empty program, then the words that bring the sound in
-    a.mov_l_imm(TABB, 1); a.mov_w_imm((0x300 - 0x3C) * 3 // 2, 2); a.mov_w_imm(0, 0)
+    a.mov_l_imm(TABB, 1); a.mov_w_imm((CLRB - TABB + (0x300 - 0x3C) * 3) // 2, 2); a.mov_w_imm(0, 0)      # (and the wiping one)
     lb('z1'); a.mov_w_st(0, 1); a.adds2(1); a.dec_w1(2); a.bne('ff_z1')
+    for t, w in wiper():
+        for k, x in enumerate(esp.dsp_to_rom(w).to_bytes(3, 'big')):
+            if x: a.mov_b_imm(x, 'r0l'); a.mov_b_to_abs('r0l', CLRB + 3 * (t - 0x3C) + k)
     a.mov_l_imm(TABB, 6); a.mov_w_imm(0x3C, 0); a.mov_w_to_abs(0, fx['t'])
     a.mov_l_imm('ff_pre', 3); a.mov_b_imm(6, 'r4l'); a.bra('ff_six')
     lb('end')                                                   # the 6 words at er3 after it, the first two are the level
@@ -168,7 +175,9 @@ def code(a, G, set_byte, wait_ms, fx):
     lb('l0'); set_byte(fx['ready'], 0)
     for w in B('FX_MUTE_WORDS'): a.mov_w_imm(0xF800, 8); a.mov_w_imm(0x1000 | (w << 2), 0); a.jsr('own_coef')
     wait_ms(15)
-    a.mov_l_imm(TABB, 0); a.push_l(0); a.mov_w_imm(0x300 - 0x3C, 1); a.mov_w_imm(0x3C, 8); a.mov_w_imm(1, 0); a.jsr('own_load'); a.adds4(7)
+    for src in (CLRB, TABB):
+        a.mov_l_imm(src, 0); a.push_l(0); a.mov_w_imm(0x300 - 0x3C, 1); a.mov_w_imm(0x3C, 8); a.mov_w_imm(1, 0); a.jsr('own_load'); a.adds4(7)
+        if src == CLRB: wait_ms(10)                             # 441 samples for 176 cells
     a.mov_w_imm(0xFFFF, 0); a.mov_w_to_abs(0, B('FX_CUR'))
     set_byte(fx['on'], 1)
     for v in ('MLOADED', 'KLOADED', 'VLOADED'): set_byte(B(v), 0)

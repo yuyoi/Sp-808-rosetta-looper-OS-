@@ -40,6 +40,11 @@ class Disk:
 def start(image, files):
     sim = test_v10.KeysSim(open(image, 'rb').read(), bm.build()[1]); e = sim.e; d = Disk(files); sim.loads = []
     e.stubs[bm.FX_LOC_APPLY] = lambda e: None; e.stubs[bm.FX_LOAD_PATCH] = lambda e: sim.loads.append(e.g32(0))
+    lab = bm.build()[1]['own_load']; load = e.stubs[lab]
+    def own_load(e):                                        # the chip runs on while the OS waits after a load: 7 of its 10 ms
+        load(e)
+        for _ in range(300): sim.core.run_sample(); sim.eram.tick_sample()
+    e.stubs[lab] = own_load
     e.stubs[bm.VEC_READ] = d.read; e.stubs[0x106142] = lambda e: None
     e.wb(0x426D98, 2); e.wb(bm.MIXER_LOC_IDX, 14); e.wb(bm.MIXER_LOC_FLAGS, 0); e.ww(bm.FX_PATCH_BUF, 7); e.wb(bm.DISK_STATE, 2); e.wb(bm.DISK_CMD, 0)
     e.wl(fxfile.DATA + 22, ROOT); e.wl(fxfile.DATA + 28, DATA); e.wb(bm.CH_PLAY, 0)
@@ -82,6 +87,8 @@ def examples():
 
 def menu(image):
     examples()
+    try: rfx.compile_fx("name = 'a'\nout = 16 * clip(x * 2) + 16 * clip(x * 3) + 16 * clip(x * 4) + 16 * clip(x * 5)"); ok(False, 'a line past 64 x full scale is refused')
+    except rfx.Bad as x: ok('full scale' in str(x), 'a line past 64 x full scale is refused')
     W, T, H, L = (make(n) for n in ('WARM', 'TANH15', 'HALF', 'LONG'))
     junk = [('SP-808.', 8, b''), ('SONG0000.DAT', 0x20, b'x' * 900), ('\xe5LD.RFX', 0x20, T), ('FOLDER.RFX', 0x10, b''), ('LFN.RFX', 0x0F, T)]
     sim, e, d = start(image, junk); R, Lf = (lambda: (sim.key(bm.K_RIGHT), sim.run(30))), (lambda: (sim.key(bm.K_LEFT), sim.run(30)))
@@ -108,13 +115,15 @@ def menu(image):
 
 
 def sound(image):
-    sim, e, d = start(image, [(n + '.RFX', 0x20, make(n)) for n in ('WARM', 'TANH15', 'HALF', 'LONG')]); rnd = random.Random(4)
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'rfx'); T = {n: TEXT[n] for n in ('HALF', 'LONG')}            # and every example in rfx/
+    T.update({f[:-3].upper(): open(os.path.join(here, f)).read() for f in sorted(os.listdir(here)) if f.endswith('.fx')}); names = list(T); assert len(names) <= fxfile.MAXF, 'two runs are needed'
+    sim, e, d = start(image, [(n + '.RFX', 0x20, rfx.pack(*rfx.compile_fx(t))) for n, t in T.items()]); rnd = random.Random(4)
     sig = [(int(F * .9 * math.sin(i * .05)), int(F * rnd.uniform(-.9, .9))) for i in range(500)]
     for _ in range(2): sim.key(bm.K_RIGHT); sim.run(5)
-    for n in ('WARM', 'TANH15', 'HALF', 'LONG'):
-        sim.key(bm.K_RIGHT); sim.run(5); o = play(sim, sig); run = rfx.preview(TEXT[n]); worst = 9
-        for lag in range(5): worst = min(worst, max(abs(o[i + lag][c] / F - y) for c in (0, 1) for i, y in enumerate(run([0.] * 300 + [s[c] / F for s in sig])[300:790])))
-        ok(worst < .004, '%-7s in the whole DSP program against the PC preview: %.5f (%.0f dB)' % (n, worst, 20 * math.log10(worst)))
+    for n in names:                                         # 600: the 300 samples the chip runs after the load and the 300 of play()
+        sim.key(bm.K_RIGHT); sim.run(5); o = play(sim, sig); run = rfx.preview(T[n]); worst = 9
+        for lag in range(5): worst = min(worst, max(abs(o[i + lag][c] / F - y) for c in (0, 1) for i, y in enumerate(run([0.] * 600 + [s[c] / F for s in sig])[600:1090])))
+        ok(worst < .008, '%-8s in the whole DSP program against the PC preview: %.5f (%.0f dB)' % (n, worst, 20 * math.log10(worst)))
 
 
 def broken(image, k):

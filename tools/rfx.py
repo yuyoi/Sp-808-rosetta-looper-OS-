@@ -90,6 +90,7 @@ class Chan:
         return self.cells[n]
     def put(self, d, mem):
         first = True
+        if sum(map(abs, d.values())) > 60: raise Bad('this adds up to more than the DSP can hold on the way (60 x full scale)')      # 30 bit: 64 x, then it wraps round
         if None in d: first = self.c.const(self.ch, d[None], first)
         for k, v in d.items():
             if k is not None: self.c.term(self.ch, k, v, first); first = False

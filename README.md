@@ -9,7 +9,7 @@
 Custom firmware for the Roland SP-808 / SP-808EX: an MPC-style sampler, an 8-voice keyboard sampler and synth, a looper, new menus, and
 SD / CF cards instead of the Zip drive. **It runs on real hardware**, and it is still work in progress.
 
-**Newest: v2.49** (January 2027, emulator only so far): the same as v2.48, and it can load [effect files](RFX.md) if you put some on the disk.
+**Newest: v2.50** (January 2027, emulator only so far): the same as v2.48, and it can load [effect files](RFX.md) if you put some on the disk.
 
 **v2.48** (January 2027, starts and runs on a real SP-808EX; the count-in has not been tried there yet): **a count-in and a click for the looper.**
 - ENTER on the LOOP page > **CLICK**: OFF, COUNT IN or COUNT+REC. COUNT IN gives you four clicks, and loop 1 starts exactly on the "1". COUNT+REC keeps clicking while loop 1 records. The tempo is the BPM row.

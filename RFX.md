@@ -2,7 +2,7 @@
 
 Make your own effect on a computer, put the file on the SP-808's disk, pick it on the SP-808. Idea by lvk.
 
-**State: new in v2.49, tested in the emulator only.** No effect file has run on a real SP-808 yet, and the file format can still change until one has.
+**State: needs v2.50, tested in the emulator only.** (v2.49 has a first version with a bug.) No effect file has run on a real SP-808 yet, and the file format can still change until one has.
 Start with the volume low.
 
 - No extra board is needed: the effect runs on the SP-808's own effects chip, in place of Roland's effect.
@@ -64,7 +64,25 @@ The tool says how much of the chip it uses (640 words at most; one `tanh` is abo
 
 **With an AI:** give it this page and say what you want to hear. It can write the text file, and the tool tells it what is wrong.
 
-More examples are in [`rfx/`](rfx): three strengths of tanh, a fuzz, an octave-up.
+Good to know when you write one:
+
+- Only the positive part of something, with two lines: `c = clip(2 * y - 1)` and then `pos = 0.5 + 0.5 * c`. The same with `-2 * y` gives the negative part. That is enough to follow how loud a sound is, see `limit.fx`.
+- Left and right can't see each other, so a limiter works on each side by itself.
+- A line may add up to 60 times full scale on the way. Above that the chip would wrap round into loud noise, so the tool refuses it.
+
+The examples in [`rfx/`](rfx):
+
+| File | What | Words |
+|---|---|---|
+| `softclip` | the cheapest soft clipper: dry plus hard clip | 12 |
+| `cubic` | the classic cubic soft clipper | 44 |
+| `tanh11`, `tanh13`, `tanh15` | tanh in three strengths | 87-101 |
+| `warm` | tanh, a little off centre, low-pass, some dry | 136 |
+| `fuzz` | a lot of tanh, low-pass | 127 |
+| `trifold` | wavefolder: folds like a triangle, twice | 22 |
+| `fold5` | wavefolder with five stages side by side, Buchla-style | 56 |
+| `limit` | limiter at half of full scale, and a soft clip for what is too fast for it | 74 |
+| `octup` | octave-up (square) | 40 |
 
 ## Is it safe?
 

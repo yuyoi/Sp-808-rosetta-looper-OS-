@@ -1894,3 +1894,10 @@ Found on the real unit with Neo's screen board (v2.14, mono takes, VARI at 70 %)
 - **Trap in `mfxdsp.schedule`:** a multiply with an upper half of 0 and no name counts as an empty word, and its pair can be moved in front of the line it belongs to (0.001 in one of the examples gave an output wrong by 0.66). `rfx.py` gives each of them a name. MFX and VOICE have no such pair.
 - RAM: `0x43CE10-0x43CE30`. Test: `tools/test_rfx.py` (menu, sound, 440 broken files: the same verdict as the PC tool).
 - **To check on a unit:** the sound, a click when it is switched, and the time the directory takes on a Zip drive.
+
+### v2.50 (2027-01-02, emulator only)
+
+- **Empty cells:** IRAM cells move on by one each sample and keep their values over a program load, so a new file started with the last effect's numbers. LIMIT was off by 0.12 and OCTUP by 0.48 when loaded after others. Now `ff_load` first loads a program of two words (A = 0, A -> i[20]) from `0x5E6000` for 10 ms (441 samples, 176 cells), then the file.
+- MFX and VOICE are loaded as before, without that step.
+- **Overflow:** the accumulators have 30 bits = 64 x full scale and wrap round. A file made with `rfx.py` stays under 60 x. `check()` and the OS do not test this: a hand-made file can still wrap, which is loud and nothing worse.
+- `test_rfx.py` runs every file in `rfx/` through the whole DSP program, one after the other.
