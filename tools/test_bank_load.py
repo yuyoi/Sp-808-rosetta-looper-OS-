@@ -5,7 +5,6 @@ Roland's request (0x137AFA) and state routine (0x137D9E) run for real; the disk 
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import test_loop_timing                                 # points test_v09 at build_v10
 import test_v09, ui_gfx
 bm = test_v09.bm
 
