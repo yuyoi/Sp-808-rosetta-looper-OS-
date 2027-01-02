@@ -68,8 +68,8 @@ everything you hear plus what you play, and that becomes the new loop 1. The oth
 **Two versions:**
 - **Legacy (this page):** the OS for a stock SP-808 with its stock screen. No soldering.
 - **[Neo](https://github.com/yuyoi/sp-808-rosetta-neo):** the same OS plus a colour touch screen, Wi-Fi and separate track outputs, with two ESP32-S3 boards inside the unit.
-  Idea and hardware design by yuyoi. Early days, one unit exists: a real SP-808EX with both boards and the colour touch screen inside. The picture, touch, pads and three track outputs over Wi-Fi run there.
-  Effects that run on the second board are being tried out.
+  Idea and hardware design by yuyoi. Early days, one unit exists: a real SP-808EX with both boards and the colour touch screen inside. The picture, touch, pads and three track outputs over Wi-Fi run there,
+  and so do effects on the second board (reverb, delay, chorus, tape echo and more; so far only the reverb on the input was judged by ear). Its page is up to date with v2.48.
 
 > **Keep a copy of your songs.** If your unit suddenly asks to format a card that worked, don't: copy the card first. Formatting erases it.
 
